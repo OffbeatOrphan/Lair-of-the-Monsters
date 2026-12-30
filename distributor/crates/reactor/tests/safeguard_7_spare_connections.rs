@@ -62,6 +62,17 @@ fn posted(world: &World, name: &str, pieces: usize, late: Duration) -> (Vec<u8>,
     (film, asked)
 }
 
+/// How many of a plan's connections are opened while none died: the rest are its free places.
+fn usable(plan: usize) -> usize {
+    match plan {
+        1 | 4 => plan,
+        10 => 9,
+        20 => 18,
+        100 => 95,
+        _ => panic!("say how many for {plan}"),
+    }
+}
+
 /// A small plan needs quicker answers to be done in time.
 fn late(plan: usize) -> Duration {
     Duration::from_millis(plan.min(20) as u64)
@@ -101,9 +112,9 @@ async fn after_a_prepare_its_spare_connections_are_closed() {
         let (film, asked) = posted(&world, "one", 600, late(plan));
         let said = prepare(&world, &asked).await.json();
         let provider = &world.provider;
-        assert_eq!(provider.peak(), plan, "a Prepare takes what it can");
-        goes_down_to(&world, plan.min(SPARE)).await;
-        assert_eq!(provider.open(), plan.min(SPARE), "plan {plan}");
+        assert_eq!(provider.peak(), usable(plan), "a Prepare takes what it can");
+        goes_down_to(&world, usable(plan).min(SPARE)).await;
+        assert_eq!(provider.open(), usable(plan).min(SPARE), "plan {plan}");
 
         // The film's start finds its connections open.
         let logins = provider.logins();
@@ -129,8 +140,11 @@ async fn after_a_refused_prepare_too() {
         let said = world.post("/v1/prepare", &asked).await;
         assert_ne!(said.status, 200, "plan {plan}");
         let peak = world.provider.peak();
-        assert!(peak >= plan.min(SPARE + 1), "plan {plan}: only {peak}");
-        goes_down_to(&world, plan.min(SPARE)).await;
+        assert!(
+            peak >= usable(plan).min(SPARE + 1),
+            "plan {plan}: only {peak}"
+        );
+        goes_down_to(&world, usable(plan).min(SPARE)).await;
         assert!(world.provider.peak() <= plan, "plan {plan}");
     })
     .await;
@@ -143,13 +157,13 @@ async fn after_a_cancelled_prepare_too() {
         // So late that its connections are still at work when the first look comes.
         let (_, asked) = posted(&world, "one", 600, Duration::from_millis(600));
         let cancel = async {
-            until("all are open", || world.provider.open() == plan).await;
+            until("all are open", || world.provider.open() == usable(plan)).await;
             tokio::time::sleep(Duration::from_millis(200)).await; // and most have logged in
             world.ask("DELETE", "/v1/jobs/one", "", "").await
         };
         let (said, cancelled) = tokio::join!(world.post("/v1/prepare", &asked), cancel);
         assert_eq!((said.status, cancelled.status), (409, 204), "plan {plan}");
-        goes_down_to(&world, plan.min(SPARE)).await;
+        goes_down_to(&world, usable(plan).min(SPARE)).await;
         assert!(world.provider.peak() <= plan, "plan {plan}");
     })
     .await;
@@ -196,10 +210,11 @@ async fn a_prepare_that_begins_as_the_spare_ones_close_goes_well() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn several_providers_share_the_numbers() {
+    // All that is opened ahead of need: each plan but its free places.
     for (plans, all) in [
-        (&[50, 50][..], 100),
-        (&[1, 100], 101),
-        (&[3, 50, 7], 60),
+        (&[50, 50][..], 90),
+        (&[1, 100], 96),
+        (&[3, 50, 7], 55),
         (&[4, 4], 8),
     ] {
         let world = world_of(plans, false).await;
@@ -265,8 +280,8 @@ async fn playback_by_itself_opens_no_more_than_25() {
             println!("plan {plan}, check ahead {check_ahead}: {alone} alone, {both} with another");
             drop((first, second));
             // On a busy machine a reader may come to wait for a piece, and that opens one more.
-            let most = plan.min(PLAYBACK_MOST);
-            let some = most..=plan.min(PLAYBACK_MOST + 2);
+            let most = usable(plan).min(PLAYBACK_MOST);
+            let some = most..=usable(plan).min(PLAYBACK_MOST + 2);
             assert!(
                 some.contains(&alone) && some.contains(&both),
                 "plan {plan}, check ahead {check_ahead}"

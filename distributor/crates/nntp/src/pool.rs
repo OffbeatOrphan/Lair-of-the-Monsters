@@ -324,8 +324,9 @@ struct Recovery {
     refused_at: Instant,
     next_at: Instant,
     attempts: u32,
-    /// The one recovery connect in flight, by probe id; only it lets the next one go.
+    /// The one recovery connect in flight, by probe id; only it lets the next one go, or `probe_until`.
     probing: Option<u64>,
+    probe_until: Instant,
 }
 
 /// Grace after a diagnostic closes sockets, while the provider may still count them.
@@ -333,17 +334,25 @@ pub(crate) const RECOVERY_GRACE: Duration = Duration::from_secs(5);
 /// Longest time an enabled production worker drains abandoned diagnostic replies after
 /// handover before closing its socket so permits and background work stay bounded.
 const HANDOVER_DRAIN: Duration = Duration::from_secs(5);
-/// Delays between recovery connects after a refusal; the last repeats.
-const RECOVERY_STEPS: [Duration; 3] = [
-    Duration::from_millis(250),
-    Duration::from_millis(500),
+/// Delays between recovery connects after a refusal; the last repeats. Short at first, for a provider soon stops counting
+/// a closed connection and a jump may wait for it; one that goes on refusing is asked no more than once a second.
+const RECOVERY_STEPS: [Duration; 5] = [
+    Duration::from_millis(100),
+    Duration::from_millis(200),
+    Duration::from_millis(400),
+    Duration::from_millis(800),
     Duration::from_secs(1),
 ];
 
 impl Recovery {
     /// Whether new connects wait for the pacing of a refused replacement.
     fn blocks(&self, now: Instant) -> bool {
-        self.refused && (self.probing.is_some() || now < self.next_at)
+        self.refused && now < self.next()
+    }
+
+    /// When the next connect may go, if the one in flight does not end before.
+    fn next(&self) -> Instant {
+        self.probing.map_or(self.next_at, |_| self.probe_until)
     }
 
     /// A replacement connect that `started` was refused; `probe` is its slot's probe id.
@@ -529,6 +538,7 @@ impl State {
                 next_at: now,
                 attempts: 0,
                 probing: None,
+                probe_until: now,
             });
         }
     }
@@ -548,6 +558,7 @@ impl State {
         // An ordinary pause set in the same burst also holds recovery connects; once
         // both allow one, the pause's probe goes alone and decides.
         let paused = self.pause.is_some();
+        let patience = self.proofs.login_patience();
         if want > 0
             && let Some(recovery) = self.recovery(now)
             && recovery.refused
@@ -557,6 +568,7 @@ impl State {
             }
             if !paused {
                 recovery.probing = Some(id);
+                recovery.probe_until = now + patience;
                 self.probes = id;
                 return (1, Some(id));
             }
@@ -645,13 +657,22 @@ impl State {
     }
 
     /// Effective connection limit, regrowing one per [`THROTTLE_STEP`] after a throttle.
-    fn limit(&self, max: usize) -> usize {
+    pub(crate) fn limit(&self, max: usize) -> usize {
         self.throttle.map_or(max, |(limit, since)| {
             let steps = since.elapsed().as_secs() / THROTTLE_STEP.as_secs();
             limit
                 .saturating_add(usize::try_from(steps).unwrap_or(usize::MAX))
                 .min(max)
         })
+    }
+
+    /// Whether a new connection is on its way, or can be opened now in a plan of `max`.
+    pub(crate) fn has_new(&self, max: usize) -> bool {
+        self.connecting > 0
+            || (!self.closing
+                && self.total_occupied() < self.limit(max)
+                && self.held(self.slots).is_none()
+                && self.may_dial(Instant::now()))
     }
 
     /// Whether the provider still counts connections that died, and so refuses new ones: soon over, and waited for.
@@ -664,11 +685,17 @@ impl State {
                 .is_some_and(|r| r.refused && r.slots > 0 && Instant::now() < r.until)
     }
 
+    /// How long a request waits for its own login before it tries another one, while connections that died are not
+    /// replaced or for a `rescue`. None: as long as it takes.
+    fn hurried_login(&self, rescue: bool) -> Option<Duration> {
+        (rescue || self.proofs.lacks()).then(|| self.proofs.login_patience())
+    }
+
     /// When a new connection is tried again then. None: one is being tried, or may be now.
     fn next_try(&self) -> Option<Instant> {
         self.recovery
-            .filter(|r| self.dead_still_count() && r.probing.is_none())
-            .map(|r| r.next_at)
+            .filter(|_| self.dead_still_count())
+            .map(|r| r.next())
             .filter(|&at| at > Instant::now())
     }
 
@@ -1717,7 +1744,7 @@ impl Pool {
             let (reserved, probe, limited_by_retired) = if backoff || state.held(open).is_some() {
                 (0, None, false)
             } else {
-                let cap = self.limit(&state);
+                let cap = state.may_open(self.config.max_connections, false);
                 let want = connections.min(cap).saturating_sub(open);
                 state.reserve_dials_checked(want, cap, Instant::now())
             };
@@ -1747,10 +1774,15 @@ impl Pool {
         limited_by_retired
     }
 
-    /// Opens connections until there are as many as before some died, within the limit. Asked again and again: one time
-    /// may not be enough.
+    /// Opens connections until there are as many as before some died, but for the free places, and gives those back that
+    /// were used meanwhile. Asked again and again: one time may not be enough.
     pub(crate) async fn replace_dead(&self) {
-        let wanted = self.lock().wanted_after_trim();
+        let wanted = {
+            let mut state = self.lock();
+            let wanted = state.wanted_after_trim();
+            state.give_back(self.config.max_connections);
+            wanted
+        };
         if wanted > 0 {
             self.prewarm(wanted).await;
         }
@@ -2264,7 +2296,7 @@ impl Pool {
                 && state
                     .failed_at
                     .is_some_and(|at| at.elapsed() < CONNECT_BACKOFF);
-            state.total_occupied() < self.limit(&state)
+            state.total_occupied() < state.may_open(self.config.max_connections, false)
                 && !backed_off
                 && state.held(open).is_none()
                 && state.may_dial(Instant::now())
@@ -2571,6 +2603,8 @@ impl Pool {
                 charge = Some(reserved);
             }
             budget.start_attempt();
+            // Its connection died or is silent: it may use the free places of the plan.
+            let rescue = failed + unanswered > 0;
             let size = tag.probe.as_ref().map(|probe| probe.size);
             let weight = self.weight(size);
             let readahead_weight = self.readahead_weight(size, tag.ramping);
@@ -2609,7 +2643,7 @@ impl Pool {
             // window) before taking a global download permit, so they never starve
             // active streams while waiting.
             if let Some(fresh) = fresh
-                && let Err(failure) = self.wait_fresh_ready(fresh, budget.sync()).await
+                && let Err(failure) = self.wait_fresh_ready(fresh, budget.sync(), rescue).await
             {
                 return match attempt {
                     Some(attempt) => FetchOutcome::Finished(Err(failure), Some(attempt)),
@@ -2772,6 +2806,7 @@ impl Pool {
                     tag.stats.as_ref(),
                     bg_peer_ready,
                     held_shared,
+                    rescue,
                 )
                 .await
             {
@@ -2852,6 +2887,7 @@ impl Pool {
         &self,
         fresh: Fresh,
         deadline: Option<tokio::time::Instant>,
+        rescue: bool,
     ) -> Result<(), Failure> {
         let mut peer_wait_since: Option<tokio::time::Instant> = None;
         let peer_patience = PEER_CONNECT_PATIENCE.min(self.endpoint.timeout() / 2);
@@ -2870,7 +2906,7 @@ impl Pool {
                 }
                 state.drop_slept(&self.wall);
                 let open = state.slots;
-                let limit = self.limit(&state);
+                let limit = state.may_open(self.config.max_connections, rescue);
                 let held = state.held(open);
                 let dial = state.may_dial(Instant::now());
                 let spare = state.total_occupied() < limit && held.is_none() && dial;
@@ -2980,7 +3016,7 @@ impl Pool {
             None => AdmissionBudget::new(false, None, Duration::ZERO),
         };
         match self
-            .worker_with_budget(stream, fresh, &mut budget, None, None, None, None)
+            .worker_with_budget(stream, fresh, &mut budget, None, None, None, None, false)
             .await?
         {
             WorkerStep::Worker(worker) => Ok(worker),
@@ -3000,8 +3036,9 @@ impl Pool {
         stats: Option<&Arc<Stats>>,
         bg_peer_ready: Option<BgPeerReady<'_>>,
         held_shared: Option<(&Arc<Downloads>, usize)>,
+        rescue: bool,
     ) -> Result<WorkerStep, Failure> {
-        let (mut impatient, mut first) = (false, true);
+        let (mut impatient, mut first, mut tired) = (false, true, false);
         let mut peer_wait_since: Option<tokio::time::Instant> = None;
         let peer_patience = PEER_CONNECT_PATIENCE.min(self.endpoint.timeout() / 2);
         let stall_age = STALL_SUSPECT_AGE
@@ -3032,7 +3069,7 @@ impl Pool {
                 }
                 state.drop_slept(&self.wall);
                 let open = state.slots;
-                let limit = self.limit(&state);
+                let limit = state.may_open(self.config.max_connections, rescue);
                 let room = limit.saturating_sub(state.total_occupied());
                 let held = state.held(open);
                 let now_std = Instant::now();
@@ -3245,6 +3282,20 @@ impl Pool {
                 // superseded reader deadline can never expire a healthy cold connect and
                 // trip the provider's circuit breaker.
                 let mut open = Box::pin(self.open(slot, None));
+                // Connections died: this login may hang for the same reason, and once another one is tried.
+                let patience = self.lock().hurried_login(rescue);
+                if let Some(patience) = patience.filter(|_| !std::mem::replace(&mut tired, true)) {
+                    match tokio::time::timeout(patience, &mut open).await {
+                        Ok(opened) => {
+                            if let Some((tx, load, id)) = opened? {
+                                return Ok(WorkerStep::Worker((tx, load, 0, id)));
+                            }
+                        }
+                        // Joins the pool idle if it ever connects.
+                        Err(_) => drop(tokio::spawn(open)),
+                    }
+                    continue;
+                }
                 let opened = if patient {
                     let patience = now + STREAM_CONNECT_WAIT.min(self.endpoint.timeout() / 2);
                     // Each timer re-reads the deadline of the current blocking interval,
@@ -4708,7 +4759,7 @@ async fn settle(
 pub(crate) struct WorkerRun {
     pub(crate) conn: Connection,
     pub(crate) rx: mpsc::Receiver<Request>,
-    config: PoolConfig,
+    pub(crate) config: PoolConfig,
     usage: Option<Arc<Usage>>,
     pub(crate) host: String,
     owner: Owner,
