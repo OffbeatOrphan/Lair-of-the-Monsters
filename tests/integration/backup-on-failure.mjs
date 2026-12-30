@@ -255,7 +255,7 @@ const scenarios = [
     },
   },
   {
-    // A clicked sure Source still preparing after the first-Source switch: Pulse Hunt goes on beside it. The list's other
+    // A clicked sure Source still preparing after the slow-click time: Pulse Hunt goes on beside it. The list's other
     // sure Sources fail, so the backup is asked before the maybe, and its sure Source plays, also when the clicked one
     // then fails its Health check.
     name: "beside a slow clicked entry the hunt asks the backup when every other sure Source failed, and plays the backup's sure Source",

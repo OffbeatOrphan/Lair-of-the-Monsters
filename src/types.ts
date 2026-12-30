@@ -135,7 +135,7 @@ export interface PlayConfig {
   /** A clicked entry that fails: Pulse Hunt takes over (the default), or nothing else plays. */
   clickedFails: 'pulse-hunt' | 'stop';
   /** How long a clicked entry is waited for alone (0-50 s, default 5). Then, when Pulse Hunt takes over, its next Source
-   *  is prepared beside it and the first one ready plays. 0: the clicked one alone, however long it takes. */
+   *  is prepared beside it and the first one ready plays. 0: the clicked one alone. */
   slowClickSeconds: number;
 }
 
