@@ -4,7 +4,7 @@ Installer's (ADR 0016), shares the Usenet provider's connections and the indexer
 Through brainrun's preflight and check commands, with a stand-in for Docker (`docker ps|stop|start`) at the commands
 RealIO sends: the preflight refuses while any container of project `kaijuflow` runs, naming the flag that lets the
 check stop it; `--fix` never stops it; with the flag, the check stops it, writes so in its folder and starts again
-exactly what it stopped, however the check ends. The development (`kaijuflow-dev`) and test (`kaijuflow-test`)
+exactly what it stopped, however the check ends. A quick check and a Drill-down run beside it, with no flag, and never stop it (#1442). The development (`kaijuflow-dev`) and test (`kaijuflow-test`)
 projects are never taken for it. The container names are made up.
     python3 -I -m unittest discover -s tools/brain -p 'test_everyday.py'
 """
@@ -199,7 +199,7 @@ class EverydayCheckWorld(CheckWorld):
         self.docker = docker or with_everyday()
         self.alerts = []
         self.during_plays = []
-        setup_cfg = make_cfg(cfg['test_dir'], stop_everyday=cfg.get('stop_everyday', False))
+        setup_cfg = make_cfg(cfg['test_dir'], **{k: cfg.get(k, False) for k in ('stop_everyday', 'beside_everyday')}, batches=cfg.get('batches', brainrun.batchgo.BATCHES))
         self.setup = PreflightWorld(setup_cfg, self.docker, **(preflight or {}))
 
     everyday_containers = brainrun.RealIO.everyday_containers
@@ -395,8 +395,86 @@ class EverydayCheckTest(unittest.TestCase):
         self.assertIn('everyday Codename: Kaiju', world.alerts[0])
 
 
+class BesideTest(unittest.TestCase):
+    """A quick check beside the running everyday Codename: Kaiju (#1442): `beside_everyday`, what main gives a quick check and a Drill-down."""
+
+    def setUp(self):
+        self.cfg = dict(check_cfg(self), beside_everyday=True, test_dir=make_copies(self), batches=tempdir(self))
+        self.folder = os.path.join(self.cfg['runs_root'], FOLDER)
+
+    def file(self, name):
+        return read(os.path.join(self.folder, name))
+
+    def test_it_runs_through_the_check_is_never_stopped_and_the_report_says_so(self):
+        world = EverydayCheckWorld(self.cfg)
+        code, out = run_check(self.cfg, world)
+        self.assertEqual(code, 0, out)
+        both = ('kaijuflow-altmount', 'kaijuflow-app')
+        self.assertEqual((world.setup.at_load, world.setup.at_searches), ([both], [both]))
+        self.assertEqual(set(world.during_plays), {both})
+        self.assertEqual(world.docker.verbs('stop', 'start'), [])
+        said = 'The everyday Codename: Kaiju (kaijuflow-altmount, kaijuflow-app) ran beside this check'
+        for name in ('report.md', 'progress.log'):
+            self.assertIn(said, self.file(name), name)
+        meta = json.loads(self.file('meta.json'))
+        self.assertEqual(meta['everyday_beside'], list(both))
+        self.assertNotIn('everyday_stopped', meta)
+        self.assertFalse(os.path.exists(os.path.join(self.folder, brainrun.EVERYDAY_NOTE)))
+
+    def test_with_none_running_the_report_says_nothing_of_it(self):
+        world = EverydayCheckWorld(self.cfg, docker=with_everyday(running=False))
+        code, out = run_check(self.cfg, world)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn('everyday', self.file('report.md'))
+        self.assertNotIn('everyday_beside', json.loads(self.file('meta.json')))
+
+    def test_a_batchs_copy_still_needs_its_go_which_only_batchcheck_uses_up(self):
+        world = EverydayCheckWorld(self.cfg)
+        commit = world.setup.git_info()[0]
+        batch = {'id': 'b1', 'commit': commit, 'changes': [], 'titles': []}
+        brainrun.batchgo.write(batch, self.cfg['batches'])
+        code, out = run_check(self.cfg, world)
+        self.assertEqual(code, 1, out)
+        self.assertIn('the standing go opens it only through batchcheck.py', out)
+        brainrun.batchgo.write(dict(batch, go={'stops': 1}), self.cfg['batches'])
+        world = EverydayCheckWorld(self.cfg)
+        code, out = run_check(self.cfg, world)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn('used', brainrun.batchgo.read(commit, self.cfg['batches']))
+        self.assertEqual(world.docker.verbs('stop', 'start'), [])
+
+    def test_a_preflight_that_refuses_later_leaves_the_batch_unused(self):
+        """An indexer that gives no answer: nothing was played, so the same batch can be tried again."""
+        world = EverydayCheckWorld(self.cfg, preflight={'pings': {'ninjacentral': None}})
+        batch = {'id': 'b1', 'commit': world.setup.git_info()[0], 'changes': [], 'titles': [], 'go': {'stops': 1}}
+        brainrun.batchgo.write(batch, self.cfg['batches'])
+        code, out = run_check(self.cfg, world)
+        self.assertEqual(code, 1, out)
+        self.assertEqual(world.during_plays, [])
+        self.assertEqual(brainrun.batchgo.read(batch['commit'], self.cfg['batches']), batch)
+
+    def test_the_preflight_is_never_handed_the_stop(self):
+        world = EverydayCheckWorld(self.cfg)
+        handed = []
+        real = world.preflight
+        world.preflight = lambda seen=None, stop_everyday=None: handed.append(stop_everyday) or real(seen, stop_everyday)
+        run_check(self.cfg, world)
+        self.assertEqual(handed, [None])
+
+    def test_the_preflight_alone_passes_beside_it_and_uses_no_go(self):
+        cfg = make_cfg(make_copies(self), beside_everyday=True, batches=self.cfg['batches'])
+        world = EverydayWorld(cfg)
+        batch = {'id': 'b1', 'commit': world.git_info()[0], 'go': {'stops': 1}}
+        brainrun.batchgo.write(batch, cfg['batches'])
+        code, text = run_command(cfg, world)
+        self.assertEqual(code, 0, text)
+        self.assertIn('is running: a quick check and a Drill-down run beside it', text)
+        self.assertEqual(brainrun.batchgo.read(batch['commit'], cfg['batches']), batch)
+        self.assertEqual(world.docker.verbs('stop', 'start'), [])
+
+
 class EverydayCommandTest(unittest.TestCase):
-    """The flag on every check command and the preflight, never on usage or stop."""
+    """The flag on the full check and the preflight, never on a quick check, a Drill-down, usage or stop."""
 
     def parsed(self, argv):
         seen = {}
@@ -410,8 +488,22 @@ class EverydayCommandTest(unittest.TestCase):
             brainrun.main([argv[0], '--test-dir', td, '--runs-root', root] + argv[1:])
         return seen
 
-    def test_every_check_command_and_the_preflight_take_the_flag(self):
-        for argv in (['check', '--quick'], ['check', '--full'], ['drill', '--title', 'tt5180504'], ['preflight']):
+    def test_a_quick_check_a_drill_down_and_their_preflight_run_beside_the_everyday_one_and_a_full_check_does_not(self):
+        for argv, beside in ((['check', '--quick'], True), (['preflight'], True), (['preflight', FLAG], False), (['preflight', '--full'], False),
+                             (['check', '--full'], False), (['check', '--full', FLAG], False), (['drill', '--title', 'tt5180504'], True), (['drill', '--title', 'tt5180504', '--full'], True)):
+            with self.subTest(argv):
+                self.assertEqual(self.parsed(argv)['beside_everyday'], beside)
+
+    def test_a_quick_check_and_a_drill_down_refuse_the_flag_so_an_old_command_stops_nothing(self):
+        for argv in (['check', '--quick'], ['drill', '--title', 'tt5180504'], ['drill', '--title', 'tt5180504', '--full']):
+            with self.subTest(argv):
+                err = io.StringIO()
+                with self.assertRaises(SystemExit), contextlib.redirect_stderr(err):
+                    self.parsed(argv + [FLAG])
+                self.assertIn('run beside the everyday Codename: Kaiju', err.getvalue())
+
+    def test_the_full_check_and_the_preflight_take_the_flag(self):
+        for argv in (['check', '--full'], ['preflight']):
             with self.subTest(argv):
                 self.assertTrue(self.parsed(argv + [FLAG])['stop_everyday'])
                 self.assertFalse(self.parsed(argv)['stop_everyday'])

@@ -1,6 +1,7 @@
 """The go for one batch of waiting changes (#667), the owner's standing one (#1180). batchcheck.py writes each batch it puts together to
 `~/kaijuflow-notes/batches/<the copy's commit>.json` and opens its go only while it runs the check; brainrun.py asks here
-(`use`) right before it stops the everyday Codename: Kaiju, so a check of a batch's copy never stops it on any other word.
+before it plays beside the everyday Codename: Kaiju (`refusal`, #1442) or stops it (`use`), so a check of a batch's copy
+never does so on any other word.
 
 A check played from a batch's copy keeps what it played in its folder (`batch.json`, `played`). A fix's title played there is
 the fix's proof (rules.md, "A fix is proved by a drill-down"), once the fix is in main as it was played (`went_in`).
@@ -44,9 +45,8 @@ def ran_out(batch, now):
     return not batch.get('used') and bool(batch.get('said_at')) and now - batch['said_at'] > GO_LASTS
 
 
-def use(commit, where=BATCHES):
-    """Right before a check of the code at `commit` stops the everyday Codename: Kaiju: None when it may (no batch's copy, or one
-    with an open go, which this stop uses up), else why not."""
+def refusal(commit, where=BATCHES):
+    """Why a check of the code at `commit` may not play: None when it may (no batch's copy, or one with an open go). Uses nothing up."""
     try:
         batch = read(commit, where)
         if batch is None:
@@ -54,14 +54,32 @@ def use(commit, where=BATCHES):
         go = batch.get('go')
         if not go or go['stops'] < 1:
             return (f"This is the temporary copy of batch {batch['id']}, and the standing go opens it only through batchcheck.py "
-                    '(tools/brain/RUNBOOK.md, "The waiting batch"), so the everyday Codename: Kaiju was not stopped.')
+                    '(tools/brain/RUNBOOK.md, "The waiting batch"), so nothing was played.')
         if ran_out(batch, time.time()):
             return f"Batch {batch['id']} is too old, unused for over an hour: put a new one together with batchcheck.py ask."
-        write(dict(batch, used=True, go=dict(go, stops=go['stops'] - 1)), where)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
-        return (f"The batch file {path(commit, where)} cannot be used ({type(e).__name__}), so nothing shows that this play of the "
-                'copy was asked for: put a new batch together with batchcheck.py ask.')
+        return _unusable(commit, where, e)
     return None
+
+
+def use(commit, where=BATCHES):
+    """Right before a full check of the code at `commit` stops the everyday Codename: Kaiju: None when it may, and the stop uses the
+    batch's open go up; else why not (`refusal`)."""
+    refused = refusal(commit, where)
+    if refused:
+        return refused
+    try:
+        batch = read(commit, where)
+        if batch is not None:
+            write(dict(batch, used=True, go=dict(batch['go'], stops=batch['go']['stops'] - 1)), where)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        return _unusable(commit, where, e)
+    return None
+
+
+def _unusable(commit, where, e):
+    return (f"The batch file {path(commit, where)} cannot be used ({type(e).__name__}), so nothing shows that this play of the "
+            'copy was asked for: put a new batch together with batchcheck.py ask.')
 
 
 def played(commit, title=None, where=BATCHES):
