@@ -1059,6 +1059,30 @@ class CheckAheadHoleLinesTest(unittest.TestCase):
         self.assertEqual((f['where'], f['reason']), ('first_byte ok', 'most time in play_check'))
 
 
+def forewatch_line(title, t, ok):
+    """The line of the Distributor's check of every piece of the copy that would play."""
+    return {'step': 'forewatch', 'source': 'NinjaCentral', 'ms': 6200, 'ok': ok, 't': t, 'title': title, 'copy': 'a1', 'kind': 'plain',
+            'of': 900, 'parts': '900', 'missing': 0 if ok else 2, 'at': '' if ok else '40-41', 'before_press': 0, 'pressed': True,
+            'left': 0, 'gate': 750, 'ended': 'done'}
+
+
+class ForewatchLinesTest(unittest.TestCase):
+    """What the check of every piece found is no step of the play (#1431): never where it failed or was slow."""
+
+    def test_it_is_not_where_the_play_failed(self):
+        [before] = answers(CASUALTY)
+        for ok in (False, True):
+            with self.subTest(ok=ok):
+                [f] = answers(streamed(self, CASUALTY, [forewatch_line('Any.Release', '2026-12-08T21:13:50.000Z', ok)]))
+                self.assertEqual((f['where'], f['fingerprint']), (before['where'], before['fingerprint']))
+
+    def test_a_slow_play_is_still_told_by_its_first_byte(self):
+        folder = variant(self, TWO_REFUSALS, {'outcome': 'played', 'why': '', 'slow': True, 'start_s': 75.0})
+        playweb = diagnosis._played(evidence.read(folder))
+        [f] = answers(streamed(self, folder, [forewatch_line(playweb, '2026-11-23T18:37:00.000Z', False)]))
+        self.assertEqual((f['where'], f['reason']), ('first_byte ok', 'most time in play_check'))
+
+
 class SameNameRefusalTest(unittest.TestCase):
     """Several Sources can share one release name: a refusal by AltMount of one is a failure even when another of the
     same name failed its Health check first (Case log check-miss-import-wait-ba6c483f)."""
