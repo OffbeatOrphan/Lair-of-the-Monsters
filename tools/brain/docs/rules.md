@@ -312,9 +312,9 @@ Kaiju Search asks an indexer by names in Latin letters only, never by a native-s
 
 ### Code review is Matt Pocock's
 
-A code review runs the shared `code-review` skill (`/home/brain/.agents/skills/code-review/SKILL.md`), with its two fresh agents on Gemini Neon High (or another model the owner names), one per axis, never the built-in `/code-review`, and notes and briefs name every skill in full.
+A code review runs the shared `code-review` skill (`/home/brain/.agents/skills/code-review/SKILL.md`), with its two fresh agents on Gemini Neon High (or the model the owner's plan for that spec names), one per axis, never the built-in `/code-review`, and notes and briefs name every skill in full.
 
-- **Why:** the owner moved all sessions and subagents to Gemini Neon High on 2026-12-20 so reviews and builds share one fast, reliable setup without waiting on Claude limits.
+- **Why:** a fresh pair of eyes sees what the builder missed, and Gemini Neon High does not wait on Claude's limits (owner, 2026-12-20; kept 2026-12-30).
 - **Enforced by:** no tool; by hand.
 
 ### Who writes the code
@@ -554,11 +554,11 @@ A finished Paseo subagent is unsubscribed (`unsubscribe_agent`) and archived (`a
 - **Why:** the owner does not want finished agents left open and unsubscribing before archiving prevents delayed completion notifications from waking an idle lead (owner, 2026-12-06 and retro 0.6.0, 2026-12-20).
 - **Enforced by:** by hand.
 
-### The Wayfinder runs on Opus high
+### The Wayfinder runs at high effort
 
-A session that runs the Wayfinder runs on Gemini Neon High (or Opus high when the owner explicitly asks for Claude), whichever session or tool starts it.
+A session that runs the Wayfinder runs at high effort, on Opus 5.6 or Gemini Neon, whichever session or tool starts it.
 
-- **Why:** updated on 2026-12-20 to match the owner's decision to run all sessions on Gemini Neon High indefinitely.
+- **Why:** it takes the most thought of all the skills; the model is no longer only Gemini Neon (owner, 2026-12-30, [Who writes the code](#who-writes-the-code)).
 - **Enforced by:** no tool; by hand.
 
 ### Note to self is an idea for later
