@@ -578,11 +578,12 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
   // By name only: ID methods don't use the SxxExx vs E{n} distinction.
   // Downstream isTextSearchMatch still requires the resolved title to
   // appear in the result, so non-matching releases get filtered.
+  // Never for a special (season 0): its number so asked is a regular episode's.
   if (
     results.length === 0
     && byName
     && type === 'series'
-    && season !== undefined
+    && season
     && episode !== undefined
     && SEARCH_SWITCHES.absoluteEpisodeFallback
     && !fromStart
@@ -679,7 +680,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
       if (
         altResults.length === 0
         && type === 'series'
-        && season !== undefined
+        && season
         && episode !== undefined
         && SEARCH_SWITCHES.absoluteEpisodeFallback
         && !fromStart

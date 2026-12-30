@@ -136,14 +136,15 @@ test('a special\'s own length counts for a Biome\'s size limit; one TVDB gives n
   }
 });
 
-test('a special is asked by its number in season 0, never by one counted straight through, and one TVDB does not know is still searched', async () => {
+test('a special is asked by its number in season 0, never by one counted straight through, which would find a regular episode', async () => {
   show('tt9300004', 'Counted Monsters', [{ season: 0, episode: 1, aired: '2026-12-25', absolute: 590 }]);
-  indexer.offer([]);
-  for (const episode of [1, 7]) {
+  // Only a search counted straight through asks for this one: the first regular episode.
+  indexer.offer([release('Counted.Monsters.E01.1080p.WEB-DL.H.264-REGULAR', { when: (s) => / E\d+$/.test(s.q ?? '') })]);
+  for (const episode of [1, 7]) { // TVDB does not know the second
     const from = indexer.searches.length;
     assert.deepEqual(await list(`series/tt9300004:0:${episode}`), []);
     const names = new Set(indexer.searches.slice(from).map((s: any) => s.q).filter(Boolean));
-    assert.deepEqual([...names].sort(), [`Counted Monsters E0${episode}`, 'Counted Monsters S00', `Counted Monsters S00E0${episode}`]);
+    assert.deepEqual([...names].sort(), ['Counted Monsters S00', `Counted Monsters S00E0${episode}`]);
   }
 });
 
