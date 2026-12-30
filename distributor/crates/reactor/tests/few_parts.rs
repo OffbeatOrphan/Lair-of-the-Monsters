@@ -10,7 +10,12 @@ use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 
+use std::time::{Duration, Instant};
+
 use base64::Engine as _;
+use cbc::cipher::block_padding::NoPadding;
+use cbc::cipher::{BlockModeEncrypt, KeyIvInit};
+use infinidysk_archive::crypt::{Kdf, Key};
 use reactor::gate::pick_sample;
 use serde_json::{Value, json};
 use stream_world::{Answer, Fault, Provider, read, same, video};
@@ -24,6 +29,9 @@ const VOLUME: usize = 300_000;
 const PIECE: usize = 140_000;
 /// So short that the start of the video goes through many parts.
 const SMALL: usize = 21_000;
+
+/// The provider's connections.
+const PLAN: usize = 100;
 
 type Files = Vec<(String, Vec<u8>)>;
 
@@ -39,10 +47,15 @@ impl Program {
         let provider = Arc::<Provider>::default();
         let port = provider.start();
         let dir = Arc::new(tempfile::tempdir().expect("a folder"));
-        Self::on(dir, provider, port).await
+        Self::on(dir, provider, port, PLAN).await
     }
 
-    async fn on(dir: Arc<tempfile::TempDir>, provider: Arc<Provider>, port: u16) -> Self {
+    async fn on(
+        dir: Arc<tempfile::TempDir>,
+        provider: Arc<Provider>,
+        port: u16,
+        plan: usize,
+    ) -> Self {
         let log = File::options()
             .create(true)
             .append(true)
@@ -68,7 +81,7 @@ impl Program {
             port,
         };
         let config = json!({
-            "providers": [{"id": "a", "host": "127.0.0.1", "port": port, "tls": false, "connections": 100}],
+            "providers": [{"id": "a", "host": "127.0.0.1", "port": port, "tls": false, "connections": plan}],
             "settings": {"check_ahead": false, "gate_threshold": 300},
         });
         let said = program.ask("POST", "/v1/config", "", &config).await;
@@ -80,7 +93,7 @@ impl Program {
     async fn again(self) -> Self {
         let (dir, provider, port) = (Arc::clone(&self.dir), Arc::clone(&self.provider), self.port);
         drop(self);
-        Self::on(dir, provider, port).await
+        Self::on(dir, provider, port, PLAN).await
     }
 
     async fn ask(&self, method: &str, path: &str, headers: &str, body: &Value) -> Answer {
@@ -166,6 +179,14 @@ impl Program {
             assert_eq!(got.status, 206, "{what}, {edge}: {}", got.json());
             same(&got.body, &film[from..to], &format!("{what}, {edge}"));
         }
+    }
+
+    /// The film's row of `/v1/live`.
+    async fn live(&self, id: &str) -> Value {
+        let said = self.ask("GET", "/v1/live", "", &Value::Null).await.json();
+        let rows = said["copies"].as_array().expect("rows");
+        let row = rows.iter().find(|row| row["id"] == id);
+        row.expect("it plays").clone()
     }
 
     /// The step lines about the parts.
@@ -329,25 +350,52 @@ fn rar5(i: usize, cut: &[u8], before: bool, more: bool, name: &str, size: usize)
 
 /// A stored 7z of the film.
 fn seven(film: &[u8]) -> Vec<u8> {
+    seven_of(&[(INNER, film)], false)
+}
+
+/// A stored 7z of these files, each name with its bytes. `locked`: with [`WORD`], its headers not.
+fn seven_of(files: &[(&str, &[u8])], locked: bool) -> Vec<u8> {
     let number = |n: usize| {
         let n = u32::try_from(n).expect("small").to_le_bytes();
         [&[0xf0][..], &n].concat()
     };
-    let name: Vec<u8> = INNER
-        .encode_utf16()
-        .chain([0])
+    let sizes = |of: &mut dyn Iterator<Item = usize>| of.flat_map(number).collect::<Vec<_>>();
+    let iv = [6; 16];
+    let (coder, kdf) = if locked {
+        let id = [0x24, 6, 0xf1, 7, 1, 18, 0x40 | 6, 0x0f];
+        let (salt, cycles) = (vec![], 6);
+        (
+            [&id[..], &iv].concat(),
+            Some(Kdf::SevenZip { salt, cycles }),
+        )
+    } else {
+        (vec![1, 0], None)
+    };
+    let posted: Vec<Vec<u8>> = (files.iter())
+        .map(|(_, bytes)| (kdf.as_ref()).map_or_else(|| bytes.to_vec(), |k| hidden(bytes, k, iv)))
+        .collect();
+    let count = u8::try_from(files.len()).expect("few");
+    let names: Vec<u8> = (files.iter())
+        .flat_map(|(name, _)| name.encode_utf16().chain([0]))
         .flat_map(u16::to_le_bytes)
         .collect();
-    let mut head = vec![1, 4, 6, 0, 1, 9];
-    head.extend(number(film.len()));
-    head.extend([0, 7, 11, 1, 0, 1, 1, 0, 12]);
-    head.extend(number(film.len()));
-    head.extend([0, 0, 5, 1, 0x11]);
-    head.extend([u8::try_from(name.len() + 1).expect("short"), 0]);
-    head.extend(name);
+    let mut head = vec![1, 4, 6, 0, count, 9];
+    head.extend(sizes(&mut posted.iter().map(Vec::len)));
+    head.extend([0, 7, 11, count, 0]);
+    for _ in files {
+        head.push(1);
+        head.extend(&coder);
+    }
+    head.push(12);
+    head.extend(sizes(&mut files.iter().map(|f| f.1.len())));
+    head.extend([0, 0, 5, count, 0x11]);
+    head.extend(number(names.len() + 1));
+    head.push(0);
+    head.extend(names);
     head.extend([0, 0]);
+    let posted = posted.concat();
     let start = [
-        &(film.len() as u64).to_le_bytes()[..],
+        &(posted.len() as u64).to_le_bytes()[..],
         &(head.len() as u64).to_le_bytes(),
         &crc32fast::hash(&head).to_le_bytes(),
     ]
@@ -356,10 +404,56 @@ fn seven(film: &[u8]) -> Vec<u8> {
         &b"7z\xbc\xaf\x27\x1c\x00\x04"[..],
         &crc32fast::hash(&start).to_le_bytes(),
         &start,
-        film,
+        &posted,
         &head,
     ]
     .concat()
+}
+
+const WORD: &str = "open sesame";
+
+/// `plain`, locked with [`WORD`] as an archiver does.
+fn hidden(plain: &[u8], kdf: &Kdf, iv: [u8; 16]) -> Vec<u8> {
+    let Key::Aes256(key) = kdf.derive(WORD).expect("a key").key else {
+        panic!("RAR4's alone is shorter")
+    };
+    let mut data = plain.to_vec();
+    data.resize(plain.len().next_multiple_of(16), 0);
+    let len = data.len();
+    cbc::Encryptor::<aes::Aes256>::new(&key.into(), &iv.into())
+        .encrypt_padded::<NoPadding>(&mut data, len)
+        .expect("whole blocks");
+    data
+}
+
+/// A RAR5 of the film, locked with [`WORD`], its headers not.
+fn locked_rar5(film: &[u8]) -> Files {
+    let (salt, iv) = ([3; 16], [9; 16]);
+    let (lg2, check) = (6, None);
+    let posted = hidden(film, &Kdf::Rar5 { salt, lg2, check }, iv);
+    let record = [&[1, 0, 0, lg2][..], &salt, &iv].concat();
+    let record = [vint(record.len()), record].concat();
+    let (parts, _) = volumes(&posted, &alike, |i, cut, more| {
+        let main = if i > 0 {
+            vec![vint(1), vint(0), vint(3), vint(i)]
+        } else {
+            vec![vint(1), vint(0), vint(1)]
+        };
+        let flags = 3 | (usize::from(i > 0) * 8) | (usize::from(more) * 16);
+        let mut file = vec![vint(2), vint(flags), vint(record.len())];
+        file.extend([cut.len(), 0, film.len(), 0, 0, 0, INNER.len()].map(vint));
+        file.extend([INNER.into(), record.clone()]);
+        [
+            b"Rar!\x1a\x07\x01\x00".to_vec(),
+            rar5_block(&main),
+            rar5_block(&file),
+            cut.to_vec(),
+            rar5_block(&[vint(5), vint(0), vint(usize::from(more))]),
+        ]
+        .concat()
+    });
+    let named = |(i, bytes)| (format!("f.part{:03}.rar", i + 1), bytes);
+    parts.into_iter().enumerate().map(named).collect()
 }
 
 /// Cuts a file as it is, and says where.
@@ -595,7 +689,7 @@ fn mislaid() -> Vec<(String, Files, Vec<u8>, Vec<usize>)> {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_part_that_says_otherwise_gives_no_byte_and_the_set_is_read_whole() {
+async fn a_part_that_lies_elsewhere_is_found_out_and_the_same_answer_goes_on() {
     let p = Program::start().await;
     for (what, files, film, edges) in mislaid() {
         for from_the_start in [true, false] {
@@ -607,23 +701,18 @@ async fn a_part_that_says_otherwise_gives_no_byte_and_the_set_is_read_whole() {
             assert_eq!(p.downloaded(&key, 10), BTreeSet::from([0, 1, 2, 9]));
             if from_the_start {
                 let got = p.whole(&id).await;
-                assert!(!got.whole(), "{key}: it was let out");
-                assert!(got.body.len() <= edges[4], "{key}: past that part's border");
-                same(&got.body, &film[..got.body.len()], &key);
+                assert!(got.whole(), "{key}: it stopped at {}", got.body.len());
+                same(&got.body, &film, &key);
             }
-            // The first request in that part, and each after it.
             for _ in 0..2 {
-                let got = p.part(&id, edges[4] + 1000, edges[4] + 2000).await;
-                assert_eq!(
-                    got.reason(),
-                    (404, "unknown_file".to_owned(), false),
-                    "{key}"
-                );
+                let (from, to) = (edges[4] + 1000, edges[4] + 2000);
+                let got = p.part(&id, from, to).await;
+                assert_eq!(got.status, 206, "{key}: {}", got.json());
+                same(&got.body, &film[from..to], &key);
             }
             let made = p.prepare(&asked).await;
             assert_eq!(made.status, 200, "{key}: {}", made.json());
-            assert_eq!(made.json()["libraryHit"], false, "{key}");
-            assert_eq!(p.downloaded(&key, 10), all(10), "{key}");
+            assert_eq!(made.json()["libraryHit"], true, "{key}");
             p.plays_around(&key, &id, &film, edges.iter().copied())
                 .await;
             same(&p.whole(&id).await.body, &film, &key);
@@ -634,17 +723,58 @@ async fn a_part_that_says_otherwise_gives_no_byte_and_the_set_is_read_whole() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_restart_still_holds_a_part_against_what_was_worked_out() {
     let mut p = Program::start().await;
-    for (what, files, _, edges) in mislaid() {
+    for (what, files, film, edges) in mislaid() {
         let (id, _) = p.opens(&what, &files, PIECE).await;
-        p = p.again().await;
-        let got = p.part(&id, 0, 1000).await;
-        assert_eq!(got.status, 206, "{what}: it was not forgotten");
-        let got = p.part(&id, edges[4] + 1000, edges[4] + 2000).await;
-        assert_eq!(
-            got.reason(),
-            (404, "unknown_file".to_owned(), false),
-            "{what}"
-        );
+        // The second time it is known where each part lies.
+        for _ in 0..2 {
+            p = p.again().await;
+            p.plays_around(&what, &id, &film, edges[4..].iter().copied())
+                .await;
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_damaged_part_among_some_that_lie_elsewhere_is_filled_at_its_own_place() {
+    let p = Program::start().await;
+    let film = matroska(VOLUME * 9 + VOLUME / 2, true);
+    for kind in KINDS {
+        let key = format!("{kind:?}");
+        let (files, edges) = kind.post(&film, &two_unlike(5));
+        let (id, _) = p.opens(&key, &files, PIECE).await;
+        p.provider
+            .fault(&format!("{}0@x", article(&key, 7)), Fault::Gone);
+        let left = without(&film, film_bytes(&files, &film, &edges, 7, 0));
+        let got = p.whole(&id).await;
+        assert!(got.whole(), "{key}: it stopped at {}", got.body.len());
+        same(&got.body, &left, &key);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn parts_that_can_not_be_told_apart_give_no_byte() {
+    let p = Program::start().await;
+    for kind in [Kind::Rar4, Kind::Rar5] {
+        let key = format!("{kind:?}");
+        let (film, files, edges) = kind.of(10);
+        let asked = p.request(&key, &files, PIECE);
+        let made = p.prepare(&asked).await;
+        let id = made.json()["fileId"].as_str().expect("an id").to_owned();
+        for part in [5, 7] {
+            // Which of the two is which, nothing says.
+            p.provider
+                .fault(&format!("{}0@x", article(&key, part)), Fault::Gone);
+        }
+        let got = p.whole(&id).await;
+        assert!(!got.whole(), "{key}");
+        assert!(got.body.len() <= edges[4], "{key}: past that part's border");
+        same(&got.body, &film[..got.body.len()], &key);
+        let got = p.part(&id, edges[4], edges[4] + 1000).await;
+        assert_eq!(got.reason(), (404, "unknown_file".to_owned(), false));
+        // Every part is read now, and the Source is refused as before.
+        let said = p.prepare(&asked).await;
+        let why = (422, "missing_articles".to_owned(), true);
+        assert_eq!(said.reason(), why, "{key}");
     }
 }
 
@@ -712,4 +842,193 @@ async fn the_log_says_how_many_parts_were_opened_and_how_many_worked_out() {
         .collect();
     let line = |opened: usize, worked_out: usize| (json!(true), json!(opened), json!(worked_out));
     assert_eq!(said, [line(4, 6), line(10, 0)]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_7z_with_more_than_the_film_in_it_is_read_whole() {
+    let p = Program::start().await;
+    // A part of the first film is a byte shorter and one of the second a byte longer: the total is right.
+    let sizes = |i: usize| match i {
+        3 => VOLUME - 1,
+        8 => VOLUME + 1,
+        _ => VOLUME,
+    };
+    let one = matroska(VOLUME * 5, true);
+    let two = matroska(VOLUME * 4 + VOLUME / 2, true);
+    for (key, names) in [
+        ("pack", ["Show.S01E01.mkv", "Show.S01E02.mkv"]),
+        ("extras", ["Show.S01E02.Sample.mkv", "Show.S01E02.mkv"]),
+    ] {
+        let archive = seven_of(&[(names[0], &one), (names[1], &two)], false);
+        let parts = cut(&archive, &sizes).0.into_iter().enumerate();
+        let files: Files = parts
+            .map(|(i, bytes)| (format!("f.7z.{:03}", i + 1), bytes))
+            .collect();
+        let mut asked = p.request(key, &files, PIECE);
+        asked["episode"] = json!({"season": 1, "episode": 2});
+        let made = p.prepare(&asked).await;
+        assert_eq!(made.status, 200, "{key}: {}", made.json());
+        assert_eq!(p.downloaded(key, files.len()), all(files.len()), "{key}");
+        let id = made.json()["fileId"].as_str().expect("an id").to_owned();
+        same(&p.whole(&id).await.body, &two, key);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_locked_set_is_read_whole() {
+    let p = Program::start().await;
+    let film = matroska(VOLUME * 9 + VOLUME / 2, true);
+    let seven = cut(&seven_of(&[(INNER, &film)], true), &alike).0;
+    let seven = seven.into_iter().enumerate();
+    let seven: Files = seven
+        .map(|(i, bytes)| (format!("f.7z.{:03}", i + 1), bytes))
+        .collect();
+    for (key, files) in [("7z", seven), ("rar", locked_rar5(&film))] {
+        let mut asked = p.request(key, &files, PIECE);
+        asked["password"] = json!(WORD);
+        let made = p.prepare(&asked).await;
+        assert_eq!(made.status, 200, "{key}: {}", made.json());
+        assert_eq!(made.json()["archiveKind"], "encrypted", "{key}");
+        assert_eq!(p.downloaded(key, files.len()), all(files.len()), "{key}");
+        let id = made.json()["fileId"].as_str().expect("an id").to_owned();
+        same(&p.whole(&id).await.body, &film, key);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rar4_part_whose_end_is_gone_is_found_before_the_film_plays() {
+    let p = Program::start().await;
+    for kind in [Kind::Rar4, Kind::Rar4Unnumbered] {
+        let key = format!("{kind:?}");
+        let (_, files, _) = kind.of(10);
+        let asked = p.request(&key, &files, 3000);
+        let each = files[0].1.len().div_ceil(3000);
+        let all: Vec<usize> = (0..files.iter().map(|f| f.1.len().div_ceil(3000)).sum()).collect();
+        let gate = pick_sample(&all, 300);
+        // One whose last article the gate does not ask for.
+        let gone = (3..9)
+            .find(|part| !gate.contains(&(part * each + each - 1)))
+            .expect("one of them");
+        let last = format!("{}{}@x", article(&key, gone), each - 1);
+        p.provider.fault(&last, Fault::Gone);
+        let said = p.prepare(&asked).await;
+        assert_eq!(
+            said.reason(),
+            (422, "missing_articles".to_owned(), true),
+            "{key}"
+        );
+        assert_eq!(p.provider.asks("BODY", &last), 0, "{key}: a question alone");
+    }
+}
+
+/// Where in the film the bytes of `piece`, an article of `part`, are.
+fn film_bytes(
+    files: &Files,
+    film: &[u8],
+    edges: &[usize],
+    part: usize,
+    piece: usize,
+) -> (usize, usize) {
+    let (bytes, start, end) = (&files[part].1, edges[part - 1], edges[part]);
+    let mark = &film[start..start + 64];
+    let head = (bytes.windows(64))
+        .position(|w| w == mark)
+        .expect("it is there");
+    let at = |of: usize| (start + of.saturating_sub(head)).min(end);
+    (at(piece * PIECE), at((piece + 1) * PIECE))
+}
+
+/// The film with nothing where that piece was.
+fn without(film: &[u8], (from, to): (usize, usize)) -> Vec<u8> {
+    let mut film = film.to_vec();
+    film[from..to].fill(0);
+    film
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_damaged_piece_of_a_part_nobody_opened_is_filled_as_any_other() {
+    let p = Program::start().await;
+    for kind in KINDS {
+        let (film, files, edges) = kind.of(10);
+        for fault in [Fault::Gone, Fault::Corrupt] {
+            // The piece in the middle says what the rule is.
+            for piece in [1, 0, 2] {
+                let key = format!("{kind:?}{fault:?}{piece}");
+                let (id, _) = p.opens(&key, &files, PIECE).await;
+                p.provider
+                    .fault(&format!("{}{piece}@x", article(&key, 5)), fault);
+                let since = Instant::now();
+                let hole = film_bytes(&files, &film, &edges, 5, piece);
+                let left = without(&film, hole);
+                let got = p.whole(&id).await;
+                assert_eq!(got.status, 200, "{key}");
+                same(&got.body, &left, &key);
+                assert_eq!(p.live(&id).await["missing"], 1, "{key}");
+                // A player that comes in there again, and one that comes in at the part's border.
+                for from in [edges[4], hole.0, edges[5] - 1000] {
+                    let got = p.part(&id, from, from + 1000).await;
+                    assert_eq!(got.status, 206, "{key}: {}", got.json());
+                    same(&got.body, &left[from..from + 1000], &key);
+                }
+                assert!(since.elapsed() < Duration::from_secs(10), "{key}: it stood");
+            }
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_player_that_jumps_to_a_parts_start_has_its_first_piece_downloaded_once() {
+    let p = Program::start().await;
+    for kind in KINDS {
+        let key = format!("{kind:?}");
+        let (film, files, edges) = kind.of(10);
+        let (id, _) = p.opens(&key, &files, PIECE).await;
+        let got = p.part(&id, edges[4], edges[4] + 1000).await;
+        assert_eq!(got.status, 206, "{key}");
+        same(&got.body, &film[edges[4]..edges[4] + 1000], &key);
+        let first = format!("{}0@x", article(&key, 5));
+        assert_eq!(p.provider.asks("BODY", &first), 1, "{key}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn asking_a_part_where_it_lies_keeps_to_playbacks_share_of_the_plan() {
+    const SHARE: usize = 12; // of a plan of 20
+    let provider = Arc::<Provider>::default();
+    provider.far_away(Duration::from_millis(50));
+    let port = provider.start();
+    provider.keep_to_plan(20, Duration::ZERO);
+    let dir = Arc::new(tempfile::tempdir().expect("a folder"));
+    let p = Program::on(dir, provider, port, 20).await;
+    let film = matroska(VOLUME * 9 + VOLUME / 2, true);
+    let (mut ids, mut edges) = (Vec::new(), Vec::new());
+    for i in 0..8 {
+        // Of half of them, every part has to be asked.
+        let sizes = |at: usize| {
+            if i % 2 == 0 {
+                VOLUME
+            } else {
+                two_unlike(5)(at)
+            }
+        };
+        let (files, at) = Kind::Rar4.post(&film, &sizes);
+        ids.push(p.opens(&format!("f{i}"), &files, PIECE).await.0);
+        edges = at;
+    }
+    let since = Instant::now();
+    while p.provider.open() > SHARE {
+        assert!(since.elapsed() < Duration::from_secs(20), "they stay open");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    p.provider.most_from_now();
+    let (from, to) = (edges[4] + 1000, edges[4] + 2000);
+    let all = ids.iter().map(|id| p.part(id, from, to));
+    for got in futures_util::future::join_all(all).await {
+        assert_eq!(got.status, 206, "{}", got.json());
+        same(&got.body, &film[from..to], "a jump");
+    }
+    let most = p.provider.most();
+    println!("at most {most} connections");
+    // One more is only for a reader that would wait.
+    assert!(most <= SHARE + 1, "{most}");
 }
