@@ -9,6 +9,7 @@ pub mod http_range;
 pub mod live;
 pub mod login_test;
 pub mod names;
+pub mod needed;
 pub mod notices;
 pub mod nzb;
 pub mod prepare;
