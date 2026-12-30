@@ -245,6 +245,8 @@ pub struct Pace {
     pub at_once: usize,
     /// Every question goes behind all others.
     pub behind: bool,
+    /// It asks nothing, for a viewer waits for the first bytes of another copy.
+    pub held: bool,
 }
 
 /// What the check of a copy found, as the log and `DELETE /v1/check/{fileId}` say it.
@@ -271,6 +273,8 @@ pub struct Checks {
     copies: Mutex<Copies>,
     /// The questions of all checks that have no answer yet.
     under_way: watch::Sender<usize>,
+    /// How often a viewer pressed: a copy's stream or its Prepare, whichever copy that was.
+    presses: watch::Sender<u64>,
 }
 
 /// So many of the questions under way are one check's.
@@ -298,6 +302,15 @@ impl Checks {
 
     pub(crate) const fn under_way(&self) -> UnderWay<'_> {
         UnderWay(&self.under_way, 0)
+    }
+
+    /// A viewer pressed: every check lets go of its questions under way, and asks them again later.
+    pub(crate) fn press(&self) {
+        self.presses.send_modify(|count| *count += 1);
+    }
+
+    pub(crate) fn presses(&self) -> watch::Receiver<u64> {
+        self.presses.subscribe()
     }
 
     /// After a press: until enough connections have answered the many questions sent before it, one way to the provider
@@ -386,7 +399,9 @@ impl Checks {
     /// bytes came.
     pub fn watch(&self, app: &AppState, copy: &Arc<Checked>) -> Watching {
         let mut copies = self.copies();
-        copy.pieces.press();
+        if copy.pieces.press() {
+            self.press();
+        }
         if let Some(entry) = copies.of(copy) {
             entry.viewers += 1;
             entry.viewed = true;
@@ -449,16 +464,20 @@ impl Checks {
     pub(crate) fn pace(&self, app: &AppState, copy: &Arc<Checked>) -> Pace {
         let mut copies = self.copies();
         let watched = copies.open.values().any(Entry::is_watched);
+        let waited_for =
+            (copies.open.values()).any(|e| e.viewers > 0 && e.copy.pieces.is_waited_for());
         let many = |e: &Entry| e.asked_for && e.asking && !e.copy.pieces.is_pressed();
         let sharing = copies.open.values().filter(|e| many(e)).count();
         let Some(asked_for) = copies.of(copy).map(|e| e.asked_for) else {
             return Pace {
                 at_once: 0,
                 behind: true,
+                held: false,
             };
         };
         drop(copies);
         let behind = asked_for && !copy.pieces.is_pressed();
+        let held = behind && waited_for;
         let at_once = if !copy.pieces.may_ask(asked_for) {
             0
         } else if behind && !watched {
@@ -469,7 +488,11 @@ impl Checks {
         } else {
             AT_ONCE
         };
-        Pace { at_once, behind }
+        Pace {
+            at_once: if held { 0 } else { at_once },
+            behind,
+            held,
+        }
     }
 
     /// The copy's check asks no more: it is done, or stopped. Writes its line in the log.

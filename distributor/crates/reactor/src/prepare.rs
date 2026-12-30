@@ -243,6 +243,9 @@ impl<'a> Job<'a> {
         jobs.begun += 1;
         app.prepares.busy.send_replace(true);
         drop(jobs);
+        if lane == Lane::Blocking {
+            app.checks.press();
+        }
         let job = Self {
             app,
             id,
@@ -331,6 +334,7 @@ pub async fn post_raise(State(app): State<AppState>, Path(id): Path<String>) -> 
     let job = app.prepares.jobs().under_way.get(&id).cloned();
     job.map_or_else(unknown_job, |job| {
         job.who.raise();
+        app.checks.press();
         StatusCode::NO_CONTENT.into_response()
     })
 }

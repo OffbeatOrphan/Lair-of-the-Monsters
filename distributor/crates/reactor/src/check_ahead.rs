@@ -25,6 +25,8 @@ pub const SOON: usize = 100;
 /// A piece that got neither yes nor no is asked again after a wait that doubles from the first to the longest.
 const FIRST_AGAIN: Duration = Duration::from_secs(1);
 const LONGEST_AGAIN: Duration = Duration::from_secs(30);
+/// How often it looks whether the first bytes of another copy came, for which it waits.
+const LOOK_AGAIN: Duration = Duration::from_millis(50);
 /// The signs of `LiveCopy::buckets`, at most.
 const BUCKETS: usize = 160;
 
@@ -151,15 +153,17 @@ impl Pieces {
     }
 
     /// A viewer wants the film. The first time, the asking begins anew at the piece that plays, once its bytes came.
-    /// [`run`] lets go of what it asked.
-    pub(crate) fn press(&self) {
+    /// [`run`] lets go of what it asked. Whether it was the first time.
+    pub(crate) fn press(&self) -> bool {
         let mut marks = self.marks();
-        if marks.at_press.is_none() {
+        let first = marks.at_press.is_none();
+        if first {
             marks.at_press = Some(marks.missing().count());
             marks.waited_for = true;
             drop(marks);
             self.wake();
         }
+        first
     }
 
     pub(crate) fn is_pressed(&self) -> bool {
@@ -433,11 +437,15 @@ pub async fn run(app: &AppState, copy: &Arc<Checked>, stop: &CancellationToken) 
     let (mut asks, mut asking) = (JoinSet::new(), HashSet::new());
     let mut waits = JoinSet::new();
     let mut under_way = app.checks.under_way();
+    let mut presses = app.checks.presses();
+    let mut seen = *presses.borrow();
     // When it first asked, whether it ever asked more at once than beside a viewer, and whether every piece is known.
     let (mut began, mut opened_more, mut done) = (None, false, false);
     loop {
-        if pieces.is_waited_for() && asks.len() > AT_ONCE {
-            // A press. A connection sends what stands in its line only after an answer, so the viewer would wait for two
+        let now = *presses.borrow_and_update();
+        let pressed = std::mem::replace(&mut seen, now) != now;
+        if (pressed || pieces.is_waited_for()) && asks.len() > AT_ONCE {
+            // A press, of this copy or another. A connection sends what stands in its line only after an answer, so the viewer would wait for two
             // trips to the provider. What is let go of is not sent any more, and only the sent ones are waited for. They
             // are all asked again.
             asks.abort_all();
@@ -529,6 +537,8 @@ pub async fn run(app: &AppState, copy: &Arc<Checked>, stop: &CancellationToken) 
                 }
             }
             Ok(()) = preparing.changed() => {}
+            Ok(()) = presses.changed() => {}
+            () = tokio::time::sleep(LOOK_AGAIN), if pace.held => {}
             () = tokio::time::sleep_until(held.unwrap_or_else(Instant::now)), if held.is_some() => {
                 pieces.checked(nth(from, looked), Known::Unsure);
             }

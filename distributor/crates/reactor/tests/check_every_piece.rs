@@ -495,3 +495,75 @@ async fn a_film_that_is_over_gives_its_connections_back() {
     );
     assert_eq!(world.provider.open(), SPARE);
 }
+
+/// What a viewer can press while the check of a copy runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Press {
+    /// Nothing is pressed: a Head start's Prepare begins.
+    None,
+    Stream,
+    Prepare,
+    Raise,
+}
+
+/// Every answer to the check of `f` is held back when another copy is pressed. Its questions are let go of, so they are
+/// asked again, each once; without a press they are only waited for.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_press_of_another_copy_lets_go_of_the_questions_under_way() {
+    const PIECES: usize = 1000;
+    let _beside_others = TIMED.read().await;
+    for press in [Press::None, Press::Stream, Press::Prepare, Press::Raise] {
+        let world = world(20).await;
+        film(&world, "f", PIECES, Fault::Held);
+        film(&world, "g", 10, Fault::None);
+        let mut other = posted(&world, "other", 100);
+        // So its Prepare is not over before the raise.
+        world.provider.fault("other90@x", Fault::Held);
+        world.provider.hold(true);
+        begin(&world, "f").await;
+        // 10 on each of playback's 12 connections.
+        until("as many as may be", || {
+            world.provider.asks("STAT", "f-") == 120
+        })
+        .await;
+        if press == Press::Prepare {
+            other["lane"] = "blocking".into();
+        }
+        let pressed = async {
+            if press == Press::Stream {
+                let said = world.part("g?biome=b", "0-9").await;
+                assert_eq!(said.status, 206, "{press:?}");
+            } else {
+                let said = world.post("/v1/prepare", &other).await;
+                assert_eq!(said.status, 200, "{press:?}: {}", said.json());
+            }
+        };
+        let goes_on = async {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            if press == Press::Raise {
+                let said = world.ask("POST", "/v1/jobs/other/raise", "", "").await;
+                assert_eq!(said.status, 204);
+            }
+            tokio::time::sleep(Duration::from_millis(400)).await;
+            world.provider.hold(false);
+        };
+        tokio::join!(pressed, goes_on);
+        let again = if press == Press::None { 0 } else { 120 };
+        until("every piece", || {
+            world.provider.asks("STAT", "f-") >= PIECES + again
+        })
+        .await;
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        let mut stats = asked(&world, "STAT", "f-");
+        assert_eq!(stats.len(), PIECES + again, "{press:?}");
+        stats.sort();
+        stats.dedup();
+        assert_eq!(stats.len(), PIECES, "{press:?}");
+        let found = end(&world, "f").await;
+        assert_eq!(
+            (&found["missing"], &found["left"]),
+            (&json!(0), &json!(0)),
+            "{press:?}: {found}"
+        );
+    }
+}
