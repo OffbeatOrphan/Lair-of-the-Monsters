@@ -17,6 +17,7 @@ use crate::connection::{ConnectionStats, Link, Phase, Timing, validate_message_i
 use crate::downloads::{self, Demand, Downloads, Lane, Permit};
 use crate::io_runtime::{IoRuntime, ShardContext, ShardLease};
 use crate::proof::{CHECK_EVERY, Proofs, UNPROVEN, prove};
+use crate::room::{Line, Room, Taken};
 use crate::sim::Instant;
 use crate::stall::{PROMPT_REPLY, SLOW_STALL, StallAttempt, StallGuard, StallOutcome};
 use crate::stats::{PauseKind, Paused, Stats, Workload, outcome};
@@ -126,13 +127,16 @@ pub struct Pool {
     pub(crate) playback_most: usize,
     /// How many more a reader's second asks may open (`trim.rs`).
     pub(crate) second_asks: usize,
+    /// What one connection carries at once (`room.rs`).
+    pub(crate) room: Room,
 }
 
-const fn effective_admission(limit: usize, pipeline_depth: usize) -> (usize, usize) {
+/// `places` is one connection's ([`Room::places`]).
+pub(crate) const fn effective_admission(limit: usize, places: usize) -> (usize, usize) {
     let connections = if limit == 0 { 1 } else { limit };
-    let cap = connections.saturating_mul(pipeline_depth);
+    let cap = connections.saturating_mul(places);
     let reserve = if limit >= STREAM_HEADROOM_MIN_CONNECTIONS {
-        pipeline_depth
+        places
     } else {
         0
     };
@@ -744,6 +748,8 @@ pub(crate) enum Failure {
 pub(crate) struct Worker {
     tx: mpsc::Sender<Request>,
     pub(crate) load: Arc<AtomicUsize>,
+    /// What is asked of it, by those its `load` counts (`room.rs`).
+    line: Arc<Line>,
     task: tokio::task::AbortHandle,
     pub(crate) link: Arc<Link>,
     /// The diagnostic lease that owns it while in [`State::lent`]; 0 in production.
@@ -990,7 +996,7 @@ type Owner = Option<(usize, bool)>;
 /// before the caller sees the reply, or else when dropped. The ticket then releases
 /// the permit and connection load.
 pub(crate) struct Request {
-    command: Command,
+    pub(crate) command: Command,
     message_id: String,
     /// `None` answers a STAT. Taken by [`answer`](Self::answer).
     reply: Option<oneshot::Sender<Reply>>,
@@ -1136,6 +1142,9 @@ impl Request {
             drop(ticket.held.take());
             drop(ticket.shared_download.take());
             drop(ticket.download.take());
+            if let Some(taken) = &mut ticket.load.2 {
+                taken.end_turn();
+            }
         }
     }
 
@@ -1303,7 +1312,7 @@ struct Ticket {
     shared_download: Option<Permit>,
     /// None once its caller asks elsewhere: see [`Request::let_go`].
     download: Option<Permit>,
-    _load: Load,
+    load: Load,
     _busy: Load,
     _early: Option<Load>,
 }
@@ -1362,23 +1371,36 @@ impl Drop for Held {
     }
 }
 
-pub(crate) struct Load(Arc<AtomicUsize>, Option<Arc<Notify>>);
+pub(crate) struct Load(Arc<AtomicUsize>, Option<Arc<Notify>>, Option<Taken>);
 
 impl Load {
     pub(crate) fn acquire(load: &Arc<AtomicUsize>) -> Self {
         load.fetch_add(1, Ordering::Relaxed);
-        Self(Arc::clone(load), None)
+        Self(Arc::clone(load), None, None)
     }
 
     /// A connection's load; its release wakes requests waiting for an idle one.
-    fn watched(load: &Arc<AtomicUsize>, changed: &Arc<Notify>) -> Self {
+    fn watched(load: &Arc<AtomicUsize>, line: &Arc<Line>, changed: &Arc<Notify>) -> Self {
         load.fetch_add(1, Ordering::Relaxed);
-        Self(Arc::clone(load), Some(Arc::clone(changed)))
+        Self(
+            Arc::clone(load),
+            Some(Arc::clone(changed)),
+            Some(Taken::on(line)),
+        )
+    }
+
+    /// How many of the connection's places the request takes; counted once.
+    fn take(&mut self, places: usize) {
+        if let Some(taken) = &mut self.2 {
+            taken.take(places);
+        }
     }
 }
 
 impl Drop for Load {
     fn drop(&mut self) {
+        // Who is woken below sees its places free.
+        self.2 = None;
         self.0.fetch_sub(1, Ordering::Relaxed);
         if let Some(changed) = &self.1 {
             changed.notify_waiters();
@@ -1457,6 +1479,8 @@ struct AdmissionBudget<'a> {
     probing: bool,
     /// [`Tag::film`].
     film: bool,
+    /// The places the request takes on its connection.
+    cost: usize,
     remaining: Duration,
     /// Earliest instant the current provider/retry attempt may be billed from, so a
     /// promotion that happened while this attempt was already waiting uses its recorded
@@ -1473,6 +1497,7 @@ impl<'a> AdmissionBudget<'a> {
             demand,
             probing: false,
             film: false,
+            cost: 1,
             remaining,
             floor: tokio::time::Instant::now(),
             started: None,
@@ -1577,6 +1602,7 @@ impl Pool {
             wall: WallClock::default(),
             playback_most: crate::trim::playback_limit(config.max_connections).max(1),
             second_asks: crate::trim::SECOND_ASKS,
+            room: Room::new(config.pipeline_depth, config.pipeline_depth),
         })
     }
 
@@ -1610,6 +1636,7 @@ impl Pool {
             wall: WallClock::default(),
             playback_most: crate::trim::playback_limit(config.max_connections).max(1),
             second_asks: crate::trim::SECOND_ASKS,
+            room: Room::new(config.pipeline_depth, config.pipeline_depth),
         })
     }
 
@@ -1621,7 +1648,7 @@ impl Pool {
         let grew = {
             let mut state = self.lock();
             let limit = self.limit(&state);
-            let grew = state.update_admission(&self.admission, limit, self.config.pipeline_depth);
+            let grew = state.update_admission(&self.admission, limit, self.room.places());
             if limit >= self.config.max_connections {
                 state.throttle = None;
                 self.throttled.store(false, Ordering::Release);
@@ -2237,11 +2264,12 @@ impl Pool {
     /// (a seek then waits behind less) while small ones still pipeline.
     fn weight(&self, size: Option<u32>) -> usize {
         const UNIT: u32 = 1_000_000;
-        size.map_or(1, |size| {
+        let each = self.room.cost(Command::Body);
+        size.map_or(each, |size| {
             if self.weight_large && size >= LARGE_ARTICLE {
-                return self.config.pipeline_depth;
+                return self.room.places();
             }
-            (size.div_ceil(UNIT) as usize).clamp(1, self.config.pipeline_depth)
+            (size.div_ceil(UNIT) as usize).clamp(1, self.config.pipeline_depth) * each
         })
     }
 
@@ -2260,7 +2288,8 @@ impl Pool {
         } else {
             2.min(self.config.pipeline_depth).max(1)
         };
-        let depth_weight = self.config.pipeline_depth.div_ceil(target_depth);
+        let depth_weight =
+            self.config.pipeline_depth.div_ceil(target_depth) * self.room.cost(Command::Body);
         base.max(depth_weight)
     }
 
@@ -2353,21 +2382,21 @@ impl Pool {
         // Leave one idle worker for a head, including one arriving just after us.
         idle.next()?;
         let slot = worker.tx.try_reserve().ok()?;
-        let download = self
-            .admission
-            .try_spare(weight, self.config.pipeline_depth)?;
+        let download = self.admission.try_spare(weight, self.room.places())?;
         let shared = if Arc::ptr_eq(&self.admission, &self.downloads) {
             None
         } else {
             Some(self.downloads.try_spare(weight, shared_headroom)?)
         };
         let connection = worker.link.id;
+        let mut load = Load::watched(&worker.load, &worker.line, &self.changed);
+        load.take(self.room.cost(Command::Body));
         let ticket = Ticket {
             held: Held::count(Some(probe), tag.provider, &download, shared.as_ref()),
             _stream_busy: Some(Load::acquire(&self.stream_busy)),
             shared_download: shared,
             download: Some(download),
-            _load: Load::watched(&worker.load, &self.changed),
+            load,
             _busy: Load::acquire(&self.busy),
             _early: Some(Load::acquire(&state.early)),
         };
@@ -2594,6 +2623,7 @@ impl Pool {
         // Shared by retries; only blocking admission waits spend it, not transfers.
         let mut budget = AdmissionBudget::new(stream, tag.demand.as_ref(), self.stream_wait);
         budget.film = tag.film;
+        budget.cost = self.room.cost(command);
         // Reserved once after the first permit and kept across transport retries.
         let mut attempt = None;
         let mut stall_attempt: Option<StallAttempt> = None;
@@ -2614,8 +2644,11 @@ impl Pool {
             // Its connection died or is silent: it may use the free places of the plan.
             let rescue = failed + unanswered > 0;
             let size = tag.probe.as_ref().map(|probe| probe.size);
-            let weight = self.weight(size);
-            let readahead_weight = self.readahead_weight(size, tag.ramping);
+            let (weight, readahead_weight) = match command {
+                Command::Body => (self.weight(size), self.readahead_weight(size, tag.ramping)),
+                // As small for a large article.
+                Command::Stat => (budget.cost, budget.cost),
+            };
             // A transport retry holding an active recovery probe runs in the blocking
             // lane so it finishes promptly instead of holding the probe in read-ahead.
             let probing_retry = attempt.as_ref().is_some_and(Attempt::is_probe)
@@ -2807,7 +2840,7 @@ impl Pool {
                 .as_ref()
                 .unwrap_or(&download)
                 .budget_and_slots();
-            let (tx, load, ahead, connection) = match self
+            let (tx, mut load, ahead, connection) = match self
                 .worker_with_budget(
                     stream,
                     fresh,
@@ -2825,6 +2858,8 @@ impl Pool {
                 Ok(WorkerStep::Deferred) => return FetchOutcome::Deferred,
                 Err(failure) => return FetchOutcome::Finished(Err(failure), attempt),
             };
+            // On a connection made for it nothing is counted yet.
+            load.take(budget.cost);
             drop(fresh_guard);
             budget.finish_attempt();
             tag.step(Step::Connected {
@@ -2838,7 +2873,7 @@ impl Pool {
                 _stream_busy: stream_busy,
                 shared_download,
                 download: Some(download),
-                _load: load,
+                load,
                 _busy: Load::acquire(&self.busy),
             };
             let request = Request {
@@ -3020,6 +3055,7 @@ impl Pool {
                     demand: None,
                     probing: false,
                     film: false,
+                    cost: 1,
                     remaining: deadline.saturating_duration_since(now),
                     floor: now,
                     started: Some((now, 0)),
@@ -3154,7 +3190,14 @@ impl Pool {
                         // for that barrier and break ties against indebted sockets so
                         // work spreads once reserved sockets fill up.
                         let indebted = owes_diagnostic(w);
-                        let effective_load = load.saturating_add(usize::from(indebted));
+                        // By places: a connection with 4 downloads is busier than one with 5 questions.
+                        let taken = w.line.taken.load(Ordering::Relaxed).max(load);
+                        let debt = if indebted {
+                            self.room.cost(Command::Body)
+                        } else {
+                            0
+                        };
+                        let effective_load = taken.saturating_add(debt);
                         let yield_idle = reserve_for_fresh && load == 0;
                         // Prefer the lowest-index healthy idle socket (matching v2.1.0) so
                         // low-concurrency bursts reuse warm TCP congestion windows under
@@ -3196,12 +3239,9 @@ impl Pool {
                         if owes_diagnostic(w) {
                             w.link.want();
                         }
-                        let chosen = (
-                            w.tx.clone(),
-                            Load::watched(&w.load, &self.changed),
-                            ahead,
-                            w.link.id,
-                        );
+                        let mut load = Load::watched(&w.load, &w.line, &self.changed);
+                        load.take(budget.cost);
+                        let chosen = (w.tx.clone(), load, ahead, w.link.id);
                         if ahead > 0 {
                             state.next_pick = index.wrapping_add(1);
                         }
@@ -3736,11 +3776,8 @@ impl Pool {
                             }
                             let limit = live.max(1);
                             slot.throttled.store(true, Ordering::Release);
-                            grew = state.update_admission(
-                                &slot.admission,
-                                limit,
-                                config.pipeline_depth,
-                            );
+                            grew =
+                                state.update_admission(&slot.admission, limit, slot.room.places());
                             if state
                                 .throttle
                                 .replace((limit, now))
@@ -3881,6 +3918,7 @@ impl Pool {
             report: None,
             farewell: Farewell::default(),
             wall: self.wall.clone(),
+            room: self.room,
         }
     }
 
@@ -3903,7 +3941,7 @@ impl Pool {
         {
             let mut state = pool.lock();
             state.detached = true;
-            state.update_admission(&pool.admission, max_connections, pipeline_depth);
+            state.update_admission(&pool.admission, max_connections, pool.room.places());
         }
         Ok(pool)
     }
@@ -4067,6 +4105,7 @@ impl Pool {
             .map(|w| Member {
                 tx: w.tx.clone(),
                 load: Arc::clone(&w.load),
+                line: Arc::clone(&w.line),
                 id: w.link.id,
                 link: Arc::clone(&w.link),
             })
@@ -4157,18 +4196,19 @@ impl Pool {
         Some((own, shared))
     }
 
-    /// How many diagnostic requests of weight one both budgets admit beyond `headroom`.
+    /// How many diagnostic requests of least weight both budgets admit beyond `headroom`.
     pub(crate) fn diag_capacity(&self, headroom: usize) -> usize {
         self.sync_admission();
         let free = |d: &Downloads| {
             d.background_available_permits()
                 .min(d.available_permits().saturating_sub(headroom))
         };
-        if Arc::ptr_eq(&self.admission, &self.downloads) {
+        let places = if Arc::ptr_eq(&self.admission, &self.downloads) {
             free(&self.admission)
         } else {
             free(&self.admission).min(free(&self.downloads))
-        }
+        };
+        places / self.room.cost(Command::Body)
     }
 
     /// Queues a diagnostic BODY or STAT on `member` with its permits. Never waits:
@@ -4182,12 +4222,14 @@ impl Pool {
         diag: Diag,
     ) -> Result<(), bool> {
         let (download, shared_download) = permits;
+        let mut load = Load::watched(&member.load, &member.line, &self.changed);
+        load.take(self.room.cost(command));
         let ticket = Ticket {
             held: None,
             _stream_busy: None,
             shared_download,
             download: Some(download),
-            _load: Load::watched(&member.load, &self.changed),
+            load,
             _busy: Load::acquire(&self.busy),
             _early: None,
         };
@@ -4225,6 +4267,7 @@ impl Pool {
 pub(crate) struct Member {
     tx: mpsc::Sender<Request>,
     load: Arc<AtomicUsize>,
+    line: Arc<Line>,
     pub(crate) id: u32,
     pub(crate) link: Arc<Link>,
 }
@@ -4402,6 +4445,11 @@ impl<T> Drop for AbortOnDrop<T> {
 async fn dispatch(tx: &mpsc::Sender<Request>, mut request: Request) -> Option<Reply> {
     let (reply, response) = oneshot::channel();
     request.reply = Some(reply);
+    if request.command == Command::Stat
+        && let Some(taken) = request.ticket.as_mut().and_then(|t| t.load.2.as_mut())
+    {
+        taken.wait_turn().await;
+    }
     tx.send(request).await.ok()?;
     response.await.ok()
 }
@@ -4441,6 +4489,8 @@ pub(crate) struct Slot {
     /// Told how the socket ended.
     farewell: Farewell,
     pub(crate) wall: WallClock,
+    /// [`Pool::room`].
+    room: Room,
 }
 
 impl Slot {
@@ -4474,9 +4524,10 @@ impl Slot {
                 state.recovery = None;
             }
         }
-        let (tx, rx) = mpsc::channel(config.pipeline_depth);
+        let (tx, rx) = mpsc::channel(self.room.most());
         let load = Arc::new(AtomicUsize::new(0));
-        let acquired = Load::watched(&load, &self.changed);
+        let line = Line::new(self.room);
+        let acquired = Load::watched(&load, &line, &self.changed);
         let link = Arc::clone(conn.link());
         self.wall.stamp(&link.heard);
         let id = link.id;
@@ -4521,6 +4572,7 @@ impl Slot {
         let worker = Worker {
             tx: tx.clone(),
             load,
+            line,
             task: task.abort_handle(),
             link,
             lease: lease.unwrap_or(0),
@@ -4540,7 +4592,7 @@ impl Slot {
             let regrown = state.limit(config.max_connections);
             let open = state.serving();
             let limit = open.max(regrown).min(config.max_connections);
-            grew = state.update_admission(&self.admission, limit, config.pipeline_depth);
+            grew = state.update_admission(&self.admission, limit, self.room.places());
             if limit >= config.max_connections {
                 state.throttle = None;
                 self.throttled.store(false, Ordering::Release);
@@ -4800,7 +4852,7 @@ pub(crate) struct WorkerRun {
     pub(crate) slot: Slot,
 }
 
-/// Owns one connection: keeps up to `pipeline_depth` requests in flight and answers
+/// Owns one connection: keeps as many requests in flight as [`Room::fits`] lets and answers
 /// them in order. On idle timeout above the warm floor or when the pool lets go of it,
 /// it says QUIT and exits; it also exits when the provider hangs up or on a
 /// connection-level error. Any requests still queued are dropped, which callers see
@@ -4825,7 +4877,7 @@ async fn run(
     detached: bool,
     shard: Option<ShardContext>,
 ) {
-    let in_flight = VecDeque::with_capacity(config.pipeline_depth);
+    let in_flight = VecDeque::with_capacity(slot.room.most());
     run_loop(WorkerRun {
         slot,
         conn,
@@ -5058,14 +5110,14 @@ async fn run_loop(mut state: WorkerRun) {
             }
             enqueue(&mut state.conn, &mut state.in_flight, request);
         }
-        while state.in_flight.len() < state.config.pipeline_depth && state.parked.is_none() {
-            match state.rx.try_recv() {
-                Ok(request) if request.owner() == state.owner || request.left() => {
-                    enqueue(&mut state.conn, &mut state.in_flight, request);
-                }
-                Ok(request) => state.parked = Some(request),
-                Err(_) => break,
+        while let Some(request) = state.parked.take().or_else(|| state.rx.try_recv().ok()) {
+            let fits = request.owner() == state.owner
+                && state.slot.room.fits(&state.in_flight, request.command);
+            if !fits && !request.left() {
+                state.parked = Some(request);
+                break;
             }
+            enqueue(&mut state.conn, &mut state.in_flight, request);
         }
         if let Err(error) = state.conn.flush().await {
             let head = state.in_flight.pop_front();

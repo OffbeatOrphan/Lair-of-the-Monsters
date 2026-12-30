@@ -15,6 +15,7 @@ use crate::types::{
     AccountType, ApiError, Config, Configured, MAX_BODY_BYTES, ProviderLogin, ProviderSpec,
     Settings, read_json,
 };
+use crate::usenet::Carries;
 
 pub(crate) const NNTP_TIMEOUT: Duration = Duration::from_secs(10);
 const IDLE: Duration = Duration::from_secs(60);
@@ -29,13 +30,13 @@ pub async fn post_config(
     let _one_at_a_time = app.configuring.lock().await;
     let old = app.config();
     let connections = config.providers.iter().map(|p| p.connections).sum();
-    let depth = config.settings.piece_inflight;
+    let carries = Carries::of(&config.settings);
     // The same providers keep their open connections.
-    if old.providers != config.providers || old.settings.piece_inflight != depth {
-        let pools = pools(&config, connections)
+    if old.providers != config.providers || Carries::of(&old.settings) != carries {
+        let pools = pools(&config, connections, carries)
             .map_err(|_| ApiError::bad_request("a provider's host is not a server's name"))?;
         app.usenet
-            .set_providers(pools, background_slots(&config.providers, depth));
+            .set_providers(pools, background_connections(&config.providers), carries);
     }
     app.set_config(config.clone());
     app.prepares.configure(&config).await;
@@ -80,32 +81,32 @@ fn priority(spec: &ProviderSpec) -> u32 {
         .unwrap_or_else(|| u32::from(spec.account_type == AccountType::Block))
 }
 
-/// The requests nobody waits for that the providers asked first take at once: a pool of 4 connections or more keeps one
-/// connection's worth of its places free for a player.
-fn background_slots(providers: &[ProviderSpec], depth: usize) -> usize {
+/// How many connections' worth of requests nobody waits for the providers asked first take at once: a pool of 4
+/// connections or more keeps one connection's worth of its places free for a player.
+fn background_connections(providers: &[ProviderSpec]) -> usize {
     let first = providers.iter().map(priority).min();
     providers
         .iter()
         .filter(|spec| Some(priority(spec)) == first)
-        .map(|spec| (spec.connections - usize::from(spec.connections >= 4)) * depth)
+        .map(|spec| spec.connections - usize::from(spec.connections >= 4))
         .sum()
 }
 
-fn pools(config: &Config, connections: usize) -> Result<Vec<Provider>, Error> {
-    let depth = config.settings.piece_inflight;
-    let downloads = Downloads::new(connections * depth);
+fn pools(config: &Config, connections: usize, carries: Carries) -> Result<Vec<Provider>, Error> {
+    let downloads = Downloads::new(connections * carries.places());
     config
         .providers
         .iter()
         .map(|spec| {
             let limits = PoolConfig {
                 max_connections: spec.connections,
-                pipeline_depth: depth,
+                pipeline_depth: carries.downloads,
                 idle_timeout: IDLE,
                 min_connections: 0,
             };
             Ok(Provider {
-                pool: Pool::new(endpoint(&spec.login)?, limits, Arc::clone(&downloads))?,
+                pool: Pool::new(endpoint(&spec.login)?, limits, Arc::clone(&downloads))?
+                    .with_questions(carries.questions)?,
                 key: spec.id.clone(),
                 name: spec.id.clone(),
                 priority: priority(spec),

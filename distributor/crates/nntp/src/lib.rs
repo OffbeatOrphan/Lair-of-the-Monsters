@@ -14,6 +14,7 @@ pub mod patch;
 mod pool;
 mod proof;
 mod resolve;
+mod room;
 mod sim;
 mod socks;
 mod stall;
@@ -51,6 +52,7 @@ pub use io_runtime::{IoRuntime, IoRuntimeConfig, IoRuntimeStats, PrimaryHooks};
 pub use pool::{
     Completion, DialFailure, DialProblem, Goodbye, LoginRefused, Place, Pool, PoolConfig,
 };
+pub use room::places;
 pub use socks::Proxy;
 pub use stats::{
     LATENCY_BUCKETS, PauseKind, Paused, ProviderStats, Rescue, Workload, WorkloadStats,

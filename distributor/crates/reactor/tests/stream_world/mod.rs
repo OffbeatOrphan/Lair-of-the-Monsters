@@ -80,6 +80,8 @@ pub struct Provider {
     fallen: Mutex<HashSet<usize>>,
     /// The way there and back.
     away: Mutex<Duration>,
+    /// How many requests wait for their answer, by connection and verb, and the most that did at once.
+    waiting: Mutex<HashMap<(usize, String), (usize, usize)>>,
     /// Whether new connections wait for their greeting.
     doors_shut: AtomicBool,
     /// Off until [`Provider::keep_to_plan`].
@@ -283,6 +285,7 @@ impl Provider {
         let provider = Arc::clone(self);
         thread::spawn(move || {
             for line in lines {
+                provider.waits(number, &line);
                 if tell.send((Some(Instant::now() + away), line)).is_err() {
                     break;
                 }
@@ -290,6 +293,28 @@ impl Provider {
             provider.hung_up(number);
         });
         Some(Box::new(told.into_iter()))
+    }
+
+    fn waits(&self, number: usize, line: &str) {
+        let verb = line.split(' ').next().unwrap_or_default().to_owned();
+        lock(&self.waiting)
+            .entry((number, verb))
+            .and_modify(|(now, most)| {
+                *now += 1;
+                *most = (*most).max(*now);
+            })
+            .or_insert((1, 1));
+    }
+
+    /// The most requests of `verb` that waited on one connection at once since this was last asked. Only a provider that
+    /// is [`Provider::far_away`] counts them: another reads one after the other.
+    pub fn most_waiting(&self, verb: &str) -> usize {
+        lock(&self.waiting)
+            .iter_mut()
+            .filter(|((_, of), _)| of == verb)
+            .map(|(_, (now, most))| std::mem::replace(most, *now))
+            .max()
+            .unwrap_or(0)
     }
 
     /// Every connection open now dies without a sign.
@@ -411,6 +436,10 @@ impl Provider {
                     yenc(id, articles.get(id)?)
                 }
             };
+            // Before the answer, for the next request comes right after it.
+            if let Some((waits, _)) = lock(&self.waiting).get_mut(&(number, verb.to_owned())) {
+                *waits -= 1;
+            }
             let (now, later) = match fault {
                 Fault::Halting(_) => answer.split_at(answer.len() / 2),
                 _ => (&answer[..], &[][..]),

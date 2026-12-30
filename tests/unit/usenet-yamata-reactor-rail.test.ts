@@ -1,5 +1,5 @@
 // UsenetPage Yamata Reactor rail and tuning model tests:
-// - omits the three saved numbers the Yamata Reactor does not use
+// - omits the two saved numbers the Yamata Reactor does not use
 // - validates the 7 Yamata Reactor tuning settings that do something and builds clean payloads
 // - derives every rail state: checking, running, connected in part, not answering, and a failed look
 // - ensures zero "Distributor", "AltMount", or "NNTP" leak into Yamata Reactor user-facing text
@@ -30,17 +30,21 @@ import {
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const FORBIDDEN_UI_TERMS = /\b(Distributor|AltMount|NNTP)\b/i;
 
-test('Yamata Reactor tuning exposes only active shared-pool fields and omits stat_inflight', () => {
+test('Yamata Reactor tuning shows the numbers that do something, downloads and checks apart, and no other', () => {
   const keys = ALL_YAMATA_NUMERIC_FIELDS.map((f) => f.key);
   assert.deepEqual(keys, [
     'piece_inflight',
+    'stat_inflight',
     'gate_threshold',
     'slow_copy_sec',
     'retry_late_sec',
     'big_hole_pieces',
   ]);
+  const [downloads, checks] = ALL_YAMATA_NUMERIC_FIELDS;
+  assert.deepEqual([downloads.label, checks.label], ['Piece downloads per connection', 'Piece checks per connection']);
+  assert.match(checks.hint(YAMATA_TUNING_DEFAULTS), /^Default: 10 \(1–100\)\./);
   // CONTRACT.md: checked and not used.
-  assert.deepEqual([...HIDDEN_YAMATA_TUNING_KEYS], ['stat_inflight', 'gate_wait_sec', 'silent_provider_sec']);
+  assert.deepEqual([...HIDDEN_YAMATA_TUNING_KEYS], ['gate_wait_sec', 'silent_provider_sec']);
 });
 
 test('validateYamataTuningDraft validates bounds and excludes hidden keys', () => {
@@ -54,8 +58,9 @@ test('validateYamataTuningDraft validates bounds and excludes hidden keys', () =
     assert.ok(!(hidden in ok.parsed), `payload must not include ${hidden}`);
   }
 
-  const badRange = validateYamataTuningDraft({ ...validDraft, piece_inflight: '99', slow_copy_sec: '0.5' });
+  const badRange = validateYamataTuningDraft({ ...validDraft, piece_inflight: '99', stat_inflight: '101', slow_copy_sec: '0.5' });
   assert.equal(badRange.parsed, undefined);
+  assert.match(badRange.errors.stat_inflight ?? '', /between 1 and 100/);
   assert.match(badRange.errors.piece_inflight ?? '', /between 1 and 20/);
   assert.match(badRange.errors.slow_copy_sec ?? '', /between 1 and 10/);
 });

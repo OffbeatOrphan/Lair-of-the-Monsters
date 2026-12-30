@@ -76,7 +76,6 @@ const setReactorState = (state: { acceptedPassword: string; playing: boolean; lo
   fs.writeFileSync(at('reactor-state.json'), JSON.stringify(state));
 
 const HIDDEN_OVERRIDES = {
-  stat_inflight: 24,
   gate_wait_sec: 3,
   silent_provider_sec: 8,
 };
@@ -184,7 +183,7 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
       await page.goto(`${base}/usenet`);
       await page.locator('main h1').filter({ hasText: 'Usenet' }).waitFor();
       await providerRegion().getByLabel('Server address').waitFor();
-      await tuningRegion().getByLabel('Requests per connection').waitFor();
+      await tuningRegion().getByLabel('Piece downloads per connection').waitFor();
     };
 
     // The start kept the numbers no page shows.
@@ -208,7 +207,6 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
     const tuningText = await tuningRegion().innerText();
     for (const forbiddenLabel of [
       'Early check threshold',
-      'Piece checks per connection',
       'Longest time to hold a release',
       'Silent provider timeout',
       'connection share',
@@ -228,7 +226,9 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
     assert.deepEqual(readConfig().distributor?.settings, configBeforeInvalid);
 
     // 5. Editing & saving raw tuning values reaches Reactor AND preserves omitted hidden keys.
-    await tuningRegion().getByLabel('Requests per connection').fill('6');
+    await tuningRegion().getByLabel('Piece downloads per connection').fill('6');
+    assert.equal(await tuningRegion().getByLabel('Piece checks per connection').inputValue(), '10');
+    await tuningRegion().getByLabel('Piece checks per connection').fill('12');
     await tuningRegion().getByLabel('Pieces to check before letting it out').fill('600');
     const checkAheadSwitch = tuningRegion().getByRole('switch', { name: 'Check ahead while playing' });
     assert.equal(await checkAheadSwitch.getAttribute('aria-checked'), 'true');
@@ -239,6 +239,7 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
 
     const lastReactorConfig = asked('/v1/config').at(-1);
     assert.equal(lastReactorConfig?.settings?.piece_inflight, 6);
+    assert.equal(lastReactorConfig?.settings?.stat_inflight, 12);
     assert.equal(lastReactorConfig?.settings?.gate_threshold, 600);
     assert.equal(lastReactorConfig?.settings?.check_ahead, false);
 
@@ -252,7 +253,7 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
 
     // Reload and verify edited values persist.
     await openUsenet();
-    assert.equal(await tuningRegion().getByLabel('Requests per connection').inputValue(), '6');
+    assert.equal(await tuningRegion().getByLabel('Piece downloads per connection').inputValue(), '6');
     assert.equal(await tuningRegion().getByLabel('Pieces to check before letting it out').inputValue(), '600');
     assert.equal(await tuningRegion().getByRole('switch', { name: 'Check ahead while playing' }).getAttribute('aria-checked'), 'false');
 
@@ -322,8 +323,8 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
     await openPlayback();
     const playbackText = await page.locator('main').innerText();
     assert.doesNotMatch(playbackText, /\b(Distributor|AltMount|NNTP)\b|connection share|quiet zone/i);
-    assert.equal(await playbackForm().getByLabel('Requests per connection').inputValue(), '6');
-    await playbackForm().getByLabel('Requests per connection').fill('5');
+    assert.equal(await playbackForm().getByLabel('Piece downloads per connection').inputValue(), '6');
+    await playbackForm().getByLabel('Piece downloads per connection').fill('5');
     await playbackForm().getByRole('button', { name: 'Save', exact: true }).click();
     await playbackForm().getByRole('status').getByText('Saved').waitFor();
     assert.equal(asked('/v1/config').at(-1)?.settings?.piece_inflight, 5);
@@ -373,7 +374,7 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
     const a11yProblems: string[] = [];
     const contentXs = new Map<number, Set<number>>();
     for (const [route, ready] of [
-      ['/usenet', async () => { await railRegion().getByText('Running, built in').waitFor(); await tuningRegion().getByLabel('Requests per connection').waitFor(); }],
+      ['/usenet', async () => { await railRegion().getByText('Running, built in').waitFor(); await tuningRegion().getByLabel('Piece downloads per connection').waitFor(); }],
       ['/playback', async () => { await playbackForm().getByLabel('Pieces to check before letting it out').waitFor(); }],
       ['/status', async () => { await page.getByRole('region', { name: 'Connections' }).getByText('Yamata Reactor', { exact: true }).waitFor(); }],
     ] as const) {
