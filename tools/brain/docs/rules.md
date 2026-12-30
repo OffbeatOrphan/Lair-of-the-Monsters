@@ -521,9 +521,9 @@ A session carries on with the next job until its context passes about 100k token
 
 ### Alerts and questions
 
-Every question to the owner, in any session (a grilling, the Wayfinder, a retro or any other), is put in the chat, never in AskUserQuestion's boxes, at most four at a time, its facts checked first and explained in enough detail for someone who is not a developer to choose well, and a voice alert is raised only when a long run or build stops for the owner, never for a question in a conversation the owner is having.
+Every question to the owner, in any session (a grilling, the Wayfinder, a retro or any other), is put in the chat, never in AskUserQuestion's boxes, at most four at a time, its facts checked first and explained in enough detail for someone who is not a developer to choose well, and whenever the owner is needed (a question, a choice, a click or a command only they can give, or work that stopped for them) the session they talk to plays three chimes on the Dell (`~/.local/bin/kf-chime`), once each time, as it tells them in the chat.
 
-- **Why:** "I always want to be asked in the chat for any session, like grilling, wayfinder, retro, whatever, and I want it to give me detailed information since I'm not a developer. so I can make an accurate choice." and "Number 3, make it an S rule." (owner, 2026-12-06, the Beta retro, #595: rounds of 7 to 12 questions lost answers, and an open question box held up the Installer's lead for 22 minutes).
+- **Why:** "I always want to be asked in the chat for any session, like grilling, wayfinder, retro, whatever, and I want it to give me detailed information since I'm not a developer. so I can make an accurate choice." and "Number 3, make it an S rule." (owner, 2026-12-06, the Beta retro, #595: rounds of 7 to 12 questions lost answers, and an open question box held up the Installer's lead for 22 minutes); since 2026-12-30 the chimes sound every time the owner is needed, a question in a conversation too, so work does not wait unnoticed.
 - **Enforced by:** `guard.py` refuses AskUserQuestion (`test_guard.py`); the rest by hand.
 
 ### An owner's answer is written as given
