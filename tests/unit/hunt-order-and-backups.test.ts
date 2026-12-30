@@ -122,6 +122,9 @@ let playsOpen = 0;
 app.use('/stremio/:manifestKey/play', (_req, res, next) => { playsAsked++; playsOpen++; res.once('close', () => { playsOpen--; }); next(); });
 app.use('/stremio/:manifestKey/play', createPlayStreamRoutes({ handleStream }));
 const base = await listen(app);
+// One request a connection: fetch puts a real timer on an idle one, which a test that holds the clock cannot clear, and
+// it would end a later request with "Headers Timeout Error".
+servers.at(-1)!.maxRequestsPerSocket = 1;
 
 const saved = { ...configData }, playDefaults = { ...config.play! }, usualGrab = { ...grabTimes }, usualLine = { ...lineTimes }, usualHold = { ...holdTimes };
 /** Sources hunted at once; no Ambush unless `ambush`: a hunt begins with a press. */
