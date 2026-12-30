@@ -58,7 +58,8 @@ What differs from upstream, all of it:
   a proxy, where there is one. With no other way out it is waited for 0.5 s (longer for a far provider, at most 2 s), and
   is closed then if no other one that was there before hears anything either. Else it is closed after 2 s. A tenth of the
   plan, at most 5, stays free (`free_places` in `proof.rs`): only what was asked of a silent or dead connection may open a
-  new one there, and it is closed again after 5 s without work. All of the change:
+  new one there, one for each silent one that still has its place. If those were only late, as many are closed again after
+  5 s without work. All of the change:
   - `src/proof.rs` is ours. `src/lib.rs`: `mod proof;`.
   - `src/connection.rs`: `Connection::ask_proof`, `read_proof`, `proof_wait`, `answered_in`, `round_trip` and `login_step`
     (which `authenticate` uses), and its fields `connect` and `answer`; `pay` is
@@ -67,7 +68,8 @@ What differs from upstream, all of it:
   - `src/transport.rs`: `TrackedTcp::confirm_at_once`, or a provider may hold back what follows its answer for 40 ms.
     It needs the feature `all` of `socket2` (`Cargo.toml`).
   - `src/pool.rs`: `run_loop` asks (`Idle::Check`, `WorkerRun::idle_until`) and closes a dead one with `bury`; a check does
-    not make the idle time longer. `Request::let_go` sends its caller elsewhere. `State` has a field `proofs`.
+    not make the idle time longer. `Request::let_go` sends its caller elsewhere, and gives
+    its download permits back (`Ticket`'s fields `held`, `shared_download` and `download`), or silent connections hold them. `State` has a field `proofs`.
     `wait_fresh_ready`, `has_fresh_fallback`, `fresh_fallback_candidate`, `stream_ready` and `try_early_body` pass over a
     doubted connection, and `worker_with_budget` does while a new one can be made or is being made. While the provider
     still counts the dead ones and none is left (`State::dead_still_count`, `State::next_try`), `blocked` says no, and `worker_with_budget` and

@@ -390,3 +390,20 @@ async fn a_login_that_hangs_after_a_refusal_holds_back_no_other() {
     println!("the login after the refusal hangs: {took:?}");
     assert!(took < Duration::from_millis(2500), "{took:?}");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn free_places_are_given_back_when_the_others_were_only_late() {
+    let watching = Watching::new(20).await;
+    tokio::time::sleep(PAUSE).await;
+    let provider = &watching.world.provider;
+    let logins = provider.logins();
+    provider.tell_time_late(Duration::from_millis(300));
+    watching.jump(20).await;
+    provider.tell_time_late(Duration::ZERO);
+    assert_eq!(provider.logins(), logins + 2, "the free places are used");
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert_eq!(provider.open(), 20, "and no late one is closed");
+    tokio::time::sleep(Duration::from_secs(7)).await;
+    assert_eq!(provider.open(), 18, "they are free for the next time");
+    assert_eq!(provider.logins(), logins + 2);
+}
