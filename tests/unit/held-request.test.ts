@@ -347,6 +347,29 @@ test('one viewer\'s held requests never end another viewer\'s stream of the same
   other.leave();
 });
 
+test('a viewer who opens one stream too many ends their own oldest, not another viewer\'s, held or older', async () => {
+  reactor.how.breakAfter = 7;
+  const watch = async (from: number, biome: string) => {
+    const player = ask(film, `bytes=${from}-`, biome);
+    await until(() => player.body.length === 7, `${biome} watches from ${from}`);
+    return player;
+  };
+  const older = await watch(0, 'biome-b');
+  const own = [];
+  for (let n = 1; n <= 4; n++) own.push(await watch(n, 'biome-a'));
+  const held = await watch(5, 'biome-b');
+  holdTimes.nextTryMs = 20_000; // it stays held
+  reactor.how.says = 'away';
+  reactor.asked.at(-1)!.cut();
+  await until(() => triesOf(film) === 7, 'the other viewer\'s newest is held');
+  reactor.how.says = 'video';
+  own.push(await watch(6, 'biome-a'));
+  await until(() => [older, held, ...own].some(p => p.state === 'cut'), 'one of the seven ends');
+  assert.deepEqual([older, held].map(p => p.state), ['open', 'open']);
+  assert.deepEqual(own.map(p => p.state), ['cut', 'open', 'open', 'open', 'open']);
+  for (const p of [older, held, ...own]) p.leave();
+});
+
 test('a request that is given up does not forget the film while another stream of its viewer is open', async () => {
   reactor.how.breakAfter = 7;
   const watching = ask(film, 'bytes=0-');
@@ -393,6 +416,18 @@ test('still busy at the end of the longest hold: 503, and no other copy', async 
   const held = ask(film, 'bytes=20-');
   await until(() => triesOf(film) >= 3, 'the hold began');
   reactor.how.says = 'busy';
+  await until(() => held.state !== 'open', 'an answer');
+  assert.equal(held.status, 503);
+  assert.equal(isVideoPathBroken(film), false);
+});
+
+test('busy, and the last try cut off by the end of the longest hold: still 503, and no other copy', async () => {
+  holdTimes.longestMs = 300;
+  await plays();
+  reactor.how.says = 'busy';
+  const held = ask(film, 'bytes=20-');
+  await until(() => triesOf(film) >= 3, 'the hold began');
+  reactor.how.says = 'silent';
   await until(() => held.state !== 'open', 'an answer');
   assert.equal(held.status, 503);
   assert.equal(isVideoPathBroken(film), false);

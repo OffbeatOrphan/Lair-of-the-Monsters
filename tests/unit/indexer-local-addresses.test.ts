@@ -15,7 +15,7 @@ import { grabNzb, walkGrab } from '../../src/backends/nzbGrab.ts';
 import { lineTimes } from '../../src/indexers/lineDown.ts';
 import { fetchFromIndexer } from '../../src/indexerFetch.ts';
 import { indexerIsLocal } from '../../src/indexers/indexerPlace.ts';
-import { indexerDns, isLocalIp } from '../../src/localAddress.ts';
+import { indexerDns, isLocalIp, publicLookup } from '../../src/localAddress.ts';
 import { runTestSearch } from '../../src/parsers/indexerTestSearch.ts';
 import { fetchIndexerCaps } from '../../src/parsers/newznabClient.ts';
 import { UsenetSearcher } from '../../src/parsers/usenetSearcher.ts';
@@ -514,13 +514,13 @@ test("the Status page's check of an indexer holds it to where it was added", asy
 const usualLine = { ...lineTimes };
 /** A Walk's grab of an NZB nobody answers for, with every address the look connects to noted; `there`: the hosts that
  *  take a connection. Resolves with the grab's failure and those addresses. */
-async function lookedAt(from: string, there: string[], { stop }: { stop?: AbortController } = {}) {
-  Object.assign(lineTimes, usualLine, { longestMs: 60, nextLookMs: 20 });
+async function lookedAt(from: string, there: string[], { stop, connectMs = 20 }: { stop?: AbortController; connectMs?: number } = {}) {
+  Object.assign(lineTimes, usualLine, { longestMs: 60, nextLookMs: 20, connectMs });
   const looks: string[] = [];
   const connect = net.connect;
   const names = mock.method(indexerDns, 'lookup', ((_name: string, _options: unknown, done: (e: Error) => void) => done(Object.assign(new Error('no such name'), { code: 'ENOTFOUND' }))) as typeof dns.lookup);
   const looking = mock.method(net, 'connect', ((to: { host: string; port: number; lookup?: unknown }) => {
-    looks.push(`${to.host}:${to.port}${to.lookup ? ' checked' : ''}`);
+    looks.push(`${to.host}:${to.port}${to.lookup === publicLookup ? ' checked' : ''}`);
     stop?.abort();
     // One that never answers, as on a line that is down: nothing listens in its place.
     return there.includes(to.host) ? connect({ host: '127.0.0.1', port: indexerPort }) : new net.Socket();
@@ -537,8 +537,6 @@ async function lookedAt(from: string, there: string[], { stop }: { stop?: AbortC
 }
 
 test('the look for a dropped line: an indexer on the internet is looked at by its own address, its name checked, and one at home that is there says nothing of that line', async () => {
-  lineTimes.connectMs = 20;
-  usualLine.connectMs = 20;
   const { err, looks } = await lookedAt('Internet', ['127.0.0.1']);
   assert.match(String(err?.message), /fetch failed/);
   assert.ok(looks.length >= 2, `the line was waited for: ${looks.join(', ')}`);
@@ -560,7 +558,6 @@ test('the look for a dropped line never connects to an address on the home netwo
 });
 
 test('a stop ends the look for a dropped line at once, a connection still being made too', async () => {
-  usualLine.connectMs = 60_000;
-  const { looks } = await lookedAt('Internet', [], { stop: new AbortController() });
+  const { looks } = await lookedAt('Internet', [], { stop: new AbortController(), connectMs: 60_000 });
   assert.deepEqual(looks, ['indexer.test:80 checked'], 'one look, cut off');
 });

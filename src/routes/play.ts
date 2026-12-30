@@ -107,11 +107,11 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
       t.abort();
     }
 
-    // Evict oldest if over the concurrency cap (after supersession cleanup). A held request sends nothing, so it goes
-    // before any stream that plays, the viewer's own first: it never costs another viewer their stream.
+    // Evict if over the concurrency cap (after supersession cleanup): the viewer's own first, a held request, which sends
+    // nothing, before a stream that plays, then the oldest. Another viewer's only when this one has none: the oldest.
     const remaining = tracked.filter(t => !toAbort.includes(t));
     while (remaining.length >= MAX_CONCURRENT_PER_FILE) {
-      const oldest = remaining.find(t => t.held() && t.viewer === viewer) ?? remaining.find(t => t.held()) ?? remaining[0];
+      const oldest = remaining.find(t => t.held() && t.viewer === viewer) ?? remaining.find(t => t.viewer === viewer) ?? remaining[0];
       remaining.splice(remaining.indexOf(oldest), 1);
       oldest.abort();
     }
@@ -172,6 +172,8 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
     const cameAt = Date.now();
     /** Where the answer under way is: the next byte to send, the last one, and the file it is of. */
     let place: { next: number; last: number; size: number; etag?: string } | undefined;
+    /** Why the last try failed. */
+    let failure: Error | undefined;
     const hold = new Hold(biome ?? '', videoPath, !range || /^bytes=0-/.test(range));
     const gone = new AbortController();
     // The player left or its stream was ended, before or after the first bytes: the Reactor stops reading for it, and nothing failed.
@@ -199,8 +201,8 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
       const upReq = http.request({ socketPath: media.socketPath, method, path: `${target.pathname}${target.search}`, headers, agent: false });
       const left = () => { resolve(); upReq.destroy(); };
       gone.signal.addEventListener('abort', left, { once: true });
-      // A try that brings no byte ends with the hold.
-      const limit = hold.holding ? setTimeout(() => upReq.destroy(new Error('nothing came within the longest hold')), hold.leftMs) : undefined;
+      // A try that brings no byte ends with the hold, as the try before it did: a Reactor that was busy still is.
+      const limit = hold.holding ? setTimeout(() => upReq.destroy(failure), hold.leftMs) : undefined;
       upReq.once('close', () => { clearTimeout(limit); gone.signal.removeEventListener('abort', left); });
       upReq.on('error', reject);
       upReq.on('response', (upstream: http.IncomingMessage) => {
@@ -275,6 +277,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
           await send();
           return;
         } catch (err) {
+          failure = err as Error;
           if (gone.signal.aborted) return;
           // Broken off in the middle: only a stream whose place is known can go on.
           const canGoOn = method === 'GET' && (!res.headersSent || place !== undefined);

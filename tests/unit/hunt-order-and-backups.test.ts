@@ -814,14 +814,13 @@ for (const [hunt, press] of [['Pulse Hunt', 0], ['a clicked entry', 1]] as const
   });
 
   test(`${hunt}: a line that drops again right after a long outage is waited for in full`, async () => {
-    lineTimes.longestMs = 200;
+    lineTimes.longestMs = 1000;
     const { id, r } = film(`Second Drop ${press}`);
     const main = await makeIndexer('Main', [{ title: r('AAAA'), size: 20 }]);
     const entries = await search(id, [main]);
     await main.down();
     assert.equal(await plays(entries[press].url), undefined, 'the first outage lasted too long');
     await until(() => playsOpen === 0, 'the first press is over');
-    lineTimes.longestMs = usualLine.longestMs;
     let seenDown = false;
     const warn = mock.method(console, 'warn', (line: unknown) => { seenDown ||= String(line).includes('No switched-on indexer can be reached'); });
     const played = plays(entries[press].url);
