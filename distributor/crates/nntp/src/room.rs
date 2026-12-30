@@ -6,6 +6,8 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use tokio::sync::Semaphore;
+
 use crate::Error;
 use crate::pool::{Command, Pool, Request, effective_admission};
 
@@ -61,27 +63,73 @@ impl Room {
     }
 }
 
+/// What is asked of one connection, sent or still in line for it.
+pub(crate) struct Line {
+    /// The places taken.
+    pub(crate) taken: AtomicUsize,
+    /// One for each question it carries at once. While most connections are dead, what was asked of them comes to the few
+    /// that are left, and requests are sent in the order they came: so the questions past these wait beside the line, and
+    /// a film's piece never waits behind them.
+    turns: Semaphore,
+}
+
+impl Line {
+    pub(crate) fn new(room: Room) -> Arc<Self> {
+        Arc::new(Self {
+            taken: AtomicUsize::new(0),
+            turns: Semaphore::new(room.questions),
+        })
+    }
+}
+
 /// The places a request takes on its connection until this is dropped, sent or still in line for it.
-pub(crate) struct Taken(Arc<AtomicUsize>, usize);
+pub(crate) struct Taken {
+    line: Arc<Line>,
+    places: usize,
+    /// Whether it has one of the line's turns.
+    turn: bool,
+}
 
 impl Taken {
     /// None yet.
-    pub(crate) fn on(connection: &Arc<AtomicUsize>) -> Self {
-        Self(Arc::clone(connection), 0)
+    pub(crate) fn on(line: &Arc<Line>) -> Self {
+        Self {
+            line: Arc::clone(line),
+            places: 0,
+            turn: false,
+        }
     }
 
     /// Takes `places`, once.
     pub(crate) fn take(&mut self, places: usize) {
-        if self.1 == 0 {
-            self.0.fetch_add(places, Ordering::Relaxed);
-            self.1 = places;
+        if self.places == 0 {
+            self.line.taken.fetch_add(places, Ordering::Relaxed);
+            self.places = places;
+        }
+    }
+
+    /// Waits until fewer questions are in line than the connection carries.
+    pub(crate) async fn wait_turn(&mut self) {
+        if !self.turn
+            && let Ok(turn) = self.line.turns.acquire().await
+        {
+            turn.forget();
+            self.turn = true;
+        }
+    }
+
+    /// Its caller asks elsewhere: the next question may come.
+    pub(crate) fn end_turn(&mut self) {
+        if std::mem::take(&mut self.turn) {
+            self.line.turns.add_permits(1);
         }
     }
 }
 
 impl Drop for Taken {
     fn drop(&mut self) {
-        self.0.fetch_sub(self.1, Ordering::Relaxed);
+        self.end_turn();
+        self.line.taken.fetch_sub(self.places, Ordering::Relaxed);
     }
 }
 

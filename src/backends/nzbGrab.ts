@@ -167,10 +167,40 @@ export async function grabNzb(
  * A grab the indexer gave no answer to is made once more when that was the line's fault (lineDown.ts): no switched-on
  * indexer could be reached and the line came back, or this one is there now. Else the failure is the indexer's own, or
  * a LineDownError: the line stayed away.
- * `stop` cuts the grab off.
+ * `stop` cuts the grab off, unless another waits for the same NZB (`underWay`).
  */
 export async function walkGrab(nzbUrl: string, title: string, logPrefix = '', indexerName?: string, stop?: AbortSignal): Promise<void> {
   if (getCachedNzbContent(nzbUrl)) return;
+  const stopped = () => new Error(`NZB download stopped for ${indexerName || '(unknown)'}`);
+  if (stop?.aborted) throw stopped();
+  let shared = underWay.get(nzbUrl);
+  if (!shared) {
+    const cut = new AbortController();
+    const mine: SharedGrab = { cut, waiting: 0, done: grabOnce(nzbUrl, title, logPrefix, indexerName, cut.signal).finally(() => letGo(nzbUrl, mine)) };
+    underWay.set(nzbUrl, shared = mine);
+  }
+  const grab = shared;
+  grab.waiting++;
+  if (!stop) return grab.done;
+  await new Promise<void>((resolve, reject) => {
+    const onStop = () => {
+      if (--grab.waiting === 0) { letGo(nzbUrl, grab); grab.cut.abort(); }
+      reject(stopped());
+    };
+    stop.addEventListener('abort', onStop, { once: true });
+    grab.done.then(resolve, reject).finally(() => stop.removeEventListener('abort', onStop));
+  });
+}
+
+/** The grabs under way, by link: a clicked entry and the title's hunt that want one NZB at the same moment share its
+ *  download. It is cut off only when every one that waited for it was stopped. */
+interface SharedGrab { cut: AbortController; waiting: number; done: Promise<void> }
+const underWay = new Map<string, SharedGrab>();
+/** Whether walkGrab would download nothing: the NZB is here, or another's download of it is under way. */
+export const nzbNeedsNoDownload = (nzbUrl: string): boolean => underWay.has(nzbUrl) || getCachedNzbContent(nzbUrl) !== undefined;
+const letGo = (nzbUrl: string, grab: SharedGrab): void => { if (underWay.get(nzbUrl) === grab) underWay.delete(nzbUrl); };
+
+async function grabOnce(nzbUrl: string, title: string, logPrefix: string, indexerName: string | undefined, stop: AbortSignal): Promise<void> {
   const grab = (budgetMs?: number) => grabNzb(nzbUrl, title, budgetMs, logPrefix, indexerName, stop);
   try {
     const nzb = await grab().catch(async (err: unknown) => {
@@ -192,4 +222,12 @@ export async function walkGrab(nzbUrl: string, title: string, logPrefix = '', in
  */
 export function isBadGrab(err: unknown): boolean {
   return isSourceFailure(err) && (err as { badGrab?: boolean }).badGrab === true;
+}
+
+/**
+ * Which episodes a dead mark is for, one rule for every hunt and a clicked entry: a bad grab, or a check
+ * that blocked more than the wanted episode, is the Source's for every episode. Any other failure is the played one's.
+ */
+export function isBadForEveryEpisode(err: unknown): boolean {
+  return isBadGrab(err) || (isSourceFailure(err) && (err as { everyEpisode?: boolean }).everyEpisode === true);
 }

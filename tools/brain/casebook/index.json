@@ -1010,6 +1010,10 @@
         {
           "rules": 3,
           "sign": "nothing to play | gate_send not ok | every Source <app> looked at failed its check (<n> of <n>)"
+        },
+        {
+          "rules": 3,
+          "sign": "nothing to play | gate not ok | every Source <app> looked at failed its check (<n> of <n>)"
         }
       ],
       "confirm": [

@@ -106,9 +106,12 @@ What differs from upstream, all of it:
   - `src/room.rs` is ours. `src/lib.rs`: `mod room;`, and `places` is public, for who makes a shared budget.
   - `src/pool.rs`: `Pool` and `Slot` have a field `room`, and what took `pipeline_depth` for a connection's worth of the
     budget takes `Room::places`. `fetch_inner` asks for a STAT's own weight. `run_loop` sends what fits (`Room::fits`) and
-    parks what does not. `Worker` and `Member` have a field `taken`, the places taken on the connection, which `Load`
-    counts too (`Load::take`, `AdmissionBudget::cost`): `worker_with_budget` picks the connection with the fewest taken,
-    not the fewest requests. `effective_admission`, `Request::command` are `pub(crate)`.
+    parks what does not. `Worker` and `Member` have a field `line` (`room::Line`) with the places taken on the connection,
+    which `Load` counts too (`Load::take`, `AdmissionBudget::cost`): `worker_with_budget` picks the connection with the
+    fewest taken, not the fewest requests. `effective_admission`, `Request::command` are `pub(crate)`. `dispatch` puts no
+    more STATs in a connection's line than it carries at once: the others wait for a turn (`Taken::wait_turn`), so that a
+    BODY is not behind all that dead connections left unanswered. `Request::let_go` ends the turn; for that
+    `Ticket::load` lost its underscore.
   - `src/client.rs`, `src/client/checks.rs`, `src/client/diagnostic.rs`: a connection's worth of the budget is
     `Room::places`.
 - `crates/stream/src/lib.rs`: `start_prewarm` opens at most `client.playback_most()` ahead of need.

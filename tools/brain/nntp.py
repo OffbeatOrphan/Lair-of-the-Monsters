@@ -1,9 +1,9 @@
 """NNTP access for the Brain tools: the Usenet provider from the test copy's settings, read-only commands only.
 
 The provider is the first switched-on main (not backup) provider with an address in `<test folder>/config/config.json`
-(`healthChecks.providers`, matching `appProvider` in `src/config/providerCrud.ts`), falling back to
-`<test folder>/altmount-kf/config/config.yaml` while the AltMount test copy is still there (#1415). The test folder is
-`TEST_DIR` when set, else `common.DEFAULT_TEST_DIR` (#284). Its login is read by the program and never printed.
+(`healthChecks.providers`, matching `appProvider` in `src/config/providerCrud.ts`), and no other file is asked (#1435).
+The test folder is `TEST_DIR` when set, else `common.DEFAULT_TEST_DIR` (#284). Its login is read by the program and never
+printed.
 
 Usage (confirm one login without printing it):
     python3 -I tools/brain/nntp.py check [--test-dir DIR]
@@ -20,7 +20,6 @@ import common  # noqa: E402
 import yenc  # noqa: E402
 
 APP_CONFIG = os.path.join('config', 'config.json')
-ALTMOUNT_CONFIG = os.path.join('altmount-kf', 'config', 'config.yaml')
 NNTPS_PORT = 563
 START_BYTES = 16  # Usenet.start: enough for a RAR signature (8 bytes) and the header size after it
 
@@ -31,10 +30,6 @@ def _test_dir(test_dir=None):
 
 def config_path(test_dir=None):
     return os.path.join(_test_dir(test_dir), APP_CONFIG)
-
-
-def altmount_config_path(test_dir=None):
-    return os.path.join(_test_dir(test_dir), ALTMOUNT_CONFIG)
 
 
 def _port(raw):
@@ -79,75 +74,14 @@ def _app_provider(path):
     return None, False, f'{path} names no enabled main provider'
 
 
-def _providers(text):
-    """The `providers:` list of AltMount's config.yaml as [{key: value}] (plain values only)."""
-    out, inside, indent = [], False, None
-    for raw in text.splitlines():
-        if not raw.strip() or raw.lstrip().startswith('#'):
-            continue
-        here = len(raw) - len(raw.lstrip())
-        line = raw.strip()
-        if here == 0:
-            inside = line == 'providers:'
-            continue
-        if not inside:
-            continue
-        if line.startswith('- '):
-            if indent is None or here <= indent:
-                indent = here
-                out.append({})
-            line = line[2:].strip()
-        if not out:
-            continue
-        key, sep, value = line.partition(':')
-        if sep and value.strip():
-            out[-1][key.strip()] = value.strip().strip('"\'')
-    return out
-
-
-def _altmount_provider(path):
-    """(login, missing, why) from AltMount's config.yaml; login is (host, port, user, password) or None."""
-    try:
-        with open(path) as f:
-            text = f.read()
-    except FileNotFoundError:
-        return None, True, f'{path} is missing'
-    except (OSError, ValueError):
-        return None, False, f'{path} could not be read'
-    for p in _providers(text):
-        host = (p.get('host') or '').strip()
-        if p.get('enabled', 'true').lower() == 'true' and p.get('is_backup_provider', 'false').lower() != 'true' and host:
-            return (host, _port(p.get('port')), p.get('username', ''), p.get('password', '')), False, None
-    return None, False, f'{path} names no enabled main provider'
-
-
-def _resolve_provider(config=None, test_dir=None):
-    """((host, port, user, password), source_label) from the test copy's settings, else AltMount's fallback."""
-    if config is not None:
-        reader = _altmount_provider if config.endswith(('.yaml', '.yml')) else _app_provider
-        login, missing, why = reader(config)
-        if login is not None:
-            return login, config
-        if missing:
-            raise FileNotFoundError(f'no Usenet provider login: {why}') from None
-        raise ValueError(f'no Usenet provider login: {why}') from None
-    app_path, alt_path = config_path(test_dir), altmount_config_path(test_dir)
-    login, app_missing, app_why = _app_provider(app_path)
-    if login is not None:
-        return login, APP_CONFIG
-    login, alt_missing, alt_why = _altmount_provider(alt_path)
-    if login is not None:
-        return login, ALTMOUNT_CONFIG
-    msg = f'no Usenet provider login: {app_why}; {alt_why}'
-    if app_missing and alt_missing:
-        raise FileNotFoundError(msg) from None
-    raise ValueError(msg) from None
-
-
-def provider(config=None, test_dir=None):
+def provider(test_dir=None):
     """(host, port, user, password) of the first enabled main provider with an address in the test copy's
-    config/config.json, falling back to altmount-kf/config/config.yaml."""
-    return _resolve_provider(config=config, test_dir=test_dir)[0]
+    config/config.json. With none it raises FileNotFoundError (no such file) or ValueError, whose words name the file
+    and what is wrong with it, and no login."""
+    login, missing, why = _app_provider(config_path(test_dir))
+    if login is None:
+        raise (FileNotFoundError if missing else ValueError)(f'no Usenet provider login: {why}')
+    return login
 
 
 class Conn:
@@ -254,17 +188,17 @@ def main(argv=None):
     ap.add_argument('--test-dir', default=None)
     args = ap.parse_args(argv)
     try:
-        login, source = _resolve_provider(test_dir=args.test_dir)
+        login = provider(test_dir=args.test_dir)
     except (FileNotFoundError, ValueError) as e:
         print(str(e), file=sys.stderr)
         return 1
     try:
         c = Conn(*login)
     except AssertionError:
-        print(f'Usenet login failed ({source}): auth failed', file=sys.stderr)
+        print(f'Usenet login failed ({APP_CONFIG}): auth failed', file=sys.stderr)
         return 1
     except OSError as e:
-        print(f'Usenet login failed ({source}): connection error ({type(e).__name__})', file=sys.stderr)
+        print(f'Usenet login failed ({APP_CONFIG}): connection error ({type(e).__name__})', file=sys.stderr)
         return 1
     try:
         c.cmd('QUIT')
@@ -272,7 +206,7 @@ def main(argv=None):
         pass
     finally:
         c.s.close()
-    print(f'Usenet login ok ({source})')
+    print(f'Usenet login ok ({APP_CONFIG})')
     return 0
 
 
