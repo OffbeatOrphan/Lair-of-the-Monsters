@@ -80,6 +80,8 @@ impl Tries {
 /// Playback by itself opens half the plan, capped at this many, and so many stay open after a Prepare while a film is open.
 const PLAYBACK_MAX: usize = 50;
 const KEPT: usize = 15;
+/// What the program closes down to after a Prepare while no film is open: `SPARE` in `prepare.rs`.
+const SPARE: usize = 12;
 
 fn playback_limit(plan: usize) -> usize {
     (plan / 2).clamp(12, PLAYBACK_MAX).min(plan)
@@ -297,10 +299,11 @@ impl House {
     }
 
     /// Gives the program the time to close what a Prepare left over. That it does is
-    /// `after_a_prepare_few_stay_open_and_the_film_starts_on_them`'s to say.
+    /// `after_a_prepare_few_stay_open_and_the_film_starts_on_them`'s to say. It waits for the last of them: one that is
+    /// still to be closed would pass for a healthy one that is lost later.
     async fn settle(&self) {
         within(Duration::from_secs(3), || {
-            self.provider().numbers().len() <= KEPT
+            self.provider().numbers().len() <= SPARE
         })
         .await;
     }
