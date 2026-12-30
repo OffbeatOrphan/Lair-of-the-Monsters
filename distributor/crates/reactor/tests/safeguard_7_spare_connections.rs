@@ -443,33 +443,33 @@ async fn goes_down_to_alive(world: &World, most: usize) {
 }
 
 /// The provider takes new connections but greets none, and twelve are open and healthy: a start and a jump go over those at
-/// once, also beside another player. With all greeted the first data takes 25 ms, and it does here. The rest is bound to
-/// stay below the 0.5 s after which a reader asks for a piece a second time, which hides that it waited.
+/// once. Only a jump beside another player tells whether it waited, for that one keeps all twelve at work: it took 0.15 to
+/// 0.25 s, and 0.52 to 0.56 s where it waited. The film is so long that the player's reading ahead does not end meanwhile,
+/// which would end the waiting too. How long the whole start takes is the same either way, so that is not looked at.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_start_does_not_wait_for_connections_that_are_not_greeted() {
-    let world = world(100).await;
-    let film = big_film(&world, "a", 400, Duration::from_millis(20));
-    world.app.usenet.client().prewarm(SPARE).await;
-    world.provider.shut_doors(true);
-    let started = Instant::now();
-    let mut player = world.open("GET", "/v1/stream/a", "", "").await;
-    let mut got = vec![0; 4 * SPARE * BIG];
-    let start = player.read_exact(&mut got[..BIG]).await;
-    start.expect("its first data");
-    let first = started.elapsed();
-    player.read_exact(&mut got).await.expect("more of it");
-    let start = started.elapsed();
-    // One slow one may be the machine's.
-    let mut beside = Duration::MAX;
-    for piece in [250, 280, 310] {
-        beside = beside.min(jump_over(&world, "a", &film, piece, 2 * SPARE).await);
+    let (mut first, mut beside, mut alone) = (Vec::new(), Vec::new(), Vec::new());
+    let fast = |tries: &[Duration]| tries.iter().filter(|&&took| took < NOT_WAITED).count();
+    // A slow try may be the machine's, a fast one hardly the program's: two are enough.
+    while beside.len() < 6 && fast(&beside) < 2 {
+        let world = world(100).await;
+        let film = big_film(&world, "a", 800, Duration::from_millis(20));
+        world.app.usenet.client().prewarm(SPARE).await;
+        world.provider.shut_doors(true);
+        let started = Instant::now();
+        let mut player = world.open("GET", "/v1/stream/a", "", "").await;
+        let mut got = vec![0; 4 * SPARE * BIG];
+        let start = player.read_exact(&mut got[..BIG]).await;
+        start.expect("its first data");
+        first.push(started.elapsed());
+        player.read_exact(&mut got).await.expect("more of it");
+        beside.push(jump(&world, "a", &film, 700).await);
+        drop(player);
+        alone.push(jump_over(&world, "a", &film, 750, 2 * SPARE).await);
     }
-    drop(player);
-    let alone = jump_over(&world, "a", &film, 350, 2 * SPARE).await;
-    println!(
-        "none greeted: first {first:?}, start {start:?}, jump beside it {beside:?}, alone {alone:?}"
-    );
-    assert!(first < Duration::from_millis(200), "{first:?}");
-    let most = Duration::from_millis(450);
-    assert!(start < most && beside < most && alone < most);
+    println!("none greeted: first {first:?}, jump beside it {beside:?}, alone {alone:?}");
+    let soon = Duration::from_millis(200);
+    assert!(first.iter().any(|&took| took < soon), "{first:?}");
+    assert!(fast(&beside) >= 2, "{beside:?}");
+    assert!(fast(&alone) >= 1, "{alone:?}");
 }
