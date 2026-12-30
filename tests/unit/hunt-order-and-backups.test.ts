@@ -35,6 +35,7 @@ const { forgetDeadSources } = await import('../../src/play/sourceMemory.ts');
 const { cacheNzbContent } = await import('../../src/health/nzbContentCache.ts');
 const { decodeTileEnvelope } = await import('../../src/play/redirectHelpers.ts');
 const { grabTimes } = await import('../../src/backends/nzbGrab.ts');
+const { holdTimes } = await import('../../src/play/heldRequest.ts');
 const { lineTimes } = await import('../../src/indexers/lineDown.ts');
 
 const GB = 1_000_000_000;
@@ -120,7 +121,7 @@ app.use('/stremio/:manifestKey/play', (_req, _res, next) => { playsAsked++; next
 app.use('/stremio/:manifestKey/play', createPlayStreamRoutes({ handleStream }));
 const base = await listen(app);
 
-const saved = { ...configData }, playDefaults = { ...config.play! }, usualGrab = { ...grabTimes }, usualLine = { ...lineTimes };
+const saved = { ...configData }, playDefaults = { ...config.play! }, usualGrab = { ...grabTimes }, usualLine = { ...lineTimes }, usualHold = { ...holdTimes };
 /** Sources hunted at once; no Ambush unless `ambush`: a hunt begins with a press. */
 const hunting = (candidateCount: number, ambush = false) => {
   process.env.PLAY_CANDIDATE_COUNT = String(candidateCount); // a tuning number: it works with the dev switch on
@@ -133,6 +134,7 @@ beforeEach(() => {
   reactorSays.clear();
   Object.assign(grabTimes, usualGrab);
   Object.assign(lineTimes, usualLine, { nextLookMs: 20 });
+  Object.assign(holdTimes, usualHold, { firstTryMs: 5, nextTryMs: 10 });
   Object.assign(configData, { searchConfig: { tmdbApiKey: 'test-tmdb-key' }, devDiagnostics: true, filters: { sortOrder: ['quality', 'videoTag', 'size', 'visualTag', 'audioTag'], enabledPriorities: { resolution: {} } } });
   hunting(1);
 });
@@ -159,18 +161,21 @@ const listed = (entries: Entry[]): string[] => entries.slice(1).map(titleOf);
 const entryOf = (entries: Entry[], title: string): Entry => entries.slice(1).find(e => titleOf(e) === title)!;
 const groupOf = (entries: Entry[]) => getRegenerationGroup(envelope(entries[0]).fbg as string)!;
 
-/** The release a Player ends on, its self-redirects followed; undefined: the failure video. */
-const plays = async (url: string): Promise<string | undefined> => {
+/** The video's own address a Player ends on, its self-redirects followed; undefined: the failure video. */
+const videoOf = async (url: string): Promise<URL | undefined> => {
   for (let hop = 0; hop < 10; hop++) {
     const res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(20_000) });
     await res.body?.cancel();
     if (res.status !== 302) return undefined;
     const to = new URL(res.headers.get('location')!);
-    if (/\/play\/v$/.test(to.pathname)) return reactor.prepares.find(p => to.searchParams.get('path')!.includes(p.key.slice(0, 12)))?.release.title;
+    if (/\/play\/v$/.test(to.pathname)) return to;
     url = to.href;
   }
   throw new Error('still redirected');
 };
+const releaseAt = (video: URL | undefined): string | undefined => video && reactor.prepares.find(p => video.searchParams.get('path')!.includes(p.key.slice(0, 12)))?.release.title;
+/** The release a Player ends on; undefined: the failure video. */
+const plays = async (url: string): Promise<string | undefined> => releaseAt(await videoOf(url));
 /** The releases the Reactor was asked to make ready since `from`, in order, each time a new one was tried. */
 const triedSince = (from: number): string[] => reactor.prepares.slice(from).map(p => p.release.title).filter((t, i, all) => t !== all[i - 1]);
 let nextFilm = 9200001;
@@ -702,6 +707,29 @@ for (const clicked of [false, true]) {
     const entries = await search(id, [main, backup]);
     assert.equal(await plays((clicked ? entryOf(entries, title) : entries[0]).url), title);
     assert.deepEqual([main.grabbed, backup.grabbed], [[title], [title]]);
+  });
+}
+
+for (const [hunt, press] of [['Pulse Hunt', 0], ['a clicked entry', 1]] as const) {
+  test(`${hunt}: a film that plays goes on with the same copy after a short break of the provider, and after one that lasts too long another copy is hunted`, async () => {
+    const { id, r } = film(`Broken Film ${press}`);
+    const entries = await search(id, [await makeIndexer('Main', offer([r('AAAA'), r('BBBB')]))]);
+    const video = (await videoOf(entries[press].url))!;
+    assert.equal(releaseAt(video), r('AAAA'));
+    const ask = () => fetch(video, { redirect: 'manual', headers: { Range: 'bytes=0-0' }, signal: AbortSignal.timeout(10_000) });
+    assert.equal((await ask()).status, 206);
+    const file = video.searchParams.get('path')!;
+    reactor.away.set(file, 0);
+    const held = ask();
+    await until(() => reactor.away.get(file)! >= 3, 'the player is held');
+    reactor.away.delete(file);
+    assert.equal((await held).status, 206, 'the same copy goes on');
+    holdTimes.longestMs = 60;
+    reactor.away.set(file, 0);
+    const over = await ask();
+    reactor.away.delete(file);
+    assert.equal(over.status, 302);
+    assert.equal(await plays(over.headers.get('location')!), r('BBBB'));
   });
 }
 
