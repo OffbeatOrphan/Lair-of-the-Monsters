@@ -209,7 +209,7 @@ pub struct Health {
 #[derive(Debug, Serialize)]
 pub struct PoolHealth {
     pub plan: usize,
-    /// So many of them playback may open, and the check of every piece before a press.
+    /// On so many of them the check of every piece before a press asks: half the plan, as playback.
     pub playback: usize,
     pub open: usize,
     pub busy: usize,

@@ -17,6 +17,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::catalog::HELD;
 use crate::check_ahead::{self, AT_ONCE, Known, Pieces};
+use crate::config::background_connections;
 use crate::prepare;
 use crate::state::AppState;
 use crate::stream;
@@ -417,8 +418,15 @@ impl Checks {
         self.copies().open.values().any(|e| e.asked_for && e.asking)
     }
 
+    /// How many connections carry the checks before a press: playback's, less the one that a small plan keeps free of what
+    /// nobody waits for. More questions than they carry would stand in line, and go out only after a press.
+    pub(crate) fn connections(app: &AppState) -> usize {
+        let free_for_them = background_connections(&app.config().providers);
+        app.usenet.client().playback_most().min(free_for_them)
+    }
+
     /// How the copy's check may ask now. Before a press all checks together ask as many at once as `check_ahead_inflight`
-    /// says, but no more than playback's connections carry; once a viewer watches it is [`AT_ONCE`].
+    /// says, but no more than their [`connections`](Self::connections) carry; once a viewer watches it is [`AT_ONCE`].
     pub(crate) fn pace(&self, app: &AppState, copy: &Arc<Checked>) -> Pace {
         let mut copies = self.copies();
         let watched = copies.open.values().any(Entry::is_watched);
@@ -437,7 +445,7 @@ impl Checks {
         } else if behind && !watched {
             let config = app.config();
             let set = &config.settings;
-            let carried = app.usenet.client().playback_most() * set.stat_inflight;
+            let carried = Self::connections(app) * set.stat_inflight;
             (carried.min(set.check_ahead_inflight) / sharing.max(1)).max(1)
         } else {
             AT_ONCE
