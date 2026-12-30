@@ -2,11 +2,13 @@
 //! few of them tell where the film's bytes are in all. That counts only when the total comes out exactly, and each such
 //! part still has to say so itself ([`WorkedOut::agrees`]) before a byte of it is given to a player.
 
+use std::collections::BTreeSet;
 use std::ops::Range;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use infinidysk_archive::Format;
 use infinidysk_archive::rar::{Entry, Scanner, Step};
+use infinidysk_core::{ByteRange, FilePart, Segments};
 use infinidysk_nntp::Body;
 use serde::{Deserialize, Serialize};
 
@@ -61,6 +63,33 @@ pub struct Unopened {
 pub struct Sizes {
     pub size: u64,
     pub article: u64,
+}
+
+/// What there is of a part's own articles. A piece that is missing or damaged is None.
+pub struct Articles {
+    pub first: Option<Body>,
+    /// Those that [`Unopened::ends`] names.
+    pub ends: Vec<Option<Body>>,
+    /// In place of the first: another one, and its number in the part, counted from 0.
+    pub other: Option<(u64, Body)>,
+}
+
+/// A part's number.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Number {
+    /// The article that holds it is not there.
+    Unsaid,
+    /// None: it has none.
+    Is(Option<u32>),
+}
+
+/// What a part says of itself, as far as its articles are there.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Told {
+    sizes: Option<Sizes>,
+    /// The film's bytes in it, by its header.
+    data: Option<Range<u64>>,
+    number: Number,
 }
 
 /// What an opened RAR volume says.
@@ -256,19 +285,54 @@ impl WorkedOut {
     /// Whether the part itself says what was worked out: its length, and in a RAR the film's place, name, size and the
     /// volume's number. `first` and `ends` are the articles that [`Unopened`] names.
     pub fn agrees(&self, part: &Unopened, first: &Body, ends: &[Body]) -> bool {
-        let sized = first.offset == 0
-            && first.file_size == self.size
-            && first.data.len() as u64 == self.article.min(self.size);
-        let Some(header) = self.header.as_ref().filter(|_| sized) else {
-            return sized;
-        };
-        catch_unwind(AssertUnwindSafe(|| self.says(header, part, first, ends))).unwrap_or(false)
+        let told = self.told(&Articles {
+            first: Some(first.clone()),
+            ends: ends.iter().cloned().map(Some).collect(),
+            other: None,
+        });
+        told.is_some_and(|told| self.is_as_told(part, &told))
     }
 
-    fn says(&self, header: &Header, part: &Unopened, first: &Body, ends: &[Body]) -> bool {
+    /// What a part says of itself. None: it is no part of this film.
+    pub fn told(&self, articles: &Articles) -> Option<Told> {
+        let read = || self.read(articles);
+        catch_unwind(AssertUnwindSafe(read)).ok().flatten()
+    }
+
+    fn read(&self, articles: &Articles) -> Option<Told> {
+        let sizes = match (&articles.first, &articles.other) {
+            (Some(first), _) => Some(Sizes {
+                size: first.file_size,
+                article: (first.offset == 0).then_some(first.data.len() as u64)?,
+            }),
+            (None, Some((at, other))) => Some(Sizes {
+                size: other.file_size,
+                article: (other.offset % at == 0).then_some(other.offset / at)?,
+            }),
+            (None, None) => None,
+        };
+        let count = self.size.div_ceil(self.article);
+        let many = |of: Sizes| of.article > 0 && of.size.div_ceil(of.article) == count;
+        if !sizes.is_none_or(many) {
+            return None;
+        }
+        let Some(header) = &self.header else {
+            return Some(Told {
+                sizes,
+                data: None,
+                number: Number::Is(None),
+            });
+        };
+        let Some((first, of)) = articles.first.as_ref().zip(sizes) else {
+            return Some(Told {
+                sizes,
+                data: None,
+                number: Number::Unsaid,
+            });
+        };
         let mut scanner = Scanner::new();
         let Ok(Step::Entry(entry)) = scanner.next(0, &first.data) else {
-            return false;
+            return None;
         };
         let format = if header.old {
             Format::Rar4
@@ -280,25 +344,164 @@ impl WorkedOut {
             && entry.name == header.name
             && entry.size == Some(header.size)
             && entry.split_before
-            && entry.split_after
-            && entry.data == part.data;
+            && entry.split_after;
         if !fits {
-            return false;
+            return None;
         }
+        let mut told = Told {
+            sizes,
+            data: Some(entry.data),
+            number: Number::Unsaid,
+        };
         if header.old {
-            let count = self.size.div_ceil(self.article);
-            let from = count.saturating_sub(ends.len() as u64) * self.article;
+            let from = count.saturating_sub(articles.ends.len() as u64) * of.article;
             let mut bytes = Vec::new();
-            for end in ends {
-                if end.file_size != self.size || end.offset != from + bytes.len() as u64 {
-                    return false;
+            for end in &articles.ends {
+                let Some(end) = end else {
+                    return Some(told);
+                };
+                if end.file_size != of.size || end.offset != from + bytes.len() as u64 {
+                    return None;
                 }
                 bytes.extend_from_slice(&end.data);
             }
             if !matches!(scanner.next(from, &bytes), Ok(Step::End { .. })) {
-                return false;
+                return None;
             }
         }
-        scanner.volume().number == part.number
+        told.number = Number::Is(scanner.volume().number);
+        Some(told)
     }
+
+    /// What `part` says when it lies where it was worked out to.
+    pub fn as_told(&self, part: &Unopened) -> Told {
+        Told {
+            sizes: Some(Sizes {
+                size: self.size,
+                article: self.article,
+            }),
+            data: self.header.as_ref().map(|_| part.data.clone()),
+            number: Number::Is(part.number),
+        }
+    }
+
+    /// Whether that is what the part says, as far as it matters: a volume of a set without numbers needs to say none.
+    pub fn is_as_told(&self, part: &Unopened, told: &Told) -> bool {
+        let all = self.as_told(part);
+        told.sizes == all.sizes
+            && told.data == all.data
+            && (told.number == all.number || part.number.is_none() && told.number == Number::Unsaid)
+    }
+
+    /// Where the film's `parts` lie by what those that were not opened say of themselves, `told` in the order of
+    /// [`Self::parts`]. What one could not say comes from all the others. None: it does not come out exactly, or leaves
+    /// open which part is which.
+    pub fn moved(&self, parts: &[FilePart], told: &[Told]) -> Option<Vec<FilePart>> {
+        let long = |of: &FilePart| of.data.end.checked_sub(of.data.start);
+        let sum =
+            |of: &[FilePart]| (of.iter()).try_fold(0_u64, |sum, part| sum.checked_add(long(part)?));
+        let film = sum(parts)?;
+        let silent = told.iter().filter(|t| t.sizes.is_none()).count();
+        if told.len() != self.parts.len() || silent > 1 {
+            return None;
+        }
+        let told_all = silent == 0;
+        let places = self.places(told)?;
+        let mut out = parts.to_vec();
+        for ((part, told), place) in self.parts.iter().zip(told).zip(places) {
+            let old = parts.get(part.part)?;
+            let of = told.sizes.unwrap_or(Sizes {
+                size: self.size,
+                article: self.article,
+            });
+            let data = match (&told.data, &self.header) {
+                (Some(data), _) => data.clone(),
+                // The header is as long as the others': all that is more or less is the film's.
+                (None, Some(_)) => {
+                    part.data.start..(part.data.end.checked_add(of.size)?).checked_sub(self.size)?
+                }
+                // The film can end in the last one. Those before it are in their places by now.
+                (None, None) if place + 1 == parts.len() => {
+                    // Nothing else says then how long one is that could not.
+                    if !told_all {
+                        return None;
+                    }
+                    let left = film.checked_sub(sum(out.get(..place)?)?)?;
+                    old.data.start..old.data.start.checked_add(left)?
+                }
+                (None, None) => old.data.start..of.size,
+            };
+            *out.get_mut(place)? = laid(part, old, of, data, parts.get(place)?.split_after)?;
+        }
+        (sum(&out)? == film).then_some(out)
+    }
+
+    /// The place of each part that was not opened, by the number it says. One alone may not say it: it has the place that
+    /// is left.
+    fn places(&self, told: &[Told]) -> Option<Vec<usize>> {
+        let planned: Vec<usize> = self.parts.iter().map(|p| p.part).collect();
+        if self.parts.iter().all(|p| p.number.is_none()) {
+            return Some(planned);
+        }
+        let mut free: BTreeSet<usize> = planned.into_iter().collect();
+        let mut places = Vec::with_capacity(told.len());
+        for (part, told) in self.parts.iter().zip(told) {
+            if part.number.map(usize::try_from) != Some(Ok(part.part)) {
+                return None;
+            }
+            let place = match told.number {
+                Number::Is(number) => Some(usize::try_from(number?).ok()?),
+                Number::Unsaid => None,
+            };
+            if place.is_some_and(|place| !free.remove(&place)) {
+                return None;
+            }
+            places.push(place);
+        }
+        if free.len() > 1 {
+            return None;
+        }
+        places
+            .into_iter()
+            .map(|place| place.or_else(|| free.first().copied()))
+            .collect()
+    }
+}
+
+/// An unopened part of the film that has these sizes, with the film's bytes at `data`.
+fn laid(
+    part: &Unopened,
+    old: &FilePart,
+    of: Sizes,
+    data: Range<u64>,
+    split_after: bool,
+) -> Option<FilePart> {
+    let count = usize::try_from(data.end.div_ceil(of.article)).ok()?;
+    let mut items = old.segments.items.get(..count)?.to_vec();
+    if old.offset != 0
+        || items.first()?.id != part.first
+        || data.start >= data.end
+        || data.end > of.size
+    {
+        return None;
+    }
+    let mut at = 0;
+    for item in &mut items {
+        item.size = u32::try_from(of.article.min(of.size - at)).ok()?;
+        at += u64::from(item.size);
+    }
+    Some(FilePart {
+        segments: Segments {
+            items,
+            sizes_trusted: true,
+            ..Segments::default()
+        },
+        offset: 0,
+        data: ByteRange {
+            start: data.start,
+            end: data.end,
+        },
+        split_after,
+        proof: None,
+    })
 }

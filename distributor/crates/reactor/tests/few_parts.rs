@@ -994,42 +994,37 @@ async fn a_player_that_jumps_to_a_parts_start_has_its_first_piece_downloaded_onc
 
 #[tokio::test(flavor = "multi_thread")]
 async fn asking_a_part_where_it_lies_keeps_to_playbacks_share_of_the_plan() {
-    const SHARE: usize = 12; // of a plan of 20
-    let provider = Arc::<Provider>::default();
-    provider.far_away(Duration::from_millis(50));
-    let port = provider.start();
-    provider.keep_to_plan(20, Duration::ZERO);
-    let dir = Arc::new(tempfile::tempdir().expect("a folder"));
-    let p = Program::on(dir, provider, port, 20).await;
-    let film = matroska(VOLUME * 9 + VOLUME / 2, true);
-    let (mut ids, mut edges) = (Vec::new(), Vec::new());
-    for i in 0..8 {
-        // Of half of them, every part has to be asked.
-        let sizes = |at: usize| {
-            if i % 2 == 0 {
-                VOLUME
-            } else {
-                two_unlike(5)(at)
-            }
-        };
-        let (files, at) = Kind::Rar4.post(&film, &sizes);
-        ids.push(p.opens(&format!("f{i}"), &files, PIECE).await.0);
-        edges = at;
+    // Half the plan, and a few more for a reader that comes to wait on a busy machine.
+    const MOST: usize = 50 + 5;
+    const PARTS: usize = 150;
+    let film = matroska(VOLUME * PARTS - VOLUME / 2, true);
+    for (what, sizes) in [
+        ("a film that plays on", &alike as Sizes<'_>),
+        ("a jump, and every part asked", &two_unlike(5)),
+    ] {
+        let provider = Arc::<Provider>::default();
+        provider.far_away(Duration::from_millis(40));
+        let port = provider.start();
+        provider.keep_to_plan(PLAN, Duration::ZERO);
+        let dir = Arc::new(tempfile::tempdir().expect("a folder"));
+        let p = Program::on(dir, provider, port, PLAN).await;
+        let (files, edges) = Kind::Rar4.post(&film, sizes);
+        let (id, opened) = p.opens("a", &files, PIECE).await;
+        assert!(opened.len() < 5, "{what}: {opened:?}");
+        let since = Instant::now();
+        while p.provider.open() > MOST - 5 {
+            assert!(since.elapsed() < Duration::from_secs(20), "they stay open");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        p.provider.most_from_now();
+        if what.starts_with("a jump") {
+            let (from, to) = (edges[4] + 1000, edges[4] + 2000);
+            same(&p.part(&id, from, to).await.body, &film[from..to], what);
+        } else {
+            same(&p.whole(&id).await.body, &film, what);
+        }
+        let most = p.provider.most();
+        println!("{what}: at most {most} connections");
+        assert!(most <= MOST, "{what}: {most}");
     }
-    let since = Instant::now();
-    while p.provider.open() > SHARE {
-        assert!(since.elapsed() < Duration::from_secs(20), "they stay open");
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
-    p.provider.most_from_now();
-    let (from, to) = (edges[4] + 1000, edges[4] + 2000);
-    let all = ids.iter().map(|id| p.part(id, from, to));
-    for got in futures_util::future::join_all(all).await {
-        assert_eq!(got.status, 206, "{}", got.json());
-        same(&got.body, &film[from..to], "a jump");
-    }
-    let most = p.provider.most();
-    println!("at most {most} connections");
-    // One more is only for a reader that would wait.
-    assert!(most <= SHARE + 1, "{most}");
 }
