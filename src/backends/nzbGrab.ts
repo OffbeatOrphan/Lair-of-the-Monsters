@@ -221,3 +221,11 @@ async function grabOnce(nzbUrl: string, title: string, logPrefix: string, indexe
 export function isBadGrab(err: unknown): boolean {
   return isSourceFailure(err) && (err as { badGrab?: boolean }).badGrab === true;
 }
+
+/**
+ * Which episodes a dead mark is for, one rule for every hunt and a clicked entry: a bad grab, or a check
+ * that blocked more than the wanted episode, is the Source's for every episode. Any other failure is the played one's.
+ */
+export function isBadForEveryEpisode(err: unknown): boolean {
+  return isBadGrab(err) || (isSourceFailure(err) && (err as { everyEpisode?: boolean }).everyEpisode === true);
+}

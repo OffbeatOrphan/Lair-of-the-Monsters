@@ -17,7 +17,7 @@
  * - A library hit (a Source the Backend already holds) plays without a grab. It waits by the same rule, but only for a
  *   Source still grabbed above it, not for one being checked or found healthy, and for any being prepared. Once one
  *   plays, the other library hits are kept beside it as backups. A Backend may give none (`findPrepared`).
- * - The limits on asking indexers are WalkLimits' (below), the same for a clicked list entry's walk-on: a Walk
+ * - The limits on asking indexers are WalkLimits' (below), shared with a clicked list entry's own grab in the same showing (showing.ts): a Walk
  *   makes at most WALK_MAX_GRABS grabs (30), then ends as if the list had run out, and says so once; an indexer
  *   that refuses a grab (429, 5xx, 401/403, an error payload not 300, a network error, a timeout) is skipped for the
  *   rest of the Walk, said once: its other Sources are passed by unless a library hit, which needs no grab.
@@ -99,9 +99,13 @@ export class WalkLimits {
   private grabs = 0;
   private atCeiling = false;
   private readonly refusing = new Set<string>();
-  /** The Releases a clicked entry's hunt has no verdict on, as no indexer handed over a whole NZB of theirs: tried again
-   *  when a copy on another indexer joins them. (Pulse Hunt's Walk keeps its own, `ownFaults` and `deferred`.) */
-  readonly noVerdict = new Set<string>();
+
+  /** A new showing of the title: none made, no indexer refused. */
+  renew(): void {
+    this.grabs = 0;
+    this.atCeiling = false;
+    this.refusing.clear();
+  }
 
   /** Grabs the Walk made. */
   get grabCount(): number { return this.grabs; }

@@ -1616,8 +1616,8 @@ export const playTimeFailureScenarios = [
   },
   {
     // A list entry is checked when it is clicked: a healthy one plays after its articles are checked; a dead one
-    // is never handed over and the play falls back to the next Source of the list. With the Ambush off, so
-    // nothing is checked before the click.
+    // is never handed over and Pulse Hunt takes over: the Source the first click made ready plays at once. With the
+    // Ambush off, so nothing is checked before the click.
     id: 'list-entry-is-checked-on-click',
     run: w => withSettings(w, { whenToResolve: 'on-tile-selection' }, async () => {
       const { id, sources } = offerMovie(w, [{ tag: 'pick-dead', kind: 'dead' }, { tag: 'pick-next' }, { tag: 'pick-ok' }]);
@@ -1630,7 +1630,7 @@ export const playTimeFailureScenarios = [
       assert.ok(checked('pick-ok') > 0, 'its articles were checked on click');
       const r = await play(streams[1].url);
       assert.equal(r.status, 200);
-      assertBytes(r.body, sources[1].media, 'a dead entry falls back to the next Source');
+      assertBytes(r.body, sources[2].media, 'a dead entry: the Source that is ready plays');
       assert.ok(checked('pick-dead') > 0, 'the dead entry was checked on click');
       assert.equal(w.backend.handedFor('pick-dead'), 0, 'and never reached the Reactor');
     }),
@@ -2220,7 +2220,7 @@ export const keepAliveScenarios = [
 export const goBackPreparingScenarios = [
   {
     // The switch leaves the first Source preparing (59 s import); the next one is still preparing when the request's
-    // 55 s are up, so the request self-redirects to it. It fails in the next request (first byte 400 at about 57 s).
+    // 55 s are up, so the request self-redirects. It fails in the next request (first byte 400 at about 57 s).
     // The first is still preparing: the play goes back to it, as it does when the next Source fails within the
     // first request, and plays it once it is ready, instead of the failure video.
     id: 'after-the-25-s-switch-a-next-source-failing-after-a-self-redirect-goes-back-to-the-first',
@@ -2235,11 +2235,11 @@ export const goBackPreparingScenarios = [
           const asked = Date.now();
           const { result: r, lines } = await withLogs(() => play(entry.url, undefined, 100000));
           const took = Date.now() - asked;
-          assert.ok(lines.some(l => l.includes('Self-redirect') && l.includes('resuming at candidate 2')),
-            'the first request ran out of time while the next Source was preparing, and resumed at it');
+          assert.ok(lines.some(l => l.includes('Self-redirect')),
+            'the first request ran out of time while both were preparing');
           assert.equal(w.backend.handedFor('backrd-b'), 1, 'the next Source was tried');
           assert.equal(r.status, 200);
-          assertBytes(r.body, sources[0].media, `the first Source plays once it is ready, not the failure video (answered after ${took} ms); ${lines.filter(l => /User-pick attempt|Decoded rc=|Sending Source to the Reactor|Self-redirect|Every later Source|Stream failed|All \\d+ candidate/.test(l)).join(' | ')}`);
+          assertBytes(r.body, sources[0].media, `the first Source plays once it is ready, not the failure video (answered after ${took} ms); ${lines.filter(l => /User-pick attempt|Decoded rc=|Sending Source to the Reactor|Self-redirect|Pulse Hunt|Stream failed/.test(l)).join(' | ')}`);
           assert.ok(took >= 58000, `it played once the first Source was ready (${took} ms)`);
           assert.equal(w.backend.handedFor('backrd-a'), 1, 'the first Source was prepared once: waited for, not handed over again');
         });
@@ -2258,7 +2258,7 @@ export const goBackPreparingScenarios = [
 export const goBackReadyScenarios = [
   {
     // The switch leaves the first Source preparing (ready at 30 s); the next one is still preparing when the first
-    // request's time is up (55 s, a self-redirect resumes at it) and fails at 60 s (the Reactor gives it up as too slow, 35 s in).
+    // request's time is up (55 s, a self-redirect) and fails at 60 s (the Reactor gives it up as too slow, 35 s in).
     // Every later Source has failed and the first is ready: the play goes back to it, across the self-redirect too.
     id: 'after-the-switch-and-a-self-redirect-a-failed-next-source-goes-back-to-the-first',
     async run(w) {
@@ -2272,10 +2272,10 @@ export const goBackReadyScenarios = [
           const asked = Date.now();
           const { result: r, lines } = await withLogs(() => play(entry.url, undefined, 100000));
           const took = Date.now() - asked;
-          assert.ok(lines.some(l => l.includes('Self-redirect') && l.includes('resuming at candidate 2')),
-            'the first request ran out of time while the next Source was preparing, and resumed at it');
+          assert.ok(lines.some(l => l.includes('Self-redirect')),
+            'the first request ran out of time while both were preparing');
           assert.equal(r.status, 200);
-          assertBytes(r.body, sources[0].media, `the first Source plays, not the failure video (answered after ${took} ms); ${lines.filter(l => /User-pick attempt|Decoded rc=|Self-redirect|Every later Source|Stream failed|All \\d+ candidate/.test(l)).join(' | ')}`);
+          assertBytes(r.body, sources[0].media, `the first Source plays, not the failure video (answered after ${took} ms); ${lines.filter(l => /User-pick attempt|Decoded rc=|Self-redirect|Pulse Hunt|Stream failed/.test(l)).join(' | ')}`);
           assert.ok(took >= 59000, `it played once the next Source had failed (${took} ms)`);
           assert.equal(w.backend.handedFor('backok-a'), 1, 'the first Source was prepared once: recalled, not handed over again');
         });

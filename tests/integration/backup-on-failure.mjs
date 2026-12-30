@@ -167,7 +167,7 @@ const scenarios = [
     },
   },
   {
-    // A clicked list entry hunts on alone (Pulse Hunt's Ambush off): down the list from the entry, its two sure
+    // A clicked list entry that fails, Pulse Hunt's Ambush off: Pulse Hunt takes over, the two sure
     // Sources fail, and before the maybe the backup is asked; its sure Source plays.
     name: "a clicked entry's hunt asks the backup when every sure Source failed, and plays its sure Source",
     run: w => {
@@ -179,7 +179,7 @@ const scenarios = [
           await plays(entry.url, sure, assertBytes, 'the clicked entry');
         });
         assert.deepEqual(backupSaid(steps), askedLate, 'the backup was asked');
-        assert.ok(lines.some(l => l.includes('No sure Source left [3/3]: asking the backup indexers before the maybes')), 'by the clicked entry\'s hunt, before the maybe');
+        assert.ok(lines.some(l => l.includes('No sure Source left: asking the backup indexers, the maybes held meanwhile')), 'by the clicked entry\'s hunt, before the maybe');
         assert.equal(askedFor(w, id), 1, 'once');
       }));
     },
@@ -255,11 +255,10 @@ const scenarios = [
     },
   },
   {
-    // A clicked entry's hunt whose clicked sure Source is still warming (the first-Source switch left it
-    // preparing) when the hunt reaches its last sure Source: no sure Source has failed it yet, so the backup waits. The
-    // warming one then fails its Health check: now every sure Source has failed, and the backup is asked before the
-    // maybe; its sure Source plays.
-    name: "a clicked entry's hunt asks the backup when its warming sure Source then fails, and plays the backup's sure Source",
+    // A clicked sure Source still preparing after the first-Source switch: Pulse Hunt goes on beside it. The list's other
+    // sure Sources fail, so the backup is asked before the maybe, and its sure Source plays, also when the clicked one
+    // then fails its Health check.
+    name: "beside a slow clicked entry the hunt asks the backup when every other sure Source failed, and plays the backup's sure Source",
     run: w => {
       const { id, first: [clicked], backup: [sure] } = offerFilm(w, 'warming', failingFirst('warming'), [{ tag: 'warming-backup' }]);
       return asBackup(w, () => withPlay(w, { whenToResolve: 'on-tile-selection' }, async () => {
@@ -270,9 +269,9 @@ const scenarios = [
             assert.ok(entry, `${clicked.tag} is listed`);
             return plays(entry.url, sure, assertBytes, 'the clicked entry').catch(e => e);
           });
-          const hunt = lines.filter(l => /warming|🛟|↩️|Trying backup|candidate/.test(l));
+          const hunt = lines.filter(l => /preparing|🛟|Pulse Hunt|candidate/.test(l));
           if (failed) throw new Error(`${failed.message}; the hunt: ${JSON.stringify(hunt)}`);
-          assert.ok(lines.some(l => l.includes('kept warming')), 'the clicked Source was left warming');
+          assert.ok(lines.some(l => l.includes('Still preparing after')), 'the clicked Source was left preparing');
           assert.deepEqual(backupSaid(steps), askedLate, 'the backup was asked');
           assert.equal(askedFor(w, id), 1, 'once');
         } finally { w.news.slow(`${clicked.tag}-`, 0); }
