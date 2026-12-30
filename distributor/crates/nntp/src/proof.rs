@@ -153,20 +153,18 @@ impl State {
         }
     }
 
-    /// Whether each connection there is is silent, or was not heard since another one died.
-    fn all_in_doubt(&self) -> bool {
-        !self.workers.is_empty() && self.workers.iter().all(|w| w.link.is_doubted())
-    }
-
-    /// How many connections may be open in a plan of `plan`: all but the free places, or with them for a request that
-    /// is a `rescue`, one whose connection died or is silent. While all are in doubt every request is.
+    /// How many connections may be open in a plan of `plan`: all but the free places. A request that is a `rescue`, for
+    /// its connection died or is silent, may use one for each silent connection that still holds its place. While all
+    /// are in doubt every request is a rescue.
     pub(crate) fn may_open(&self, plan: usize, rescue: bool) -> usize {
-        let limit = self.limit(plan);
-        if rescue || self.all_in_doubt() {
-            limit
+        let silent = self.workers.iter().filter(|w| w.link.is_doubted()).count();
+        let extra = if rescue || silent == self.workers.len() {
+            silent
         } else {
-            limit.min(plan - free_places(plan))
-        }
+            0
+        };
+        self.limit(plan)
+            .min((plan - free_places(plan)).saturating_add(extra))
     }
 
     /// Lets go of connections in the free places that are not needed any more, the newest first: each says goodbye.

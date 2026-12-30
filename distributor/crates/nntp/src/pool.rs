@@ -1129,9 +1129,14 @@ impl Request {
         }
     }
 
-    /// Its caller asks elsewhere. The reply, if it comes, is drained.
+    /// Its caller asks elsewhere, and needs the permit there. The reply, if it comes, is drained.
     pub(crate) fn let_go(&mut self) {
         self.reply = None;
+        if let Some(ticket) = &mut self.ticket {
+            drop(ticket.held.take());
+            drop(ticket.shared_download.take());
+            drop(ticket.download.take());
+        }
     }
 
     /// Who the bytes of its reply count for, and whether they pay the download limit.
@@ -1292,11 +1297,12 @@ impl Drop for Request {
 
 /// Held for exactly the life of one request; dropping it is the completion.
 struct Ticket {
-    // Before `_download`, so the count drops before the slots go to the next waiter.
-    _held: Option<Held>,
+    // Before `download`, so the count drops before the slots go to the next waiter.
+    held: Option<Held>,
     _stream_busy: Option<Load>,
-    _shared_download: Option<Permit>,
-    _download: Permit,
+    shared_download: Option<Permit>,
+    /// None once its caller asks elsewhere: see [`Request::let_go`].
+    download: Option<Permit>,
     _load: Load,
     _busy: Load,
     _early: Option<Load>,
@@ -2355,10 +2361,10 @@ impl Pool {
         };
         let connection = worker.link.id;
         let ticket = Ticket {
-            _held: Held::count(Some(probe), tag.provider, &download, shared.as_ref()),
+            held: Held::count(Some(probe), tag.provider, &download, shared.as_ref()),
             _stream_busy: Some(Load::acquire(&self.stream_busy)),
-            _shared_download: shared,
-            _download: download,
+            shared_download: shared,
+            download: Some(download),
             _load: Load::watched(&worker.load, &self.changed),
             _busy: Load::acquire(&self.busy),
             _early: Some(Load::acquire(&state.early)),
@@ -2824,10 +2830,10 @@ impl Pool {
             });
             let ticket = Ticket {
                 _early: None,
-                _held: held,
+                held,
                 _stream_busy: stream_busy,
-                _shared_download: shared_download,
-                _download: download,
+                shared_download,
+                download: Some(download),
                 _load: load,
                 _busy: Load::acquire(&self.busy),
             };
@@ -4158,10 +4164,10 @@ impl Pool {
     ) -> Result<(), bool> {
         let (download, shared_download) = permits;
         let ticket = Ticket {
-            _held: None,
+            held: None,
             _stream_busy: None,
-            _shared_download: shared_download,
-            _download: download,
+            shared_download,
+            download: Some(download),
             _load: Load::watched(&member.load, &self.changed),
             _busy: Load::acquire(&self.busy),
             _early: None,
