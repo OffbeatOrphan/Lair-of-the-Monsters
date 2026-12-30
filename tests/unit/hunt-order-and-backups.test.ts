@@ -727,9 +727,9 @@ for (const [hunt, press] of [['Pulse Hunt', 0], ['a clicked entry', 1]] as const
     holdTimes.longestMs = 60;
     reactor.away.set(file, 0);
     const over = await ask();
-    reactor.away.delete(file);
     assert.equal(over.status, 302);
     assert.equal(await plays(over.headers.get('location')!), r('BBBB'));
+    reactor.away.delete(file);
   });
 }
 
