@@ -21,6 +21,7 @@
  *   makes at most WALK_MAX_GRABS grabs (30), then ends as if the list had run out, and says so once; an indexer
  *   that refuses a grab (429, 5xx, 401/403, an error payload not 300, a network error, a timeout) is skipped for the
  *   rest of the Walk, said once: its other Sources are passed by unless a library hit, which needs no grab.
+ *   (A dropped line is no refusal: the grab itself waits for it, src/indexers/lineDown.ts.)
  *   The grabs already under way when it refuses still reach it, so it is asked at most `inFlight` (candidateCount) times.
  * - A list still growing: when the list went out before a slower indexer answered, the Walk is `open` and its
  *   late Sources join it (`more`, put after what the Walk reached) until the list is whole (`closed`). A Release the
