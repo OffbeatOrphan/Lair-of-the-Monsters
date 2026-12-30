@@ -319,9 +319,9 @@ A code review runs the shared `code-review` skill (`/home/brain/.agents/skills/c
 
 ### Who writes the code
 
-A session hands work to subagents whenever that makes it faster, each on Opus 5.6 or Gemini Neon, at medium or high as its task needs, and security work always goes to Gemini Neon High ([Security work is Gemini's](#security-work-is-geminis)).
+The model and effort of a session or subagent, and when subagents are used, come from the owner's own rules for agents, which every session on the Dell reads; the automatic Diagnosis on the ThinkPad runs on Gemini.
 
-- **Why:** the owner wants the work done faster, with the model and its effort fitted to each task (owner, 2026-12-30); this replaces the decision of 2026-12-20 to run everything on Gemini Neon High.
+- **Why:** one home for how agents work, whichever repo they work in (owner, 2026-12-30); this replaces the decision of 2026-12-20 to run everything on Gemini Neon High.
 - **Enforced by:** `caselog.start_agent` defaults detached Diagnosis to `gemini` (`test_caselog.py`); the choice for each task by hand.
 
 ### Security work is Gemini's
@@ -521,9 +521,9 @@ A session carries on with the next job until its context passes about 100k token
 
 ### Alerts and questions
 
-Every question to the owner, in any session (a grilling, the Wayfinder, a retro or any other), is put in the chat, never in AskUserQuestion's boxes, at most four at a time, its facts checked first and explained in enough detail for someone who is not a developer to choose well, and whenever the owner is needed to continue (work cannot go on without their answer, choice, click or command) the session they talk to plays three chimes on the Dell (`~/.local/bin/kf-chime`), once each time, as it tells them in the chat.
+Every question to the owner, in any session (a grilling, the Wayfinder, a retro or any other), is put in the chat, never in AskUserQuestion's boxes, at most four at a time, its facts checked first and explained in enough detail for someone who is not a developer to choose well.
 
-- **Why:** "I always want to be asked in the chat for any session, like grilling, wayfinder, retro, whatever, and I want it to give me detailed information since I'm not a developer. so I can make an accurate choice." and "Number 3, make it an S rule." (owner, 2026-12-06, the Beta retro, #595: rounds of 7 to 12 questions lost answers, and an open question box held up the Installer's lead for 22 minutes); since 2026-12-30 the chimes sound every time work needs the owner to continue, a question in a conversation too when work waits on it, so it does not wait unnoticed.
+- **Why:** "I always want to be asked in the chat for any session, like grilling, wayfinder, retro, whatever, and I want it to give me detailed information since I'm not a developer. so I can make an accurate choice." and "Number 3, make it an S rule." (owner, 2026-12-06, the Beta retro, #595: rounds of 7 to 12 questions lost answers, and an open question box held up the Installer's lead for 22 minutes); when a session sounds an alert is in the owner's own rules for agents since 2026-12-30.
 - **Enforced by:** `guard.py` refuses AskUserQuestion (`test_guard.py`); the rest by hand.
 
 ### An owner's answer is written as given
