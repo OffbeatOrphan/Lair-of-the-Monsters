@@ -1,13 +1,20 @@
 //! Codename: Kaiju's own file (VENDORED.md): how many connections stay open, and who may open more. A provider's plan is
 //! one pot for all, so what a Prepare opened for itself and no longer needs is given back.
 
+use std::collections::BTreeSet;
 use std::sync::atomic::Ordering;
+use std::time::Duration;
 
-use crate::pool::Pool;
+use crate::client::Provider;
+use crate::pool::{Pool, State, Worker};
 
 /// So many connections playback opens by itself, all films together: enough for any film's speed, and it leaves the rest of
 /// a big plan to whoever comes next.
 pub const PLAYBACK_MOST: usize = 25;
+
+/// A busy connection that brought nothing for this long is slow. What is asked for ahead of need, and has to make do with the
+/// connections there are, is not put behind it: a reader may come to it first, and would wait for all that is before it.
+const SILENT: Duration = Duration::from_millis(200);
 
 /// Splits `most` over providers with these plans, by their size, with never more in total. Each gets one while there are
 /// enough, and none gets more than its plan.
@@ -29,7 +36,36 @@ pub(crate) fn shares(plans: &[usize], most: usize) -> Vec<usize> {
         .collect()
 }
 
+/// Sets how many connections playback opens at each provider: [`PLAYBACK_MOST`] for all of one priority level together.
+pub(crate) fn share_playback(providers: &mut [Provider]) {
+    let levels: BTreeSet<_> = providers.iter().map(|p| p.priority).collect();
+    for level in levels {
+        let of_level = || providers.iter().filter(|p| p.priority == level);
+        let plans: Vec<_> = of_level().map(|p| p.pool.max_connections()).collect();
+        let level = providers.iter_mut().filter(|p| p.priority == level);
+        for (provider, most) in level.zip(shares(&plans, PLAYBACK_MOST)) {
+            provider.pool.playback_most = most.max(1);
+        }
+    }
+}
+
+impl Worker {
+    pub(crate) fn is_silent(&self, now: u64) -> bool {
+        self.link.is_suspected_stalled_at(now, SILENT)
+    }
+}
+
 impl Pool {
+    /// Whether a film's request has to make do with the connections there are. One a reader waits for never has to, but
+    /// at a start: while most are still being opened, one of those is there as soon as another would be.
+    pub(crate) fn makes_do(&self, state: &State, waited_for: bool) -> bool {
+        let live = state.live();
+        let starting = || {
+            state.connecting >= live.max(1) && !state.workers.iter().any(|w| w.link.is_doubted())
+        };
+        live + state.connecting >= self.playback_most && (!waited_for || starting())
+    }
+
     /// Closes connections without work until `keep` are open, those in doubt first; says how many are still too many.
     /// Work is given out under the same lock, so none of these can get any. Each says goodbye by itself, and its place
     /// counts as taken until that is over.
