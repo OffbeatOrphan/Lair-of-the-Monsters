@@ -374,7 +374,7 @@ try {
         ended = await end(key);
       } finally { release(); }
       assert.equal(ended.status, 200, JSON.stringify(ended.json));
-      await asked;
+      assert.equal(await asked, 'cut', 'its request is cut with its link');
       await until(() => world.log().split('Results Processing').length > listed, 'its list built');
 
       // The TV's press of the same title, begun after it: once it plays, the first one's hunt would be well under way.
@@ -383,7 +383,11 @@ try {
       assert.equal(backend.grabs.filter((g) => g.tag === top.tag).length, 0, 'no NZB is fetched for the ended link');
       assert.equal(backend.preparesFor(top.tag), 0, 'nothing is prepared for it');
       assert.ok(sessionsOnDisk().includes(tv.key) && !sessionsOnDisk().includes(key), 'and nothing is saved under it');
-      assert.ok(world.log().includes(`Play entry [${markOf(key)}:movie:<id>::] no hunt: its link was replaced, or its profile deleted`));
+      // A list's own Ambush is refused, and says so. A press begins its hunt itself, for the request that waits on it: that
+      // one was cut, so the press ends as when its player left, once it had searched again.
+      const session = `${markOf(key)}:movie:<id>::`;
+      assert.ok(world.log().includes(begin ? `Play entry pressed after its list expired (sk=${session}` : `Play entry [${session}] no hunt: its link was replaced, or its profile deleted`));
+      assert.ok(!world.log().includes(`Play entry [${session}] Starting`), 'no hunt is begun for it');
       if (end === newLink) await api(`/api/profiles/${ended.json.key}`, { method: 'DELETE' });
     });
   }
