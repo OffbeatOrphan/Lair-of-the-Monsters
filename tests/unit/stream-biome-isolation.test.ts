@@ -587,3 +587,21 @@ dns.lookup = (host, ...rest) => (host === 'localhost' ? lookup(host, ...rest) : 
     fs.rmSync(appDir, { recursive: true, force: true });
   }
 });
+
+test('Pulse Hunt\'s video is gone: a backup of it that the Biome\'s lowered screen cap leaves out does not play', async () => {
+  const r = film('tt9200011', 'Juniper Strait');
+  const uhd = r('2160p.WEB-DL.DV.HDR10.H.265-UHD11');
+  const fhd = r('1080p.WEB-DL.HDR10.H.265-FHD11');
+  const hdSdr = r('720p.WEB-DL.H.264-SDR11');
+  const idx = await makeIndexer('Main', [{ title: uhd, size: 22 }, { title: fhd, size: 10 }, { title: hdSdr, size: 3 }]);
+  configData.indexers = [idx.entry] as never;
+  const before = await listFor(LIVING_KEY, 'tt9200011');
+  for (const title of [uhd, fhd]) assert.equal(videoOf(await press(entryOf(before, title).url)), title);
+  clearSearchCache();
+  const entries = await listFor(LIVING_KEY, 'tt9200011');
+  const video = await press(entries[0].url);
+  assert.equal(videoOf(video), uhd);
+  reactor.forget(video.searchParams.get('path')!);
+  saveProfilePicks('viewer-1', LIVING_KEY, BEDROOM_PICKS);
+  assert.equal(videoOf(await press(entries[0].url)), hdSdr);
+});

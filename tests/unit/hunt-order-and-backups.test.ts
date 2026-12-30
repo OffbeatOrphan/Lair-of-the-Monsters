@@ -41,7 +41,6 @@ const { recall } = await import('../../src/play/sourceMemory.ts');
 const { makePlayContext } = await import('../../src/play/playContext.ts');
 const { holdTimes } = await import('../../src/play/heldRequest.ts');
 const { lineTimes } = await import('../../src/indexers/lineDown.ts');
-
 const GB = 1_000_000_000;
 const servers: http.Server[] = [];
 const listen = async (handler: http.RequestListener): Promise<string> => {
@@ -1131,4 +1130,27 @@ test('a clicked entry\'s blocked check marks as Pulse Hunt\'s does: for every ep
     assert.ok(recall(pack, episode(1)).dead, name);
     assert.equal(recall(pack, episode(2)).dead !== undefined, !episodeOnly, name);
   }
+});
+
+test('Pulse Hunt\'s video is gone and its backup plays for a clicked entry: a play like any other, and the next request for that entry has the same film', async () => {
+  const { id, r } = film('Willow Compass');
+  const [first, second, dead] = [r('AAAA'), r('BBBB'), r('CCCC')];
+  const main = await makeIndexer('Main', offer([first, second, dead]));
+  reactorSays.set(dead, DEAD);
+  // Both were played before, so the hunt finds them prepared: the first plays, the second is its backup.
+  const before = await search(id, [main]);
+  for (const title of [first, second]) assert.equal(await plays(entryOf(before, title).url), title);
+  clearSearchCache();
+  const entries = await search(id, [main]);
+  const video = (await videoOf(entries[0].url))!;
+  assert.equal(releaseAt(video), first);
+  reactor.forget(video.searchParams.get('path')!);
+  const { url } = entryOf(entries, dead);
+  const lines = await logged(async () => { assert.equal(await plays(url), second); });
+  const played = lines.filter(l => l.includes('"step":"played"'));
+  assert.equal(played.length, 1, 'one line says what played');
+  assert.ok(played[0].includes(second) && played[0].includes('"source":"Main"'), played[0]);
+  const from = reactor.prepares.length;
+  assert.equal(await plays(url), second);
+  assert.equal(reactor.prepares.length, from, 'nothing is prepared or looked for again');
 });

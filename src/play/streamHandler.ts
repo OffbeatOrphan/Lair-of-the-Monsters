@@ -24,7 +24,7 @@ import { NEVER_PLAYS_PATH } from '../addon/playerPaths.js';
 import { backupsOf } from './backupAsk.js';
 import { getDeliveryLog, isPlayEntryActive } from './utils.js';
 import { episodeOf, playContextOfTile, playManifestKey, sessionOfProfile, type PlayContext } from './playContext.js';
-import { blockedCheckFailure, claimSession, dropSession, getSessionHunt, getSessionPromise, getSessionBackups, isHealthyCheck, leaveHunt, passByInHunt, playEntryFromCandidates, runBackendCheck, SourceOnlyCheckError, stopHunt, walkFoundNothing, type PlayBackupStream } from './playEntry.js';
+import { blockedCheckFailure, claimSession, dropSession, getSessionHunt, getSessionPromise, getSessionBackups, isHealthyCheck, leaveHunt, passByInHunt, playEntryFromCandidates, runBackendCheck, SourceOnlyCheckError, stopHunt, walkFoundNothing } from './playEntry.js';
 import { hasBigHole, preparedAgain } from './playingFile.js';
 import { WALK_MAX_GRABS, type WalkLimits } from './walk.js';
 import { grabRelease, indexersLeft, markSourceAlone, refusedBy, ReleaseGrabError } from './releaseGrab.js';
@@ -457,7 +457,7 @@ const isAllowedForPlay = (play: PlayContext | undefined, candidate: Regeneration
   !play || inHuntOrder(play, [candidate]).length > 0;
 
 /** What a press waits for: the clicked entry's own video, or the title's hunt's. No video: it failed, or found none. */
-interface Answer { from: 'clicked' | 'hunt'; video?: StreamData | PlayBackupStream; source?: RegenerationCandidate; error?: unknown }
+interface Answer { from: 'clicked' | 'hunt'; video?: StreamData; source?: RegenerationCandidate; error?: unknown }
 
 /** How often one request begins the title's hunt again, when it was stopped meanwhile or its video is gone. */
 const HUNTS_PER_REQUEST = 3;
@@ -518,9 +518,12 @@ async function waitOnHunt({ huntKey, showing, play, groupId, groupOf, gone }: {
       return { from: 'hunt', video, source: listed };
     }
     for (const b of getSessionBackups(huntKey)?.backupStreams ?? []) {
-      if (!await playable(b.videoPath)) continue;
+      // As its list has it; the list gone, as the session kept it.
+      const source = groupOf(groupId)?.candidates.find(c => c.nzbUrl === b.nzbUrl && c.title === b.title)
+        ?? { nzbUrl: b.nzbUrl, title: b.title, indexerName: b.indexerName };
+      if (!isAllowedForPlay(play, source) || !await playable(b.videoPath)) continue;
       console.log(`▶️ Play entry [${huntKey}] Primary path no longer available — Regeneration on backup: ${b.candidateIndex !== undefined ? `#${b.candidateIndex} ` : ''}${named(b.title)} [${b.indexerName}]`);
-      return { from: 'hunt', video: b };
+      return { from: 'hunt', video: { nzoId: '', videoPath: b.videoPath, videoSize: 0, sourceTitle: b.title }, source };
     }
     console.log(`▶️ Play entry [${huntKey}] its video can no longer be played: the hunt goes on, with the same limits`);
     if (getSessionPromise(huntKey) === session) dropSession(huntKey);
@@ -767,14 +770,14 @@ export async function handleStream(
     if (req.socket.destroyed) return true;
     // Re-check current Biome rules in case the screen cap was lowered while this copy was preparing.
     if (source && !isAllowedForPlay(play, source)) return false;
-    const hunted: PlayBackupStream | undefined = 'nzbUrl' in video ? video : undefined;
-    const last = showing.ended(request, source ?? hunted, ci);
+    const playedTitle = source?.title ?? video.sourceTitle;
+    const last = showing.ended(request, source, ci);
     if (from === 'clicked' && last) stopHunt(huntKey);
     if (clicked && source) {
       // Cache delivery for Stremio request dedup (10 min TTL) — populated BEFORE delivery so concurrent probes from
       // Stremio land on the dedup path instead of triggering another prep. Under the clicked Source, and under the one
       // that plays, so that a direct click on that one is a dedup hit too.
-      const entry: CachedDelivery = { streamData: video as StreamData, timestamp: Date.now(), played: source, profileKey };
+      const entry: CachedDelivery = { streamData: video, timestamp: Date.now(), played: source, profileKey };
       recentDeliveries.set(dedupKey(backend, clicked, play, routeKey), entry);
       recentDeliveries.set(dedupKey(backend, source, play, routeKey), entry);
       giveTo(address!, entry);
@@ -783,10 +786,9 @@ export async function handleStream(
     else if (showing.slow === clickedKey && showing.failed !== clickedKey) {
       // The quick check reads which of the two played.
       console.log(from === 'hunt'
-        ? `⏩ Slow click: Pulse Hunt's Source was ready first and plays: ${named(source?.title ?? hunted?.title ?? '')}, in place of the clicked ${named(title)}`
+        ? `⏩ Slow click: Pulse Hunt's Source was ready first and plays: ${named(playedTitle ?? '')}, in place of the clicked ${named(title)}`
         : `⏩ Slow click: the clicked one ${showing.nothing ? 'plays, as every other Source failed' : 'was ready first and plays'}: ${named(title)}`);
-    } else if (from === 'hunt') console.log(`🎯 Pulse Hunt took over the clicked entry: ${named(source?.title ?? hunted?.title ?? '')}`);
-    const playedTitle = source?.title ?? (video as StreamData).sourceTitle;
+    } else if (from === 'hunt') console.log(`🎯 Pulse Hunt took over the clicked entry: ${named(playedTitle ?? '')}`);
     if (playedTitle) logPlayedOnce(req, source ?? { title: playedTitle }, video.videoPath, press, play);
     await serveVideo(req, res, video);
     return true;
