@@ -76,10 +76,14 @@ fn once_each(world: &World, id: &str) -> usize {
     all
 }
 
-/// A film's NZB, posted, as a Prepare asks for it.
+/// A film's NZB, posted, as a Prepare asks for it. Includes a Matroska duration header so Prepare reads only the start.
 fn posted(world: &World, name: &str, pieces: usize) -> Value {
-    let mut film = video(pieces * PIECE);
-    film[..4].copy_from_slice(&[0x1a, 0x45, 0xdf, 0xa3]); // Matroska's first bytes
+    let len = pieces * PIECE;
+    let mut film = vec![0x1a, 0x45, 0xdf, 0xa3, 0x80, 0x18, 0x53, 0x80, 0x67];
+    film.extend((1_u64 << 56 | (len - 17) as u64).to_be_bytes());
+    film.extend([0x15, 0x49, 0xa9, 0x66, 0x8b, 0x44, 0x89, 0x88]);
+    film.extend(5_400_000_f64.to_be_bytes());
+    film.extend(video(len - film.len()));
     let posted = world.provider.post(name, &film, PIECE);
     let mut nzb = format!("<nzb><file subject='\"{name}.2024.mkv\" yEnc (1/{pieces})'><segments>");
     for (i, piece) in posted.items.iter().enumerate() {

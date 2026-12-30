@@ -11,7 +11,7 @@ use infinidysk_nntp::{Client, Endpoint, Pool, PoolConfig, TlsMode, Workload};
 use serde_json::{Value, json};
 use stream_world::{Provider, World, same, video};
 
-const PIECE: usize = 8 * 1024;
+const PIECE: usize = 32 * 1024;
 const PIECES: usize = 120;
 
 /// A far provider: what is asked of it together waits there together.
