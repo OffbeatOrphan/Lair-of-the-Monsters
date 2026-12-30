@@ -433,12 +433,48 @@ async fn a_press_on_the_same_copy_joins_the_work_under_way() {
     let (_, first, (second, meanwhile)) =
         tokio::join!(prepare(&world, &other), prepare(&world, &head_start), press);
     assert_eq!((first.status, second.status), (200, 200));
-    assert_eq!(first.json()["fileId"], second.json()["fileId"]);
+    let (first_json, second_json) = (first.json(), second.json());
+    assert_eq!(first_json["fileId"], second_json["fileId"]);
+    assert_eq!(first_json["libraryHit"], false, "{first_json}");
+    assert_eq!(second_json["libraryHit"], true, "{second_json}");
+    for step in ["parseMs", "gateMs", "archiveMs", "durationMs"] {
+        assert_eq!(second_json["timings"][step], 0, "{step}: {second_json}");
+    }
+    assert!(second_json["timings"]["totalMs"].is_u64(), "{second_json}");
     assert!(
         meanwhile <= 150,
         "{meanwhile} questions of the other went before the last of the pressed copy"
     );
     nothing_twice(&world, "pressed");
+}
+
+/// `maxPrepares` counts unique works under way, not callers joined on the same key.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_joined_copy_takes_no_second_prepare_place() {
+    let world = World::new().await;
+    world.provider.far_away(Duration::from_millis(10));
+    let provider = json!({"id": "one", "host": "127.0.0.1", "port": world.port(), "tls": false, "username": "u",
+                          "password": "p", "connections": PLAN});
+    let settings = json!({"check_ahead": false, "slow_copy_sec": 10.0, "retry_late_sec": 10.0});
+    world
+        .configure(
+            json!({"providers": [provider], "settings": settings, "limits": {"maxPrepares": 1}}),
+        )
+        .await;
+    let head_start = posted(&world, "pressed", 500, "background");
+    let click = asked_again(&head_start, "click", "blocking");
+    let another = posted(&world, "another", 100, "blocking");
+    let callers = async {
+        begun(&world, "pressed").await;
+        let busy = prepare(&world, &another).await;
+        let joined = prepare(&world, &click).await;
+        (busy, joined)
+    };
+    let (first, (busy, joined)) = tokio::join!(prepare(&world, &head_start), callers);
+    assert_eq!(busy.reason(), (503, "busy".to_owned(), false));
+    assert_eq!((first.status, joined.status), (200, 200));
+    assert_eq!(first.json()["fileId"], joined.json()["fileId"]);
+    assert_eq!(joined.json()["libraryHit"], true, "{}", joined.json());
 }
 
 /// Either of the two that ask for one copy may leave: the work goes on for the one that is left.

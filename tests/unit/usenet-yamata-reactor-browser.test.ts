@@ -225,6 +225,19 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
     await tuningRegion().getByText('Fix the highlighted values before saving.').waitFor();
     assert.deepEqual(readConfig().distributor?.settings, configBeforeInvalid);
 
+    // 4b. Forewatch reach line and live raise use the Reactor's playback connections on /usenet too.
+    await tuningRegion().getByText('Up to 120 at once: 12 of your connections × 10 checks each.').waitFor();
+    const forewatchAtOnce = tuningRegion().getByLabel('Pieces to check at once before you press play');
+    const pieceChecks = tuningRegion().getByLabel('Piece checks per connection');
+    const saveButton = tuningRegion().getByRole('button', { name: 'Save', exact: true });
+    await forewatchAtOnce.fill('240');
+    assert.equal(await pieceChecks.inputValue(), '20', 'raising Forewatch pieces raises piece checks per connection live on /usenet');
+    await tuningRegion().getByText('240 at once needs Piece checks per connection at 20. It was 10.').waitFor();
+    assert.equal(await saveButton.isDisabled(), true, 'Save waits for Keep or Go back on /usenet');
+    await tuningRegion().getByRole('button', { name: 'Go back', exact: true }).click();
+    assert.equal(await pieceChecks.inputValue(), '10', 'Go back restores piece checks per connection on /usenet');
+    assert.equal(await saveButton.isDisabled(), false, 'Save is ready again after Go back on /usenet');
+
     // 5. Editing & saving raw tuning values reaches Reactor AND preserves omitted hidden keys.
     await tuningRegion().getByLabel('Piece downloads per connection').fill('6');
     assert.equal(await tuningRegion().getByLabel('Piece checks per connection').inputValue(), '10');

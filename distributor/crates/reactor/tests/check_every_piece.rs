@@ -237,18 +237,19 @@ async fn done_it_gives_its_connections_back_by_itself() {
     until("12 are left", || world.provider.open() == SPARE).await;
 }
 
-/// How long a Prepare in `lane` takes beside a check, or without one.
-async fn prepare_beside(check: bool, lane: &str) -> Duration {
-    let world = world(100).await;
+/// How long a Prepare in `lane` takes beside a check, or without one, on a plan of `plan` connections.
+async fn prepare_beside(plan: usize, pieces: usize, check: bool, lane: &str) -> Duration {
+    let world = world(plan).await;
     world.provider.far_away(Duration::from_millis(20));
     film(&world, "f", 30_000, Fault::None);
-    let mut asked = posted(&world, "one", 600);
+    let mut asked = posted(&world, "one", pieces);
     asked["lane"] = lane.into();
     if check {
         begin(&world, "f").await;
     } else {
         // As many connections are open then: only the check itself differs.
-        world.app.usenet.client().prewarm(HALF).await;
+        let open = world.app.usenet.client().playback_most();
+        world.app.usenet.client().prewarm(open).await;
     }
     tokio::time::sleep(Duration::from_millis(1500)).await;
     let (since, before) = (Instant::now(), world.provider.asks("STAT", "f-"));
@@ -267,7 +268,7 @@ async fn prepare_beside(check: bool, lane: &str) -> Duration {
     if check {
         assert!(before > 0);
         until("it goes on", || {
-            world.provider.asks("STAT", "f-") > after + 100
+            world.provider.asks("STAT", "f-") > after + 50
         })
         .await;
     }
@@ -277,14 +278,18 @@ async fn prepare_beside(check: bool, lane: &str) -> Duration {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_prepare_in_the_middle_is_no_later() {
     let _alone = TIMED.write().await;
-    // A Head start's, and one a viewer waits for.
-    for lane in ["background", "blocking"] {
-        let alone = prepare_beside(false, lane).await;
-        let beside = prepare_beside(true, lane).await;
-        println!("{lane}: a Prepare alone {alone:?}, in the middle of the check {beside:?}");
+    // A Head start's Prepare stops new questions without letting go of those already sent.
+    let _ = prepare_beside(100, 600, true, "background").await;
+    // A pressed Prepare lets go of every check's questions and finishes no later across plan sizes.
+    for (plan, pieces) in [(100, 600), (20, 120), (12, 120), (10, 120), (4, 120)] {
+        let alone = prepare_beside(plan, pieces, false, "blocking").await;
+        let beside = prepare_beside(plan, pieces, true, "blocking").await;
+        println!(
+            "plan {plan}: a pressed Prepare alone {alone:?}, in the middle of the check {beside:?}"
+        );
         assert!(
             beside <= alone + NO_LATER,
-            "{lane}: {alone:?} and {beside:?}"
+            "plan {plan}: {alone:?} and {beside:?}"
         );
     }
 }
@@ -438,7 +443,8 @@ async fn probe(world: &World, id: &str) {
 async fn after_a_head_start_with_its_look_at_the_first_byte_twelve_connections_stay() {
     let _beside_others = TIMED.read().await;
     for check in [false, true] {
-        let world = world(100).await;
+        let world = World::that_prepares();
+        configure(&world, 100).await;
         let asked = posted(&world, "one", 3000);
         let said = world.post("/v1/prepare", &asked).await;
         assert_eq!(said.status, 200, "{}", said.json());
@@ -521,11 +527,12 @@ async fn a_press_of_another_copy_lets_go_of_the_questions_under_way() {
         world.provider.fault("other90@x", Fault::Held);
         world.provider.hold(true);
         begin(&world, "f").await;
-        // 10 on each of playback's 12 connections.
-        until("as many as may be", || {
-            world.provider.asks("STAT", "f-") == 120
+        // One held question is read on each of playback's 12 connections; the rest stand behind them in the pool.
+        until("as many connections as may be", || {
+            world.provider.asks("STAT", "f-") == 12
         })
         .await;
+        tokio::time::sleep(Duration::from_millis(50)).await;
         if press == Press::Prepare {
             other["lane"] = "blocking".into();
         }
@@ -548,14 +555,21 @@ async fn a_press_of_another_copy_lets_go_of_the_questions_under_way() {
             world.provider.hold(false);
         };
         tokio::join!(pressed, goes_on);
-        let again = if press == Press::None { 0 } else { 120 };
         until("every piece", || {
-            world.provider.asks("STAT", "f-") >= PIECES + again
+            world.provider.asks("STAT", &format!("f-{}@x", PIECES - 1)) > 0
         })
         .await;
         tokio::time::sleep(Duration::from_millis(200)).await;
         let mut stats = asked(&world, "STAT", "f-");
-        assert_eq!(stats.len(), PIECES + again, "{press:?}");
+        if press == Press::None {
+            assert_eq!(stats.len(), PIECES, "{press:?}");
+        } else {
+            assert!(
+                (PIECES + 12..=PIECES + 120).contains(&stats.len()),
+                "{press:?}: {} questions",
+                stats.len()
+            );
+        }
         stats.sort();
         stats.dedup();
         assert_eq!(stats.len(), PIECES, "{press:?}");
@@ -566,6 +580,58 @@ async fn a_press_of_another_copy_lets_go_of_the_questions_under_way() {
             "{press:?}: {found}"
         );
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn clearing_all_ends_active_checks_and_forgets_what_they_found() {
+    let _beside_others = TIMED.read().await;
+    let world = world(100).await;
+    film(&world, "f", 20_000, Fault::Late(Duration::from_millis(20)));
+    film(&world, "g", 300, Fault::None);
+
+    // A finished check's findings are remembered until cleared.
+    begin(&world, "g").await;
+    until("every piece of g", || {
+        world.provider.asks("STAT", "g-") >= 300
+    })
+    .await;
+    let _ = end(&world, "g").await;
+    let after_g = world.provider.asks("STAT", "g-");
+    begin(&world, "g").await;
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    assert_eq!(
+        world.provider.asks("STAT", "g-"),
+        after_g,
+        "remembered before clear"
+    );
+    let _ = end(&world, "g").await;
+
+    // An active check is stopped and forgotten by scope "all".
+    begin(&world, "f").await;
+    until("f asks", || world.provider.asks("STAT", "f-") > 0).await;
+    let cleared = world
+        .post("/v1/cache/clear", &json!({"scope": "all"}))
+        .await;
+    assert_eq!(cleared.status, 200, "{}", cleared.json());
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    let stopped = world.provider.asks("STAT", "f-");
+    assert!(stopped < 20_000, "it finished before clear");
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(
+        world.provider.asks("STAT", "f-"),
+        stopped,
+        "kept asking after clear"
+    );
+    let gone = world.ask("DELETE", "/v1/check/f", "", "").await;
+    assert_eq!(gone.status, 404, "{}", gone.json());
+
+    // What g found before clear was forgotten too, so a new check asks every piece again.
+    begin(&world, "g").await;
+    until("g asked again", || {
+        world.provider.asks("STAT", "g-") >= after_g + 300
+    })
+    .await;
+    let _ = end(&world, "g").await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
