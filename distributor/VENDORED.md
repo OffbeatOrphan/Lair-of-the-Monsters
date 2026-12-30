@@ -99,6 +99,18 @@ What differs from upstream, all of it:
     the last Prepare. `Client::prewarm` splits what it is asked for over the providers of a level without opening more in
     total (`trim::shares`); it rounded up for each. `provider_stream_body_ramping` and the new `film_stat` mark a request
     as a film's, as `provider_hedge_with` does, `provider_stream_body` does not. `swap` splits playback's limit (`trim::playback_limit`: half the level's plan, 12 to 50) over the providers of each level.
+- `crates/nntp/`: more existence questions than downloads wait on one connection. Upstream sends as many STATs as BODYs
+  down one, and counts both alike. Now a connection has places both numbers divide (4 and 10: 20), and a BODY takes more of
+  them than a STAT (5 and 2). The lanes, the background's headroom and the shared budget count in them, so who goes first is
+  as it was; a pool made without `Pool::with_questions` counts as upstream's. All of the change:
+  - `src/room.rs` is ours. `src/lib.rs`: `mod room;`, and `places` is public, for who makes a shared budget.
+  - `src/pool.rs`: `Pool` and `Slot` have a field `room`, and what took `pipeline_depth` for a connection's worth of the
+    budget takes `Room::places`. `fetch_inner` asks for a STAT's own weight. `run_loop` sends what fits (`Room::fits`) and
+    parks what does not. `Worker` and `Member` have a field `taken`, the places taken on the connection, which `Load`
+    counts too (`Load::take`, `AdmissionBudget::cost`): `worker_with_budget` picks the connection with the fewest taken,
+    not the fewest requests. `effective_admission`, `Request::command` are `pub(crate)`.
+  - `src/client.rs`, `src/client/checks.rs`, `src/client/diagnostic.rs`: a connection's worth of the budget is
+    `Room::places`.
 - `crates/stream/src/lib.rs`: `start_prewarm` opens at most `client.playback_most()` ahead of need.
 - `vendor/simd-yenc/`: its `Cargo.lock`, `fuzz/`, `CHANGELOG.md` and `rust-toolchain.toml` are left out.
 - The workspace's own `Cargo.toml` is ours. Its `Cargo.lock` began as upstream's, so shared packages have the versions upstream tests.

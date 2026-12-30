@@ -30,10 +30,19 @@ pub fn refusal(error: &Error) -> ApiError {
     )
 }
 
-/// The most requests one job may have under way.
-pub fn at_once(config: &Config) -> usize {
+fn on_all_connections(config: &Config, each: usize) -> usize {
     let connections: usize = config.providers.iter().map(|p| p.connections).sum();
-    (connections * config.settings.piece_inflight).max(LEAST_AT_ONCE)
+    (connections * each).max(LEAST_AT_ONCE)
+}
+
+/// The most downloads one job may have under way.
+pub fn at_once(config: &Config) -> usize {
+    on_all_connections(config, config.settings.piece_inflight)
+}
+
+/// The most existence questions all gates together may have under way.
+fn questions_at_once(config: &Config) -> usize {
+    on_all_connections(config, config.settings.stat_inflight)
 }
 
 /// `count` of the pieces spread evenly, the first and the last among them; all when there are no more than that.
@@ -98,7 +107,7 @@ impl Gate<'_> {
         let set = &self.config.settings;
         self.running.fetch_add(1, Relaxed);
         let _counted = Counted(self.running);
-        let share = at_once(self.config);
+        let share = questions_at_once(self.config);
         let mut next = pick_sample(pieces, set.gate_threshold.saturating_mul(episodes)).into_iter();
         let mut asked = FuturesUnordered::new();
         let mut yes = 0;

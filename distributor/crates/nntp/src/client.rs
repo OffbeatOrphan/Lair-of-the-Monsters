@@ -1380,7 +1380,7 @@ impl Client {
             .iter()
             .map(|e| &e.provider.pool)
             .filter(|p| Arc::ptr_eq(p.downloads(), pool.downloads()))
-            .map(Pool::pipeline_depth)
+            .map(|p| p.room.places())
             .max()?;
         let attempt = entry.breaker.speculative()?;
         let stall = entry.stall.speculative();

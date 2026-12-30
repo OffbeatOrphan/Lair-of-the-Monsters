@@ -26,6 +26,7 @@ export interface UsenetEngineStatus {
 
 export interface YamataTuningSettings {
   piece_inflight: number;
+  stat_inflight: number;
   gate_threshold: number;
   slow_copy_sec: number;
   retry_late_sec: number;
@@ -69,18 +70,16 @@ export interface YamataReactorRailView {
 }
 
 /**
- * Saved numbers the Yamata Reactor does not use, kept out of the Yamata Reactor tuning form:
- * - `gate_wait_sec`, `silent_provider_sec`: the Yamata Reactor checks them and does not use them (CONTRACT.md).
- * - `stat_inflight`: downloads and checks share `piece_inflight` in the shared pool.
+ * Saved numbers kept out of the Yamata Reactor tuning form: it checks them and does not use them (CONTRACT.md).
  */
 export const HIDDEN_YAMATA_TUNING_KEYS = [
-  'stat_inflight',
   'gate_wait_sec',
   'silent_provider_sec',
 ] as const;
 
 export const YAMATA_TUNING_DEFAULTS: Readonly<YamataTuningSettings> = Object.freeze({
   piece_inflight: 4,
+  stat_inflight: 10,
   gate_threshold: 750,
   slow_copy_sec: 4.5,
   retry_late_sec: 0.5,
@@ -95,12 +94,22 @@ export const YAMATA_TUNING_GROUPS: readonly YamataTuningGroupSpec[] = [
     fields: [
       {
         key: 'piece_inflight',
-        label: 'Requests per connection',
+        label: 'Piece downloads per connection',
         hint: (d) =>
-          `Default: ${d.piece_inflight} (1–20). Piece downloads and checks sharing each connection. Higher improves speed on fast providers; lower reduces stalls on stricter providers.`,
+          `Default: ${d.piece_inflight} (1–20). Pieces asked for at a time on each connection. Higher improves speed on fast providers; lower reduces stalls on stricter providers.`,
         integer: true,
         min: 1,
         max: 20,
+        step: 1,
+      },
+      {
+        key: 'stat_inflight',
+        label: 'Piece checks per connection',
+        hint: (d) =>
+          `Default: ${d.stat_inflight} (1–100). Checks whether a piece is there, asked at a time on each connection. Higher checks a release sooner on distant providers; lower is gentler on stricter providers.`,
+        integer: true,
+        min: 1,
+        max: 100,
         step: 1,
       },
     ],
@@ -191,6 +200,7 @@ export function pickYamataTuning(raw?: Partial<Record<string, unknown>> | null):
   };
   return {
     piece_inflight: num('piece_inflight'),
+    stat_inflight: num('stat_inflight'),
     gate_threshold: num('gate_threshold'),
     slow_copy_sec: num('slow_copy_sec'),
     retry_late_sec: num('retry_late_sec'),
@@ -239,6 +249,7 @@ export function toYamataTuningDraft(settings: Partial<YamataTuningSettings>): Ya
   const merged = pickYamataTuning(settings);
   return {
     piece_inflight: String(merged.piece_inflight),
+    stat_inflight: String(merged.stat_inflight),
     gate_threshold: String(merged.gate_threshold),
     slow_copy_sec: String(merged.slow_copy_sec),
     retry_late_sec: String(merged.retry_late_sec),

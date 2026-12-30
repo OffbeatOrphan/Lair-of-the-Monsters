@@ -240,7 +240,7 @@ try {
     const form = tuningForm(page);
     await form.waitFor();
     await page.getByRole('heading', { name: 'Yamata Reactor', exact: true }).waitFor();
-    const pieces = form.getByLabel('Requests per connection');
+    const pieces = form.getByLabel('Piece downloads per connection');
     const bigHole = form.getByLabel('Big hole threshold (pieces)');
     const checkAhead = form.getByRole('switch', { name: 'Check ahead while playing' });
     assert.equal(await pieces.inputValue(), '4');
@@ -249,15 +249,18 @@ try {
     assert.equal(await bigHole.inputValue(), '5');
     assert.equal(await checkAhead.getAttribute('aria-checked'), 'true');
     // Only the numbers the Yamata Reactor uses: one field each, and the switch.
-    assert.equal(await form.getByRole('spinbutton').count(), 5);
+    assert.equal(await form.getByRole('spinbutton').count(), 6);
+    const checks = form.getByLabel('Piece checks per connection');
+    assert.equal(await checks.inputValue(), '10');
     assert.doesNotMatch(await page.locator('body').innerText(), /AltMount|Distributor/i, 'the page names only the Yamata Reactor');
     await pieces.fill('8');
+    await checks.fill('20');
     await bigHole.fill('9');
     await checkAhead.click();
     assert.equal(await checkAhead.getAttribute('aria-checked'), 'false');
     await form.getByRole('button', { name: 'Save', exact: true }).click();
     await form.getByRole('status').filter({ hasText: 'Saved' }).waitFor();
-    const saved = { piece_inflight: 8, check_ahead: false, big_hole_pieces: 9 }; // only what differs from the defaults
+    const saved = { piece_inflight: 8, stat_inflight: 20, check_ahead: false, big_hole_pieces: 9 }; // only what differs from the defaults
     assert.deepEqual(diskDistributor(), saved);
     assert.deepEqual(world.backend.configs.at(-1).settings, saved, 'the Yamata Reactor got them');
     const apiState = await apiDistributor();
@@ -267,6 +270,7 @@ try {
     await page.reload();
     await form.waitFor();
     assert.equal(await pieces.inputValue(), '8');
+    assert.equal(await checks.inputValue(), '20');
     assert.equal(await bigHole.inputValue(), '9');
     assert.equal(await checkAhead.getAttribute('aria-checked'), 'false');
     await ctx.close();
@@ -276,7 +280,7 @@ try {
     const { ctx, page } = await open();
     const form = tuningForm(page);
     await form.waitFor();
-    const pieces = form.getByLabel('Requests per connection');
+    const pieces = form.getByLabel('Piece downloads per connection');
     await pieces.fill('99');
     await form.getByRole('button', { name: 'Save', exact: true }).click();
     await form.getByText('Must be between 1 and 20.', { exact: true }).waitFor();
@@ -288,14 +292,14 @@ try {
         return route.fulfill({
           status: 400,
           contentType: 'application/json',
-          body: JSON.stringify({ error: 'Requests per connection refused by server.' }),
+          body: JSON.stringify({ error: 'Piece downloads per connection refused by server.' }),
         });
       }
       return route.continue();
     });
     await pieces.fill('12');
     await form.getByRole('button', { name: 'Save', exact: true }).click();
-    await form.getByRole('status').filter({ hasText: 'Requests per connection refused by server.' }).waitFor();
+    await form.getByRole('status').filter({ hasText: 'Piece downloads per connection refused by server.' }).waitFor();
     assert.equal(diskDistributor().piece_inflight, 8, 'server refusal did not overwrite config');
     await page.unroute('**/api/distributor-settings');
     // Direct API refusal for an out-of-range value.
@@ -314,7 +318,7 @@ try {
     const { ctx, page } = await open();
     const form = tuningForm(page);
     await form.waitFor();
-    const pieces = form.getByLabel('Requests per connection');
+    const pieces = form.getByLabel('Piece downloads per connection');
     const bigHole = form.getByLabel('Big hole threshold (pieces)');
     const checkAhead = form.getByRole('switch', { name: 'Check ahead while playing' });
     await form.getByRole('button', { name: 'Reset to defaults', exact: true }).click();
@@ -357,7 +361,7 @@ try {
     await tuningForm(page).waitFor();
     await page.waitForFunction(() => Boolean(document.activeElement?.closest('[data-search-target="distributor-tuning"]')));
     assert.equal(
-      await tuningForm(page).getByLabel('Requests per connection').evaluate((e) => e === document.activeElement),
+      await tuningForm(page).getByLabel('Piece downloads per connection').evaluate((e) => e === document.activeElement),
       true,
       'focus on the first control in Yamata Reactor',
     );

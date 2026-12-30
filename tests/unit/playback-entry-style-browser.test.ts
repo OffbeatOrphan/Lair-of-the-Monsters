@@ -261,9 +261,9 @@ test('How the list looks on Playback: preview, draft/save/discard, search, old l
     await page.locator('[data-search-target="distributor-tuning"]').waitFor();
     await page.waitForFunction(() => Boolean((globalThis as any).document.activeElement?.closest('[data-search-target="distributor-tuning"]')));
     assert.equal(
-      await page.locator('[data-search-target="distributor-tuning"]').getByLabel('Requests per connection').evaluate(e => e === (globalThis as any).document.activeElement),
+      await page.locator('[data-search-target="distributor-tuning"]').getByLabel('Piece downloads per connection').evaluate(e => e === (globalThis as any).document.activeElement),
       true,
-      'focus lands on Requests per connection',
+      'focus lands on Piece downloads per connection',
     );
 
     // 5. Old links redirect to Playback and focus the picked radio.
