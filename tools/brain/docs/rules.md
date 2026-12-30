@@ -312,23 +312,23 @@ Kaiju Search asks an indexer by names in Latin letters only, never by a native-s
 
 ### Code review is Matt Pocock's
 
-A code review runs the shared `code-review` skill (`/home/brain/.agents/skills/code-review/SKILL.md`), with its two fresh agents on Gemini Neon High (or another model the owner names), one per axis, never the built-in `/code-review`, and notes and briefs name every skill in full.
+A code review runs the shared `code-review` skill (`/home/brain/.agents/skills/code-review/SKILL.md`), with its two fresh agents on Gemini Neon High (or the model the owner's plan for that spec names), one per axis, never the built-in `/code-review`, and notes and briefs name every skill in full.
 
-- **Why:** the owner moved all sessions and subagents to Gemini Neon High on 2026-12-20 so reviews and builds share one fast, reliable setup without waiting on Claude limits.
+- **Why:** a fresh pair of eyes sees what the builder missed, and Gemini Neon High does not wait on Claude's limits (owner, 2026-12-20; kept 2026-12-30).
 - **Enforced by:** no tool; by hand.
 
 ### Who writes the code
 
-Gemini Neon High writes and reviews the code across leads, builders, reviewers, and ThinkPad Diagnosis by default (with Claude used only when the owner explicitly asks for it).
+The model and effort of a session or subagent, and when subagents are used, come from the owner's own rules for agents, which every session on the Dell reads; the automatic Diagnosis on the ThinkPad runs on Gemini.
 
-- **Why:** decided by the owner on 2026-12-20 to run all sessions, subagents, and automatic ThinkPad Diagnosis on Gemini indefinitely.
-- **Enforced by:** `caselog.start_agent` defaults detached Diagnosis to `gemini` (`test_caselog.py`); session model choice by hand.
+- **Why:** one home for how agents work, whichever repo they work in (owner, 2026-12-30); this replaces the decision of 2026-12-20 to run everything on Gemini Neon High.
+- **Enforced by:** `caselog.start_agent` defaults detached Diagnosis to `gemini` (`test_caselog.py`); the choice for each task by hand.
 
 ### Security work is Gemini's
 
-Security work, from looking for flaws to checking and repairing them, is done by Gemini and never by Opus, also in a build where Claude writes the rest of the code, and what Gemini can't settle goes to the owner.
+Security work, from looking for flaws to checking and repairing them, is done by Gemini Neon High and never by Opus, also in a build where Claude writes the rest of the code, and what Gemini can't settle goes to the owner.
 
-- **Why:** the owner decided who does security work when sharing out the build of 0.9.6 between Claude and Gemini (owner, 2026-12-28, #1422).
+- **Why:** the owner decided who does security work when sharing out the build of 0.9.6 between Claude and Gemini (owner, 2026-12-28, #1422), and set its effort to high always (owner, 2026-12-30).
 - **Enforced by:** no tool; by hand.
 
 ### A flaky test's fix goes to main at once
@@ -521,9 +521,9 @@ A session carries on with the next job until its context passes about 100k token
 
 ### Alerts and questions
 
-Every question to the owner, in any session (a grilling, the Wayfinder, a retro or any other), is put in the chat, never in AskUserQuestion's boxes, at most four at a time, its facts checked first and explained in enough detail for someone who is not a developer to choose well, and whenever the owner is needed to continue (work cannot go on without their answer, choice, click or command) the session they talk to plays three chimes on the Dell (`~/.local/bin/kf-chime`), once each time, as it tells them in the chat.
+Every question to the owner, in any session (a grilling, the Wayfinder, a retro or any other), is put in the chat, never in AskUserQuestion's boxes, at most four at a time, its facts checked first and explained in enough detail for someone who is not a developer to choose well.
 
-- **Why:** "I always want to be asked in the chat for any session, like grilling, wayfinder, retro, whatever, and I want it to give me detailed information since I'm not a developer. so I can make an accurate choice." and "Number 3, make it an S rule." (owner, 2026-12-06, the Beta retro, #595: rounds of 7 to 12 questions lost answers, and an open question box held up the Installer's lead for 22 minutes); since 2026-12-30 the chimes sound every time work needs the owner to continue, a question in a conversation too when work waits on it, so it does not wait unnoticed.
+- **Why:** "I always want to be asked in the chat for any session, like grilling, wayfinder, retro, whatever, and I want it to give me detailed information since I'm not a developer. so I can make an accurate choice." and "Number 3, make it an S rule." (owner, 2026-12-06, the Beta retro, #595: rounds of 7 to 12 questions lost answers, and an open question box held up the Installer's lead for 22 minutes); when a session sounds an alert is in the owner's own rules for agents since 2026-12-30.
 - **Enforced by:** `guard.py` refuses AskUserQuestion (`test_guard.py`); the rest by hand.
 
 ### An owner's answer is written as given
@@ -554,11 +554,11 @@ A finished Paseo subagent is unsubscribed (`unsubscribe_agent`) and archived (`a
 - **Why:** the owner does not want finished agents left open and unsubscribing before archiving prevents delayed completion notifications from waking an idle lead (owner, 2026-12-06 and retro 0.6.0, 2026-12-20).
 - **Enforced by:** by hand.
 
-### The Wayfinder runs on Opus high
+### The Wayfinder runs at high effort
 
-A session that runs the Wayfinder runs on Gemini Neon High (or Opus high when the owner explicitly asks for Claude), whichever session or tool starts it.
+A session that runs the Wayfinder runs at high effort, on Opus 5.6 or Gemini Neon, whichever session or tool starts it.
 
-- **Why:** updated on 2026-12-20 to match the owner's decision to run all sessions on Gemini Neon High indefinitely.
+- **Why:** it takes the most thought of all the skills; the model is no longer only Gemini Neon (owner, 2026-12-30, [Who writes the code](#who-writes-the-code)).
 - **Enforced by:** no tool; by hand.
 
 ### Note to self is an idea for later
