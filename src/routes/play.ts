@@ -8,7 +8,7 @@ import { Router } from 'express';
 import http from 'http';
 import { getActiveBackend } from '../backends/index.js';
 import { jsonObject } from '../distributor/ipc.js';
-import { bytesReached, Hold } from '../play/heldRequest.js';
+import { Hold } from '../play/heldRequest.js';
 import { evictReadyByVideoPath, markVideoPathBroken } from '../play/streamCache.js';
 import { incrementRedirectCounterOnUrl } from '../play/redirectHelpers.js';
 import { resolveBaseUrl } from '../utils/urlHelpers.js';
@@ -85,14 +85,14 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
 
   // Per-file request tracker — aborts superseded/excess connections. Every video goes through it.
   const MAX_CONCURRENT_PER_FILE = 6;
-  /** `asks`: who asks for which part. `held`: whether it waits for a video that is away for a moment (heldRequest.ts). */
-  interface TrackedReq { id: number; isFullRequest: boolean; asks: string; held: () => boolean; abort: () => void; }
+  /** `viewer`: the Biome it comes from. `asks`: who asks for which part. `held`: whether it waits for a video that is away for a moment (heldRequest.ts). */
+  interface TrackedReq { id: number; isFullRequest: boolean; viewer: string; asks: string; held: () => boolean; abort: () => void; }
   const activeRequests = new Map<string, TrackedReq[]>();
   let reqIdCounter = 0;
 
   function trackRequest(filePath: string, request: Omit<TrackedReq, 'id'>): number {
     const id = ++reqIdCounter;
-    const { isFullRequest, asks } = request;
+    const { isFullRequest, viewer, asks } = request;
     if (!activeRequests.has(filePath)) activeRequests.set(filePath, []);
     const tracked = activeRequests.get(filePath)!;
 
@@ -107,10 +107,12 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
       t.abort();
     }
 
-    // Evict oldest if over the concurrency cap (after supersession cleanup)
+    // Evict oldest if over the concurrency cap (after supersession cleanup). A held request sends nothing, so it goes
+    // before any stream that plays, the viewer's own first: it never costs another viewer their stream.
     const remaining = tracked.filter(t => !toAbort.includes(t));
     while (remaining.length >= MAX_CONCURRENT_PER_FILE) {
-      const oldest = remaining.shift()!;
+      const oldest = remaining.find(t => t.held() && t.viewer === viewer) ?? remaining.find(t => t.held()) ?? remaining[0];
+      remaining.splice(remaining.indexOf(oldest), 1);
       oldest.abort();
     }
 
@@ -153,11 +155,6 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
     return first === (asked[1] ? Number(asked[1]) : Math.max(0, size - Number(asked[2])));
   }
 
-  /** A failure that may pass: the provider or the Reactor itself is away. A busy Reactor is one only in a hold: else its
-   *  answer is the player's at once. */
-  const mayPass = (err: unknown, holding: boolean): boolean =>
-    !(err instanceof ReactorStreamError) || (err.status === 503 && (holding || err.reason !== 'busy'));
-
   /** Slim :1337 doorway for the Yamata Reactor (mountPlayerLinks checked the Biome): playingFile keep-awake, GET/HEAD + Range/_norange=1 over control.sock,
    *  the per-file request tracker for each GET, and the hold of a film that breaks while it plays (heldRequest.ts). */
   async function proxyReactorStream(req: any, res: any, videoPath: string): Promise<void> {
@@ -175,7 +172,6 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
     const cameAt = Date.now();
     /** Where the answer under way is: the next byte to send, the last one, and the file it is of. */
     let place: { next: number; last: number; size: number; etag?: string } | undefined;
-    let reached: (() => void) | undefined;
     const hold = new Hold(biome ?? '', videoPath, !range || /^bytes=0-/.test(range));
     const gone = new AbortController();
     // The player left or its stream was ended, before or after the first bytes: the Reactor stops reading for it, and nothing failed.
@@ -184,7 +180,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
     const taken = new Promise<void>(resolve => { res.once('finish', () => { why ??= 'done'; resolve(); }); res.once('close', resolve); });
     // A HEAD sends no video: it ends no stream and counts as none. An ended stream closes as if its player had left.
     const reqId = method === 'HEAD' ? undefined : trackRequest(videoPath, {
-      isFullRequest: !range, asks: `${biome}|${req.ip}|${range}`, held: () => hold.holding, abort: () => { why ??= 'replaced'; res.destroy(); },
+      isFullRequest: !range, viewer: biome ?? '', asks: `${biome}|${req.ip}|${range}`, held: () => hold.holding, abort: () => { why ??= 'replaced'; res.destroy(); },
     });
     const sent = method === 'HEAD' ? undefined : videoSending(videoPath);
 
@@ -203,12 +199,11 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
       const upReq = http.request({ socketPath: media.socketPath, method, path: `${target.pathname}${target.search}`, headers, agent: false });
       const left = () => { resolve(); upReq.destroy(); };
       gone.signal.addEventListener('abort', left, { once: true });
-      // A try that gets no answer ends with the hold.
-      const limit = hold.holding ? setTimeout(() => upReq.destroy(new Error('no answer within the longest hold')), hold.leftMs) : undefined;
+      // A try that brings no byte ends with the hold.
+      const limit = hold.holding ? setTimeout(() => upReq.destroy(new Error('nothing came within the longest hold')), hold.leftMs) : undefined;
       upReq.once('close', () => { clearTimeout(limit); gone.signal.removeEventListener('abort', left); });
       upReq.on('error', reject);
       upReq.on('response', (upstream: http.IncomingMessage) => {
-        clearTimeout(limit);
         let status = upstream.statusCode ?? 502;
         // The Range starts past this file's end: the player kept its place in another file. It starts over from byte 0.
         if (status === 416 && range && !goesOn && !hold.holding) {
@@ -259,13 +254,13 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
           });
           res.on('drain', () => meter?.drained());
         }
-        hold.over();
         upstream.on('error', err => { upstream.unpipe(res); reject(err); });
         upstream.pipe(res);
         // After pipe's own listener, so the piece is written and the connection says whether it is full.
         upstream.on('data', (c: Buffer) => {
           if (place) place.next += c.length;
-          reached ??= bytesReached(biome ?? '', videoPath);
+          clearTimeout(limit);
+          hold.sent();
           meter?.sent(c.length, res.writableNeedDrain);
         });
         upstream.once('end', () => meter?.allSent());
@@ -283,18 +278,19 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
           if (gone.signal.aborted) return;
           // Broken off in the middle: only a stream whose place is known can go on.
           const canGoOn = method === 'GET' && (!res.headersSent || place !== undefined);
-          if (canGoOn && mayPass(err, hold.holding) && await hold.tryAgain(res.headersSent ? Date.now() : cameAt, gone.signal)) continue;
+          const status = err instanceof ReactorStreamError ? err.status : undefined;
+          if (canGoOn && await hold.tryAgain(status, res.headersSent ? Date.now() : cameAt, gone.signal)) continue;
           if (gone.signal.aborted) return;
           if (res.headersSent) { why ??= 'reactor_error'; res.destroy(); return; }
           if (err instanceof ReactorStreamError && err.reason === WRONG_BYTES) { res.status(502).send(err.message); return; }
-          if (err instanceof ReactorStreamError && err.status === 503 && err.reason === 'busy') { res.status(503).send(err.message); return; }
+          if (err instanceof ReactorStreamError && status === 503 && err.reason === 'busy') { res.status(503).send(err.message); return; }
           throw err;
         }
       }
     } finally {
       if (reqId !== undefined) untrackRequest(videoPath, reqId);
       sent?.();
-      reached?.();
+      hold.end();
       meter?.end(why ?? 'reactor_error');
     }
   }

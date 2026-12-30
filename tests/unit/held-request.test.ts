@@ -308,20 +308,82 @@ test('a video asked for the first time is not held: another copy helps, as ever;
   assert.equal(triesOf(film), 3);
 });
 
-test('busy is passed on at once, as ever, and in a hold it is waited out', async () => {
+test('busy is waited out when the film was playing; a video asked for the first time hears it at once, as ever', async () => {
+  reactor.how.says = 'busy';
+  assert.equal((await answered(film, 'bytes=0-')).status, 503);
+  assert.equal(triesOf(film), 1);
+  reactor.how.says = 'video';
   await plays();
   reactor.how.says = 'busy';
-  assert.equal((await answered(film, 'bytes=20-')).status, 503);
-  assert.equal(triesOf(film), 2);
+  const held = ask(film, 'bytes=20-');
+  await until(() => triesOf(film) >= 5 || held.state !== 'open', 'it is asked again');
+  assert.equal(held.status, 0, 'the player has heard no error');
+  reactor.how.says = 'video';
+  await until(() => held.state !== 'open', 'answered');
+  assert.equal(held.status, 206);
+  assertBytes(held.body, MEDIA.subarray(20));
+});
+
+test('one viewer\'s held requests never end another viewer\'s stream of the same film', async () => {
+  await plays('biome-a');
+  reactor.how.breakAfter = 7;
+  const other = ask(film, 'bytes=0-', 'biome-b');
+  await until(() => other.body.length === 7, 'the other viewer watches');
+  reactor.how.breakAfter = undefined;
+  reactor.how.says = 'away';
+  const held: Player[] = [];
+  for (let n = 0; n < 8; n++) {
+    const range = `bytes=${20 + n}-`;
+    held.push(ask(film, range));
+    await until(() => reactor.asked.filter(a => a.range === range).length >= 2, `part ${n} is held`);
+  }
+  assert.equal(other.state, 'open', 'the other viewer still watches');
+  assert.equal(reactor.asked.find(a => a.biome === 'biome-b')!.closed, false);
+  await until(() => held.filter(p => p.state === 'cut').length === 3, 'the first viewer\'s own oldest ones ended: six streams of a film, as ever');
+  reactor.how.says = 'video';
+  await until(() => held.every(p => p.state !== 'open'), 'the rest are answered');
+  assert.deepEqual(held.map(p => p.state), [...Array(3).fill('cut'), ...Array(5).fill('whole')]);
+  assert.equal(other.state, 'open');
+  other.leave();
+});
+
+test('a request that is given up does not forget the film while another stream of its viewer is open', async () => {
+  reactor.how.breakAfter = 7;
+  const watching = ask(film, 'bytes=0-');
+  await until(() => watching.body.length === 7, 'the film plays');
+  holdTimes.longestMs = 60;
+  reactor.how.says = 'away';
+  assert.equal((await answered(film, 'bytes=20-')).status, 302, 'the other request is given up');
+  holdTimes.longestMs = usual.longestMs;
+  reactor.asked[0].cut();
+  const then = triesOf(film);
+  await until(() => triesOf(film) >= then + 2 || watching.state !== 'open', 'the film that plays is held');
+  reactor.how.says = 'video';
+  reactor.how.breakAfter = undefined;
+  await until(() => watching.state !== 'open', 'it goes on');
+  assertBytes(watching.body, MEDIA);
+});
+
+test('an answer that begins and brings no byte does not start the longest hold anew', async () => {
+  holdTimes.longestMs = 150;
+  await plays();
   reactor.how.says = 'away';
   const held = ask(film, 'bytes=20-');
-  await until(() => triesOf(film) >= 4, 'the hold began');
-  reactor.how.says = 'busy';
-  await until(() => triesOf(film) >= 7, 'still asked');
-  assert.equal(held.status, 0);
-  reactor.how.says = 'video';
-  await until(() => held.state === 'whole', 'answered');
-  assert.equal(held.status, 206);
+  await until(() => triesOf(film) >= 3, 'the hold began');
+  reactor.how.says = 'no-bytes';
+  await until(() => held.state !== 'open', 'it is given up');
+  assert.equal(held.body.length, 0);
+});
+
+test('the start of a film asked for again some time after its last byte is a new showing, not held; a later part still is', async () => {
+  holdTimes.newShowingMs = 0;
+  await plays();
+  reactor.how.says = 'away';
+  assert.equal((await answered(film, 'bytes=0-')).status, 302);
+  const held = ask(film, 'bytes=20-');
+  await until(() => triesOf(film) >= 5 || held.state !== 'open', 'it is held');
+  assert.equal(held.state, 'open');
+  held.leave();
 });
 
 test('still busy at the end of the longest hold: 503, and no other copy', async () => {

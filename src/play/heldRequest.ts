@@ -5,10 +5,11 @@
  * - Only a viewer who was already sent bytes of the video is held. One error answer ends a film that plays, and so does
  *   another copy under the same address. A video asked for the first time goes to Regeneration at once: another copy
  *   helps there.
+ * - Held is what may pass: the provider or the Yamata Reactor itself is away, or the Reactor is busy.
  * - A held player hears nothing until the same file goes on at the same byte. Between two tries nothing is open at the
  *   Backend, so a held request takes no stream's place and no connection of the provider's.
  * - Past the longest hold the video counts as given up for this viewer: its next request is not held again, until bytes
- *   of the video reach the viewer anew.
+ *   of the video reach the viewer anew. While another of its streams of the video is open, it still plays.
  */
 
 import { named } from '../utils/appLog.js';
@@ -21,42 +22,28 @@ export const holdTimes = {
   firstTryMs: 1_000,
   /** The Yamata Reactor itself connects at most once a second to a provider that is away. */
   nextTryMs: 2_000,
+  /** A viewer asking for a video's start again this long after its last byte begins a new showing. */
+  newShowingMs: 60_000,
+  /** How long a paused film still counts as playing. */
+  pausedMs: 12 * 60 * 60_000,
 };
-
-/** A viewer asking for a video's start again this long after its last byte begins a new showing. */
-const NEW_SHOWING_MS = 60_000;
-/** How long a paused film still counts as playing. */
-const PAUSED_MS = 12 * 60 * 60_000;
 
 /** A video a viewer was sent bytes of: its streams open now, and when the last one ended. */
 interface Shown { open: number; endedAt: number }
 const shown = new Map<string, Shown>();
-const keyOf = (viewer: string, videoPath: string): string => `${viewer}\u0000${videoPath}`;
-
-/** A stream's first bytes of the video went to the viewer. Returns the stream's end. */
-export function bytesReached(viewer: string, videoPath: string): () => void {
-  const now = Date.now();
-  for (const [k, s] of shown) if (s.open === 0 && now - s.endedAt > PAUSED_MS) shown.delete(k);
-  const key = keyOf(viewer, videoPath);
-  const video = shown.get(key) ?? { open: 0, endedAt: now };
-  shown.set(key, video);
-  video.open++;
-  return () => { video.open--; video.endedAt = Date.now(); };
-}
-
-/** Whether the viewer is in the middle of the video. `fromStart`: it asks from byte 0, as a new showing does too. */
-function isPlaying(viewer: string, videoPath: string, fromStart: boolean): boolean {
-  const video = shown.get(keyOf(viewer, videoPath));
-  if (!video) return false;
-  return video.open > 0 || Date.now() - video.endedAt < (fromStart ? NEW_SHOWING_MS : PAUSED_MS);
-}
 
 /** The hold of one request. It may be held more than once: each time its stream breaks off. */
 export class Hold {
   private until: number | undefined;
   private since = 0;
+  /** The video as its viewer was sent it, once this request sent bytes of it. */
+  private mine: Shown | undefined;
+  private readonly key: string;
 
-  constructor(private readonly viewer: string, private readonly videoPath: string, private readonly fromStart: boolean) {}
+  /** `fromStart`: it asks from byte 0, as a new showing does too. */
+  constructor(viewer: string, private readonly videoPath: string, private readonly fromStart: boolean) {
+    this.key = `${viewer}\u0000${videoPath}`;
+  }
 
   /** The request is held now. */
   get holding(): boolean { return this.until !== undefined; }
@@ -65,15 +52,15 @@ export class Hold {
   get leftMs(): number { return this.until === undefined ? Infinity : Math.max(0, this.until - Date.now()); }
 
   /**
-   * The video could not be sent, for a reason that may pass. True, after a wait: ask for it again. False: the request
-   * is not held, was held long enough, or its player is `gone`. `silentSince`: since when the player waits, its request's
-   * start or the break in the middle of an answer.
+   * The video could not be sent: `status` is the Reactor's refusal, none when it gave no answer or broke off. True, after
+   * a wait: ask for it again. False: the request is not held, was held long enough, or its player is `gone`.
+   * `silentSince`: since when the player waits, its request's start or the break in the middle of an answer.
    */
-  async tryAgain(silentSince: number, gone: AbortSignal): Promise<boolean> {
-    if (gone.aborted) return false;
+  async tryAgain(status: number | undefined, silentSince: number, gone: AbortSignal): Promise<boolean> {
+    if (gone.aborted || (status !== undefined && status !== 503)) return false;
     let wait = holdTimes.nextTryMs;
     if (this.until === undefined) {
-      if (!isPlaying(this.viewer, this.videoPath, this.fromStart)) return false;
+      if (!this.isPlaying()) return false;
       this.since = Date.now();
       this.until = silentSince + holdTimes.longestMs;
       wait = holdTimes.firstTryMs;
@@ -81,7 +68,7 @@ export class Hold {
     }
     if (wait >= this.leftMs) {
       console.warn(`⏹️ The video did not come back in ${this.heldSec()} s: given up — ${named(this.videoPath)}`);
-      shown.delete(keyOf(this.viewer, this.videoPath));
+      if ((shown.get(this.key)?.open ?? 0) <= (this.mine ? 1 : 0)) shown.delete(this.key);
       this.until = undefined;
       return false;
     }
@@ -93,11 +80,32 @@ export class Hold {
     return !gone.aborted;
   }
 
-  /** The video is sent again. */
-  over(): void {
+  /** Bytes of the video reach the viewer: a hold is over. */
+  sent(): void {
+    if (!this.mine) {
+      const now = Date.now();
+      for (const [k, v] of shown) if (v.open === 0 && now - v.endedAt > holdTimes.pausedMs) shown.delete(k);
+      this.mine = shown.get(this.key) ?? { open: 0, endedAt: now };
+      this.mine.open++;
+      shown.set(this.key, this.mine);
+    }
     if (this.until === undefined) return;
     console.log(`▶️ The video goes on after ${this.heldSec()} s — ${named(this.videoPath)}`);
     this.until = undefined;
+  }
+
+  /** The request is over. */
+  end(): void {
+    if (!this.mine) return;
+    this.mine.open--;
+    this.mine.endedAt = Date.now();
+  }
+
+  /** Whether the viewer is in the middle of the video. */
+  private isPlaying(): boolean {
+    const video = shown.get(this.key);
+    if (!video) return false;
+    return video.open > 0 || Date.now() - video.endedAt < (this.fromStart ? holdTimes.newShowingMs : holdTimes.pausedMs);
   }
 
   private heldSec(): number { return Math.round((Date.now() - this.since) / 1000); }
