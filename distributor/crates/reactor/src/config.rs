@@ -167,3 +167,37 @@ fn check_settings(s: &Settings) -> Result<(), String> {
     within("silent_provider_sec", s.silent_provider_sec, 0.2, 30.0)?;
     within("big_hole_pieces", s.big_hole_pieces, 1, 100)
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn spec(connections: usize, priority: u32) -> ProviderSpec {
+        serde_json::from_value(json!({"id": "one", "host": "h", "port": 119, "tls": false, "username": "",
+                                      "password": "", "connections": connections, "priority": priority}))
+        .expect("a provider")
+    }
+
+    #[test]
+    fn background_work_leaves_out_the_free_places_and_one_for_a_player() {
+        for (plan, background) in [
+            (1, 1),
+            (3, 3),
+            (4, 3),
+            (10, 8),
+            (20, 17),
+            (50, 44),
+            (100, 94),
+        ] {
+            assert_eq!(
+                background_connections(&[spec(plan, 0)]),
+                background,
+                "{plan}"
+            );
+        }
+        let several = [spec(100, 0), spec(20, 0), spec(50, 1)];
+        assert_eq!(background_connections(&several), 94 + 17);
+    }
+}

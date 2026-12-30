@@ -496,6 +496,52 @@ test('POST /v1/prepare maps refusals accurately: nzb_hole (sourceOnly/episodeOnl
   assert.equal(await deleted, jobId);
 });
 
+test('a press raises the job under way, also one the Reactor does not know yet, and a job asked for after the press begins raised', async () => {
+  const b = makeBackend();
+  const source = { nzbUrl: nzbServer.url('raise'), title: 'Raise.Me.2026', indexerName: 'MockIndexer' };
+  const press = new AbortController();
+  let entered!: () => void;
+  const underWay = new Promise<void>(r => { entered = r; });
+  let answer!: () => void;
+  standIn.setHandler('POST /v1/prepare', (_req, res, raw) => {
+    answer = () => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ fileId: 'fid-raise', key: JSON.parse(raw).key, name: 'Raise.Me.2026.mkv', size: 1000, mime: 'video/x-matroska', archiveKind: 'plain' }));
+    };
+    entered();
+  });
+  let jobId = '';
+  let refusals = 2;
+  const pending = captureLogs(() => b.prepare(source, {
+    lane: 'background',
+    pressed: press.signal,
+    onJob: id => {
+      jobId = id;
+      standIn.setHandler(`POST /v1/jobs/${id}/raise`, (_req, res) => {
+        if (refusals-- > 0) {
+          res.writeHead(404, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'no such job', isBadSource: false, sourceOnly: false, episodeOnly: false, reason: 'unknown_job' }));
+          return;
+        }
+        res.writeHead(204);
+        res.end();
+        answer();
+      });
+    },
+  }));
+  await underWay;
+  press.abort();
+  await pending;
+  const raises = () => standIn.calls.filter(c => c.method === 'POST' && c.url.endsWith('/raise'));
+  assert.deepEqual(raises().map(c => c.url), Array(3).fill(`/v1/jobs/${jobId}/raise`), 'asked again until the Reactor knows the job, and then no more');
+
+  standIn.calls.length = 0;
+  standIn.setHandler('POST /v1/prepare', (_req, res, raw) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ fileId: 'fid-raise', key: JSON.parse(raw).key, name: 'x.mkv', size: 1000, mime: 'video/x-matroska', archiveKind: 'plain' })); });
+  await captureLogs(() => b.check!(source, { lane: 'background', pressed: press.signal }));
+  assert.equal(standIn.calls.find(c => c.url === '/v1/prepare')?.json.lane, 'blocking');
+  assert.equal(raises().length, 0);
+});
+
 test('GET /v1/prepared, HEAD stillPrepared, GET probe, DELETE cancel, health, live, notices, login-test, cache/clear, mediaRequest', async () => {
   const b = makeBackend();
   const source = { nzbUrl: nzbServer.url('lookup'), title: 'Prepared.Film.2026', indexerName: 'MockIndexer' };

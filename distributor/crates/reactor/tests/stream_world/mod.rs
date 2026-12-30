@@ -84,6 +84,10 @@ pub struct Provider {
     away: Mutex<Duration>,
     /// How many requests wait for their answer, by connection and verb, and the most that did at once.
     waiting: Mutex<HashMap<(usize, String), (usize, usize)>>,
+    /// Every request so far, with those that waited before it on its connection when it came.
+    came: Mutex<Vec<(String, Vec<String>)>>,
+    /// The requests each connection has not answered, in order.
+    unanswered: Mutex<HashMap<usize, Vec<String>>>,
     /// Whether new connections wait for their greeting.
     doors_shut: AtomicBool,
     /// Off until [`Provider::keep_to_plan`].
@@ -306,6 +310,23 @@ impl Provider {
                 *most = (*most).max(*now);
             })
             .or_insert((1, 1));
+        if matches!(line.split(' ').next(), Some("BODY" | "STAT")) {
+            let mut unanswered = lock(&self.unanswered);
+            let before = unanswered.entry(number).or_default();
+            lock(&self.came).push((line.to_owned(), before.clone()));
+            before.push(line.to_owned());
+        }
+    }
+
+    /// Of each request whose article's name starts with `name`: how many for an article of `other` waited before it on
+    /// its connection when it came. Only a provider that is [`Provider::far_away`] counts them.
+    pub fn stood_behind(&self, name: &str, other: &str) -> Vec<usize> {
+        let of = |line: &String, name: &str| line.contains(&format!(" <{name}"));
+        let came = lock(&self.came);
+        came.iter()
+            .filter(|(line, _)| of(line, name))
+            .map(|(_, before)| before.iter().filter(|b| of(b, other)).count())
+            .collect()
     }
 
     /// The most requests of `verb` that waited on one connection at once since this was last asked. Only a provider that
@@ -441,6 +462,9 @@ impl Provider {
             // Before the answer, for the next request comes right after it.
             if let Some((waits, _)) = lock(&self.waiting).get_mut(&(number, verb.to_owned())) {
                 *waits -= 1;
+            }
+            if let Some(before) = lock(&self.unanswered).get_mut(&number) {
+                before.remove(0);
             }
             let (now, later) = match fault {
                 Fault::Halting(_) => answer.split_at(answer.len() / 2),

@@ -21,6 +21,8 @@ export async function standInReactor(answer: (asked: PrepareAsked) => PrepareAns
   const catalog = new Map<string, Record<string, unknown>>();
   const prepares: (PrepareAsked & { libraryHit: boolean })[] = [];
   const cancelled: string[] = [];
+  /** The jobs a press raised. */
+  const raised: string[] = [];
   const clears: string[] = [];
   /** Files no provider answers for now, and how often each was asked for meanwhile. */
   const away = new Map<string, number>();
@@ -51,6 +53,11 @@ export async function standInReactor(answer: (asked: PrepareAsked) => PrepareAns
       if (url.pathname === '/v1/prepared') {
         const known = catalog.get(url.searchParams.get('key') ?? '');
         return known ? json(200, { ...known, libraryHit: true }) : json(404, refusal('not_prepared'));
+      }
+      if (url.pathname.startsWith('/v1/jobs/') && url.pathname.endsWith('/raise')) {
+        raised.push(url.pathname.slice('/v1/jobs/'.length, -'/raise'.length));
+        res.writeHead(204);
+        return res.end();
       }
       if (url.pathname.startsWith('/v1/jobs/')) {
         cancelled.push(url.pathname.slice('/v1/jobs/'.length));
@@ -88,7 +95,7 @@ export async function standInReactor(answer: (asked: PrepareAsked) => PrepareAns
   });
   await new Promise<void>(done => server.listen(socketPath, done));
   return {
-    socketPath, prepares, cancelled, clears, login, away,
+    socketPath, prepares, cancelled, raised, clears, login, away,
     /** Whether the app listens for notices now. */
     heard: () => open.size > 0,
     notice: (n: { type: 'hole' | 'big_hole'; copy: string; missing: number; at: number; of: number }) => { for (const res of open) res.write(`${JSON.stringify(n)}\n`); },
