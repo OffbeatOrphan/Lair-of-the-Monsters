@@ -90,7 +90,6 @@ pub struct ProviderSpec {
 pub struct Settings {
     pub piece_inflight: usize,
     pub stat_inflight: usize,
-    pub send_threshold: usize,
     pub gate_threshold: usize,
     pub slow_copy_sec: f64,
     pub gate_wait_sec: f64,
@@ -105,7 +104,6 @@ impl Default for Settings {
         Self {
             piece_inflight: 4,
             stat_inflight: 10,
-            send_threshold: 300,
             gate_threshold: 750,
             slow_copy_sec: 4.5,
             gate_wait_sec: 2.0,

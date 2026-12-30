@@ -26,7 +26,6 @@ export interface UsenetEngineStatus {
 
 export interface YamataTuningSettings {
   piece_inflight: number;
-  send_threshold: number;
   gate_threshold: number;
   slow_copy_sec: number;
   retry_late_sec: number;
@@ -82,7 +81,6 @@ export const HIDDEN_YAMATA_TUNING_KEYS = [
 
 export const YAMATA_TUNING_DEFAULTS: Readonly<YamataTuningSettings> = Object.freeze({
   piece_inflight: 4,
-  send_threshold: 300,
   gate_threshold: 750,
   slow_copy_sec: 4.5,
   retry_late_sec: 0.5,
@@ -113,16 +111,6 @@ export const YAMATA_TUNING_GROUPS: readonly YamataTuningGroupSpec[] = [
     note: "Every release waits here until enough of its pieces check out. Then it's let out to play.",
     fields: [
       {
-        key: 'send_threshold',
-        label: 'Early check threshold (pieces)',
-        hint: (d) =>
-          `Default: ${d.send_threshold} (100 up to “Pieces to check before letting it out”). Verified pieces needed before preparing the video. Higher avoids preparing bad copies; lower starts preparing sooner.`,
-        integer: true,
-        min: 100,
-        max: 2000,
-        step: 1,
-      },
-      {
         key: 'gate_threshold',
         label: 'Pieces to check before letting it out',
         hint: (d) =>
@@ -142,7 +130,7 @@ export const YAMATA_TUNING_GROUPS: readonly YamataTuningGroupSpec[] = [
         key: 'slow_copy_sec',
         label: 'Slow copy timeout (seconds)',
         hint: (d) =>
-          `Default: ${d.slow_copy_sec} (1–10). Time a copy gets to pass the early check before giving way to the next one. Higher waits longer for slow providers; lower moves on sooner.`,
+          `Default: ${d.slow_copy_sec} (1–10). Time a copy gets to pass its whole check while you wait, before it gives way to the next one. Higher waits longer for slow providers; lower moves on sooner.`,
         integer: false,
         min: 1,
         max: 10,
@@ -203,7 +191,6 @@ export function pickYamataTuning(raw?: Partial<Record<string, unknown>> | null):
   };
   return {
     piece_inflight: num('piece_inflight'),
-    send_threshold: num('send_threshold'),
     gate_threshold: num('gate_threshold'),
     slow_copy_sec: num('slow_copy_sec'),
     retry_late_sec: num('retry_late_sec'),
@@ -252,7 +239,6 @@ export function toYamataTuningDraft(settings: Partial<YamataTuningSettings>): Ya
   const merged = pickYamataTuning(settings);
   return {
     piece_inflight: String(merged.piece_inflight),
-    send_threshold: String(merged.send_threshold),
     gate_threshold: String(merged.gate_threshold),
     slow_copy_sec: String(merged.slow_copy_sec),
     retry_late_sec: String(merged.retry_late_sec),
@@ -266,12 +252,6 @@ export function validateYamataTuningDraft(draft: YamataTuningDraft): {
   errors: YamataTuningFieldErrors;
 } {
   const { numbers, errors } = parseNumbers(ALL_YAMATA_NUMERIC_FIELDS, draft);
-
-  const sendThreshold = numbers.send_threshold;
-  const gateThreshold = numbers.gate_threshold;
-  if (sendThreshold !== undefined && gateThreshold !== undefined && sendThreshold > gateThreshold) {
-    errors.send_threshold = `Cannot exceed “Pieces to check before letting it out” (${gateThreshold}).`;
-  }
 
   if (Object.keys(errors).length > 0) return { errors };
 

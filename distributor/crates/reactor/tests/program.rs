@@ -98,7 +98,7 @@ fn a_config_is_taken_whole_or_refused_without_repeating_a_value() {
     assert_eq!(p.ask("GET", "/v1/health", "").1["configured"], false);
     let mut two = spec(119, "secret-word");
     two["id"] = "two".into();
-    let config = json!({"providers": [spec(119, "secret-word"), two], "settings": {"gate_threshold": 800, "quiet_zone_ms": 5}});
+    let config = json!({"providers": [spec(119, "secret-word"), two], "settings": {"gate_threshold": 800, "quiet_zone_ms": 5, "send_threshold": 900}});
     assert_eq!(
         p.ask("POST", "/v1/config", &config.to_string()),
         (200, json!({"providers": 2, "connections": 10}))
@@ -123,8 +123,8 @@ fn a_config_is_taken_whole_or_refused_without_repeating_a_value() {
             "id of its own",
         ),
         (
-            json!({"providers": [], "settings": {"send_threshold": 900}}),
-            "send_threshold",
+            json!({"providers": [], "settings": {"gate_threshold": 2900}}),
+            "gate_threshold",
         ),
         (json!({}), "missing field `providers`"),
         (

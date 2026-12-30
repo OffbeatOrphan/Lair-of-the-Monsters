@@ -243,14 +243,13 @@ try {
     const pieces = form.getByLabel('Requests per connection');
     const bigHole = form.getByLabel('Big hole threshold (pieces)');
     const checkAhead = form.getByRole('switch', { name: 'Check ahead while playing' });
-    assert.equal(await form.getByLabel('Early check threshold (pieces)').inputValue(), '300');
     assert.equal(await pieces.inputValue(), '4');
     assert.equal(await form.getByLabel('Pieces to check before letting it out').inputValue(), '750');
     await page.getByRole('heading', { name: 'Egress', exact: true }).waitFor();
     assert.equal(await bigHole.inputValue(), '5');
     assert.equal(await checkAhead.getAttribute('aria-checked'), 'true');
     // Only the numbers the Yamata Reactor uses: one field each, and the switch.
-    assert.equal(await form.getByRole('spinbutton').count(), 6);
+    assert.equal(await form.getByRole('spinbutton').count(), 5);
     assert.doesNotMatch(await page.locator('body').innerText(), /AltMount|Distributor/i, 'the page names only the Yamata Reactor');
     await pieces.fill('8');
     await bigHole.fill('9');

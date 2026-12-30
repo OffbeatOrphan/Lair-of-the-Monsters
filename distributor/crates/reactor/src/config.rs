@@ -160,7 +160,6 @@ fn check_settings(s: &Settings) -> Result<(), String> {
     within("piece_inflight", s.piece_inflight, 1, 20)?;
     within("stat_inflight", s.stat_inflight, 1, 100)?;
     within("gate_threshold", s.gate_threshold, 300, 2000)?;
-    within("send_threshold", s.send_threshold, 100, s.gate_threshold)?;
     within("slow_copy_sec", s.slow_copy_sec, 1.0, 10.0)?;
     within("gate_wait_sec", s.gate_wait_sec, 1.0, 10.0)?;
     within("retry_late_sec", s.retry_late_sec, 0.1, 10.0)?;

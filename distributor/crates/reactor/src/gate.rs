@@ -48,16 +48,6 @@ pub fn pick_sample<T: Clone>(pieces: &[T], count: usize) -> Vec<T> {
         .collect()
 }
 
-/// How far a gate is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Reached {
-    Piece,
-    /// `send_threshold` pieces are there.
-    Send,
-    /// All it asks for are.
-    Open,
-}
-
 pub struct Gate<'a> {
     pub usenet: &'a Usenet,
     /// The gates under way: together they ask no more than the connections carry.
@@ -96,64 +86,52 @@ impl Gate<'_> {
         }
     }
 
-    /// Asks for `gate_threshold` of the pieces for each episode the post holds, `send_threshold` of them first. `say` hears
-    /// of each step with the count found so far.
+    /// Asks for `gate_threshold` of the pieces for each episode the post holds, all in one run: no answer is waited for
+    /// before the next piece is asked for. `found` hears of each piece with the count so far. Who waits gives up a copy
+    /// whose pieces are not all found within `slow_copy_sec`.
     pub async fn check(
         &self,
         pieces: &[&str],
         episodes: usize,
-        mut say: impl FnMut(Reached, usize),
+        mut found: impl FnMut(usize),
     ) -> Result<(), ApiError> {
         let set = &self.config.settings;
         self.running.fetch_add(1, Relaxed);
         let _counted = Counted(self.running);
         let share = at_once(self.config);
-        let places: Vec<usize> = (0..pieces.len()).collect();
-        let all = pick_sample(&places, set.gate_threshold.saturating_mul(episodes));
-        let send = pick_sample(&all, set.send_threshold);
-        let rest: Vec<usize> = all
-            .iter()
-            .filter(|i| send.binary_search(i).is_err())
-            .copied()
-            .collect();
+        let mut next = pick_sample(pieces, set.gate_threshold.saturating_mul(episodes)).into_iter();
+        let mut asked = FuturesUnordered::new();
         let mut yes = 0;
         let slow = tokio::time::sleep(Duration::from_secs_f64(set.slow_copy_sec));
         tokio::pin!(slow);
-        for (part, reached) in [(send, Reached::Send), (rest, Reached::Open)] {
-            let mut next = part.into_iter();
-            let mut asked = FuturesUnordered::new();
-            loop {
-                while asked.len() < (share / self.running.load(Relaxed).max(1)).max(1) {
-                    let Some(i) = next.next() else { break };
-                    asked.push(self.ask(pieces[i]));
+        loop {
+            while asked.len() < (share / self.running.load(Relaxed).max(1)).max(1) {
+                let Some(id) = next.next() else { break };
+                asked.push(self.ask(id));
+            }
+            let said = tokio::select! {
+                biased;
+                said = asked.next() => said,
+                () = &mut slow, if self.lane == Lane::Blocking => return Err(ApiError::new(
+                    StatusCode::GATEWAY_TIMEOUT, "slow", "its pieces were not found in time",
+                )),
+            };
+            match said {
+                None => return Ok(()),
+                Some(Ok(())) => {
+                    yes += 1;
+                    found(yes);
                 }
-                let hurry = reached == Reached::Send && self.lane == Lane::Blocking;
-                let said = tokio::select! {
-                    biased;
-                    said = asked.next() => said,
-                    () = &mut slow, if hurry => return Err(ApiError::new(
-                        StatusCode::GATEWAY_TIMEOUT, "slow", "its first pieces were not found in time",
-                    )),
-                };
-                match said {
-                    None => break,
-                    Some(Ok(())) => {
-                        yes += 1;
-                        say(Reached::Piece, yes);
-                    }
-                    Some(Err(mut why)) => {
-                        // A 430 that came in the same instant says more than a fault.
-                        while let Some(Some(other)) = asked.next().now_or_never() {
-                            if let Err(e @ Error::NotFound) = other {
-                                why = e;
-                            }
+                Some(Err(mut why)) => {
+                    // A 430 that came in the same instant says more than a fault.
+                    while let Some(Some(other)) = asked.next().now_or_never() {
+                        if let Err(e @ Error::NotFound) = other {
+                            why = e;
                         }
-                        return Err(refusal(&why));
                     }
+                    return Err(refusal(&why));
                 }
             }
-            say(reached, yes);
         }
-        Ok(())
     }
 }

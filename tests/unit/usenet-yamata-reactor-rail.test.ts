@@ -34,7 +34,6 @@ test('Yamata Reactor tuning exposes only active shared-pool fields and omits sta
   const keys = ALL_YAMATA_NUMERIC_FIELDS.map((f) => f.key);
   assert.deepEqual(keys, [
     'piece_inflight',
-    'send_threshold',
     'gate_threshold',
     'slow_copy_sec',
     'retry_late_sec',
@@ -44,7 +43,7 @@ test('Yamata Reactor tuning exposes only active shared-pool fields and omits sta
   assert.deepEqual([...HIDDEN_YAMATA_TUNING_KEYS], ['stat_inflight', 'gate_wait_sec', 'silent_provider_sec']);
 });
 
-test('validateYamataTuningDraft validates bounds, cross-field egress rule, and excludes hidden keys', () => {
+test('validateYamataTuningDraft validates bounds and excludes hidden keys', () => {
   const validDraft = toYamataTuningDraft({ ...YAMATA_TUNING_DEFAULTS, piece_inflight: 6, check_ahead: false });
   const ok = validateYamataTuningDraft(validDraft);
   assert.deepEqual(ok.errors, {});
@@ -59,10 +58,16 @@ test('validateYamataTuningDraft validates bounds, cross-field egress rule, and e
   assert.equal(badRange.parsed, undefined);
   assert.match(badRange.errors.piece_inflight ?? '', /between 1 and 20/);
   assert.match(badRange.errors.slow_copy_sec ?? '', /between 1 and 10/);
+});
 
-  const badOrder = validateYamataTuningDraft({ ...validDraft, send_threshold: '900', gate_threshold: '750' });
-  assert.equal(badOrder.parsed, undefined);
-  assert.match(badOrder.errors.send_threshold ?? '', /750/);
+test('the form shows no number of a first step, and says the time limit is for the whole check', () => {
+  const fields = Object.fromEntries(ALL_YAMATA_NUMERIC_FIELDS.map((f) => [f.key, f]));
+  const said = ALL_YAMATA_NUMERIC_FIELDS.map((f) => `${f.label} ${f.hint(YAMATA_TUNING_DEFAULTS)}`).join(' ');
+  assert.doesNotMatch(said, /early check/i);
+  assert.match(fields.slow_copy_sec.hint(YAMATA_TUNING_DEFAULTS), /whole check/);
+  // One an older Version saved is in no form, no save and no Undo.
+  const state = parseTuningReply({ settings: { send_threshold: 700 }, overrides: { send_threshold: 700 } });
+  assert.ok(!('send_threshold' in settingsToRestore(state)));
 });
 
 test('deriveYamataReactorRailView handles active Yamata Reactor states and metrics', () => {
