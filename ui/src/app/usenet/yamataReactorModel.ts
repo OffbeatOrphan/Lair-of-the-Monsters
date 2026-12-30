@@ -119,7 +119,7 @@ export const YAMATA_TUNING_GROUPS: readonly YamataTuningGroupSpec[] = [
     onOff: {
       key: 'check_ahead',
       label: 'Forewatch',
-      note: 'Checks in the background that every piece of the film is there, before you press play. It goes on while you watch. Missing pieces can stop a film halfway.',
+      note: "Ambush gets a film ready. Forewatch then checks the rest of it in the background, so it doesn't stop halfway. It goes on while you watch.",
       hides: ['check_ahead_inflight', 'big_hole_pieces'],
     },
     fields: [

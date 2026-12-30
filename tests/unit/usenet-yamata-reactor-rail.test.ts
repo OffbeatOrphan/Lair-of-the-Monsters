@@ -70,6 +70,10 @@ test('validateYamataTuningDraft validates bounds and excludes hidden keys', () =
 
 test('Forewatch is a group of its own, with the piece checks beside its number', () => {
   assert.deepEqual(YAMATA_TUNING_GROUPS.map((g) => g.title), ['Shared pool requests', 'Forewatch', 'Egress', 'Timeouts and pacing']);
+  assert.equal(
+    YAMATA_TUNING_GROUPS[1].onOff?.note,
+    "Ambush gets a film ready. Forewatch then checks the rest of it in the background, so it doesn't stop halfway. It goes on while you watch.",
+  );
   const [atOnce, checks, bigHole] = YAMATA_TUNING_GROUPS[1].fields;
   assert.deepEqual(
     [atOnce.label, checks.label, bigHole.label],
