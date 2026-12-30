@@ -962,7 +962,8 @@ const TVDB_PAGINATION_CAP = 50;          // ~25K episodes worst case
 const TVDB_PER_PAGE_TIMEOUT_MS = 5000;
 
 interface SeriesEpisodeResult extends MaybeUnnamed {
-  count: number;
+  /** Episodes in the requested season; none for the specials (season 0), which count in nothing. */
+  count?: number;
   runtime?: number;
   episodeName?: string;
   absoluteNumber?: number;
@@ -1032,8 +1033,8 @@ async function fetchTvdbSeriesEpisodesByTvdbId(tvdbId: number, logLabel: string)
     for (const ep of data.episodes) {
       if (typeof ep.seasonNumber !== 'number' || ep.seasonNumber < 0) continue;
       if (typeof ep.number !== 'number' || ep.number <= 0) continue;
-      // Per-episode entry is built for every aired season (including S0 specials)
-      // so callers can still look up specials by name. seasonCounts excludes S0
+      // Per-episode entry is built for every aired season (including S0 specials,
+      // whose own facts buildSeasonResult gives). seasonCounts excludes S0
       // because absolute numbering only counts aired episodes.
       const epEntry: { id?: number; runtime?: number; name?: string; absoluteNumber?: number; nameTranslations?: string[]; aired?: string } = {};
       if (typeof ep.id === 'number' && ep.id > 0) epEntry.id = ep.id;
@@ -1058,7 +1059,7 @@ async function fetchTvdbSeriesEpisodesByTvdbId(tvdbId: number, logLabel: string)
     nextUrl = typeof linksNext === 'string' && linksNext.length > 0 ? linksNext : null;
   }
 
-  if (pageCount === 0 || Object.keys(seasonCounts).length === 0) {
+  if (pageCount === 0 || Object.keys(episodes).length === 0) {
     return undefined;
   }
 
@@ -1097,12 +1098,17 @@ async function getOrFetchSeriesEpisodes(tvdbId: number, logLabel: string): Promi
  * Japanese title) and an English translation is advertised, fetches the
  * English name so downstream remake-filter substring matching works against
  * the form release groups actually publish.
+ * A special (season 0) has its own name, length and air date alone: it has no
+ * number counted straight through and no seasons before it, and the other
+ * specials' lengths say nothing of its own. Undefined for a season, or a
+ * special, TVDB does not know.
  */
 async function buildSeasonResult(data: TvdbSeriesEpisodeData, season: number, episode?: number): Promise<SeriesEpisodeResult | undefined> {
+  const special = season === 0;
   const count = data.seasonCounts[season] ?? 0;
-  if (count === 0) return undefined;
-
   const seasonEps = data.episodes[season] ?? {};
+  if (special ? episode === undefined || !seasonEps[episode] : count === 0) return undefined;
+
   let runtime: number | undefined;
   let episodeName: string | undefined;
   let absoluteNumber: number | undefined;
@@ -1126,12 +1132,13 @@ async function buildSeasonResult(data: TvdbSeriesEpisodeData, season: number, ep
       if (eng) episodeName = eng;
     }
   }
-  if (!runtime) {
+  if (!runtime && !special) {
     const runtimes = Object.values(seasonEps).map(e => e.runtime).filter((r): r is number => typeof r === 'number' && r > 0);
     if (runtimes.length > 0) {
       runtime = Math.round(runtimes.reduce((a, b) => a + b, 0) / runtimes.length) * 60;
     }
   }
+  if (special) return { runtime, episodeName, episodeAired, ...(nameFailed ? { nameFailed } : {}) };
   let priorSeasonsCount = 0;
   for (const [s, c] of Object.entries(data.seasonCounts)) {
     const sn = Number(s);
@@ -1146,12 +1153,12 @@ function logEpisodeResult(label: string, season: number, result: SeriesEpisodeRe
   const nameStr = result.episodeName ? ` [${result.episodeName}]` : '';
   const absStr = result.absoluteNumber ? ` [abs E${result.absoluteNumber}]` : '';
   const airedStr = result.episodeAired ? ` [aired ${result.episodeAired}]` : '';
-  console.log(`🔗 TVDB episode count: ${named(label)} S${seasonStr}${aboutTitle(` → ${result.count} episodes${runtimeStr}`)}${named(nameStr)}${absStr}${airedStr}`);
+  console.log(`🔗 TVDB episode count: ${named(label)} S${seasonStr}${aboutTitle(`${result.count === undefined ? '' : ` → ${result.count} episodes`}${runtimeStr}`)}${named(nameStr)}${absStr}${airedStr}`);
 }
 
 /**
  * Resolve series-level TVDB episode data via IMDB ID. Returns:
- *   - count: episodes in the requested season
+ *   - count: episodes in the requested season (none for the specials, season 0)
  *   - runtime: requested episode's runtime in seconds, else season average
  *   - episodeName: requested episode's title (used by remake/version detection)
  *   - absoluteNumber: canonical absolute episode number when TVDB has it set

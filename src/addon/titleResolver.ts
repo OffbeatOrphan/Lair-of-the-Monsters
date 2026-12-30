@@ -283,10 +283,10 @@ export async function resolveTitle(
 
   const takeEpisodes = (epData: Awaited<ReturnType<typeof resolveEpisodeCountFromTvdb>> | undefined) => {
     if (!epData) return;
-    if (episodesInSeason && epData.count !== episodesInSeason) {
+    if (episodesInSeason && epData.count !== undefined && epData.count !== episodesInSeason) {
       console.log(`📌 TVDB episode count${aboutTitle(` (${epData.count})`)} differs from Cinemeta${aboutTitle(` (${episodesInSeason})`)} — using TVDB`);
     }
-    episodesInSeason = epData.count;
+    if (epData.count !== undefined) episodesInSeason = epData.count;
     if (epData.runtime) runtime = epData.runtime;
     if (epData.episodeName) episodeName = epData.episodeName;
     if (epData.absoluteNumber) absoluteEpisodeNumber = epData.absoluteNumber;
