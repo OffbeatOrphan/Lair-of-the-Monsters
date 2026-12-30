@@ -12,6 +12,10 @@ export const entries: SearchEntry[] = [
     words: 'name lookup check imposter different title wrong film show odd names list', to: '/playback', target: 'name-lookup',
   },
   {
+    id: 'setting-clicked-entry', group: 'Settings', label: 'Clicking a list entry', detail: 'Playback',
+    words: 'clicked entry fails slow seconds wait stop pulse hunt takes over', to: '/playback', target: 'clicked-entry',
+  },
+  {
     id: 'setting-entry-style', group: 'Settings', label: 'How the list looks', detail: 'Playback',
     words: 'entry style stream display list entries look preview detailed compact release name', to: '/playback', target: 'entry-style',
   },
