@@ -207,6 +207,7 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
     // 3. Hidden tuning keys must NOT appear on the Usenet tuning form.
     const tuningText = await tuningRegion().innerText();
     for (const forbiddenLabel of [
+      'Early check threshold',
       'Piece checks per connection',
       'Longest time to hold a release',
       'Silent provider timeout',
@@ -221,14 +222,14 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
 
     // 4. Invalid tuning input is rejected client-side without touching saved config.
     const configBeforeInvalid = readConfig().distributor?.settings;
-    await tuningRegion().getByLabel('Early check threshold (pieces)').fill('900');
+    await tuningRegion().getByLabel('Pieces to check before letting it out').fill('100');
     await tuningRegion().getByRole('button', { name: 'Save', exact: true }).click();
     await tuningRegion().getByText('Fix the highlighted values before saving.').waitFor();
     assert.deepEqual(readConfig().distributor?.settings, configBeforeInvalid);
 
     // 5. Editing & saving raw tuning values reaches Reactor AND preserves omitted hidden keys.
     await tuningRegion().getByLabel('Requests per connection').fill('6');
-    await tuningRegion().getByLabel('Early check threshold (pieces)').fill('250');
+    await tuningRegion().getByLabel('Pieces to check before letting it out').fill('600');
     const checkAheadSwitch = tuningRegion().getByRole('switch', { name: 'Check ahead while playing' });
     assert.equal(await checkAheadSwitch.getAttribute('aria-checked'), 'true');
     await checkAheadSwitch.click();
@@ -238,12 +239,12 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
 
     const lastReactorConfig = asked('/v1/config').at(-1);
     assert.equal(lastReactorConfig?.settings?.piece_inflight, 6);
-    assert.equal(lastReactorConfig?.settings?.send_threshold, 250);
+    assert.equal(lastReactorConfig?.settings?.gate_threshold, 600);
     assert.equal(lastReactorConfig?.settings?.check_ahead, false);
 
     const savedAfterEdit = readConfig().distributor?.settings;
     assert.equal(savedAfterEdit.piece_inflight, 6);
-    assert.equal(savedAfterEdit.send_threshold, 250);
+    assert.equal(savedAfterEdit.gate_threshold, 600);
     assert.equal(savedAfterEdit.check_ahead, false);
     for (const [k, v] of keptOverrides) {
       assert.equal(savedAfterEdit[k], v, `omitted tuning override ${k} must not be reset on save`);
@@ -252,7 +253,7 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
     // Reload and verify edited values persist.
     await openUsenet();
     assert.equal(await tuningRegion().getByLabel('Requests per connection').inputValue(), '6');
-    assert.equal(await tuningRegion().getByLabel('Early check threshold (pieces)').inputValue(), '250');
+    assert.equal(await tuningRegion().getByLabel('Pieces to check before letting it out').inputValue(), '600');
     assert.equal(await tuningRegion().getByRole('switch', { name: 'Check ahead while playing' }).getAttribute('aria-checked'), 'false');
 
     // 6. Reset to defaults + Undo restores BOTH visible edits and hidden overrides.
@@ -263,7 +264,7 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
     await tuningRegion().getByRole('status').getByText('Restored previous settings').waitFor();
     const restoredConfig = readConfig().distributor?.settings;
     assert.equal(restoredConfig.piece_inflight, 6);
-    assert.equal(restoredConfig.send_threshold, 250);
+    assert.equal(restoredConfig.gate_threshold, 600);
     assert.equal(restoredConfig.check_ahead, false);
     for (const [k, v] of keptOverrides) {
       assert.equal(restoredConfig[k], v, `Undo must restore hidden override ${k}`);
@@ -316,7 +317,7 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
     const playbackForm = () => page.locator('[data-search-target="distributor-tuning"]');
     const openPlayback = async () => {
       await page.goto(`${base}/playback`);
-      await playbackForm().getByLabel('Early check threshold (pieces)').waitFor();
+      await playbackForm().getByLabel('Pieces to check before letting it out').waitFor();
     };
     await openPlayback();
     const playbackText = await page.locator('main').innerText();
@@ -342,7 +343,7 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
     };
     const failed = page.getByText('Couldn\'t load the Yamata Reactor\'s settings: The server is busy.');
     assert.equal(await playbackWith({ status: 503, json: { error: 'The server is busy.' } }, () => failed.waitFor()), 0);
-    assert.equal(await page.getByLabel('Early check threshold (pieces)').count(), 0, 'no form for a Backend nobody knows');
+    assert.equal(await page.getByLabel('Pieces to check before letting it out').count(), 0, 'no form for a Backend nobody knows');
     const nameless = page.getByText('Couldn\'t load the Yamata Reactor\'s settings: Codename: Kaiju did not say what streams the videos.');
     assert.equal(await playbackWith({ status: 200, json: { ok: true, state: 'Connected, built in' } }, () => nameless.waitFor()), 0);
 
@@ -373,7 +374,7 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
     const contentXs = new Map<number, Set<number>>();
     for (const [route, ready] of [
       ['/usenet', async () => { await railRegion().getByText('Running, built in').waitFor(); await tuningRegion().getByLabel('Requests per connection').waitFor(); }],
-      ['/playback', async () => { await playbackForm().getByLabel('Early check threshold (pieces)').waitFor(); }],
+      ['/playback', async () => { await playbackForm().getByLabel('Pieces to check before letting it out').waitFor(); }],
       ['/status', async () => { await page.getByRole('region', { name: 'Connections' }).getByText('Yamata Reactor', { exact: true }).waitFor(); }],
     ] as const) {
       await page.goto(`${base}${route}`);

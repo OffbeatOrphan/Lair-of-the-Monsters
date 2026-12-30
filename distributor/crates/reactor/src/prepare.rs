@@ -28,7 +28,7 @@ use tokio::sync::OnceCell;
 use tokio_util::sync::CancellationToken;
 
 use crate::duration::{self, Said};
-use crate::gate::{self, Gate, Reached};
+use crate::gate::{self, Gate};
 use crate::names::{self, Episode, Naming, Unreadable};
 use crate::nzb::{self, Nzb, NzbFile};
 use crate::state::{AppState, Dirs};
@@ -1612,49 +1612,26 @@ async fn prepare(
         _ => 1,
     };
     let gated = async {
-        let (mut yes, mut sent) = (0, false);
+        let mut yes = 0;
         let said = gate
-            .check(&pieces, episodes, |reached, count| {
+            .check(&pieces, episodes, |count| {
                 yes = count;
-                match reached {
-                    Reached::Piece => app.live.update(&file_id, |row| row.checked = count),
-                    Reached::Send => {
-                        sent = true;
-                        step(
-                            "gate_send",
-                            &asked,
-                            ms(since),
-                            true,
-                            json!({"yes": count, "ended": "send"}),
-                        );
-                    }
-                    Reached::Open => {
-                        step(
-                            "gate_open",
-                            &asked,
-                            ms(since),
-                            true,
-                            json!({"yes": count, "ended": "open"}),
-                        );
-                    }
-                }
+                app.live.update(&file_id, |row| row.checked = count);
             })
             .await;
-        if let Err(why) = &said {
-            let name = if sent { "gate_open" } else { "gate_send" };
-            let (ended, reason) = match why.reason {
-                "missing_articles" => ("bad", "missing_430"),
-                "slow" => ("slow", "slow_copy"),
-                _ => ("incomplete", "provider_error"),
-            };
-            step(
-                name,
-                &asked,
-                ms(since),
-                false,
-                json!({"yes": yes, "ended": ended, "reason": reason}),
-            );
-        }
+        let (ended, reason) = match said.as_ref().map_err(|why| why.reason) {
+            Ok(()) => ("open", None),
+            Err("missing_articles") => ("bad", Some("missing_430")),
+            Err("slow") => ("slow", Some("slow_copy")),
+            Err(_) => ("incomplete", Some("provider_error")),
+        };
+        step(
+            "gate",
+            &asked,
+            ms(since),
+            said.is_ok(),
+            json!({"yes": yes, "ended": ended, "reason": reason}),
+        );
         said.map(|()| ms(since))
     };
     let located = async {

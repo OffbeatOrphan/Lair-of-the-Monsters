@@ -841,7 +841,11 @@ fn a_post_whose_pieces_come_late_is_slow_and_not_bad() {
         (status, &said["reason"], &said["isBadSource"]),
         (504, &"slow".into(), &false.into())
     );
-    assert!(p.log().contains(r#""step":"gate_send""#), "{}", p.log());
+    let line = &gate_lines(&p)[0];
+    assert_eq!(
+        (&line["ok"], &line["ended"], &line["reason"]),
+        (&false.into(), &"slow".into(), &"slow_copy".into())
+    );
 }
 
 #[test]
@@ -850,7 +854,7 @@ fn an_episodes_own_file_is_not_gated_as_the_whole_season() {
     let p = Program::start(provider(&held), &json!({}));
     let config = json!({
         "providers": [{"id": "a", "host": "127.0.0.1", "port": provider(&held), "tls": false, "connections": 8}],
-        "settings": {"send_threshold": 100, "gate_threshold": 300},
+        "settings": {"gate_threshold": 300},
     });
     assert_eq!(p.ask("POST", "/v1/config", &config).0, 200);
     let film = film(PART * 700);
@@ -858,16 +862,25 @@ fn an_episodes_own_file_is_not_gated_as_the_whole_season() {
     let nzb = post(&held, "season", &pack);
     let more = json!({"episode": {"season": 1, "episode": 1}, "episodes": 2});
     assert_eq!(p.prepare(&nzb, more).0, 200);
+    let lines = gate_lines(&p);
+    assert_eq!(lines.len(), 1, "one line for the gate: {lines:?}");
+    assert_eq!(
+        (&lines[0]["ok"], &lines[0]["ended"], &lines[0]["reason"]),
+        (&true.into(), &"open".into(), &Value::Null)
+    );
+    assert_eq!(lines[0]["yes"], 300, "the gate of one episode, not of two");
+}
+
+/// The step lines the gate wrote, whatever they are called.
+fn gate_lines(p: &Program) -> Vec<Value> {
     let log = p.log();
-    let open = log
-        .lines()
-        .find_map(|l| {
-            l.strip_prefix("[KAIJU-STEP] ")
-                .filter(|l| l.contains("gate_open"))
-        })
-        .expect("a step line");
-    let open: Value = serde_json::from_str(open).expect("JSON");
-    assert_eq!(open["yes"], 300, "the gate of one episode, not of two");
+    let lines = log.lines().filter_map(|l| l.strip_prefix("[KAIJU-STEP] "));
+    let lines = lines.map(|l| serde_json::from_str::<Value>(l).expect("JSON"));
+    let gates: Vec<_> = lines
+        .filter(|l| l["step"].as_str().is_some_and(|s| s.starts_with("gate")))
+        .collect();
+    assert!(gates.iter().all(|l| l["step"] == "gate"), "{gates:?}");
+    gates
 }
 
 #[test]

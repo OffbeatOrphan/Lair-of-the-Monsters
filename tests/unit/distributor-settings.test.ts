@@ -1,6 +1,6 @@
 // Distributor Tuning API & validation unit tests:
 // Covers GET defaults, PUT valid settings (saved + persisted), PUT invalid values (400, by the Yamata Reactor's
-// own ranges), non-fatal configure() errors, reset to defaults, and that the ten numbers and their defaults are those
+// own ranges), non-fatal configure() errors, reset to defaults, and that the nine numbers and their defaults are those
 // of its CONTRACT.md.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,6 +14,7 @@ import {
   parseDistributorSettings,
 } from '../../src/config/distributorSettings.ts';
 import { createDistributorSettingsRoutes } from '../../src/routes/distributorSettings.ts';
+import * as v095 from '../fixtures/settings-0.9.5/distributorSettings.ts';
 
 async function withServer(
   opts: { configure?: () => Promise<string> } = {},
@@ -83,7 +84,6 @@ test('GET returns the exact defaults', async () => {
     assert.deepEqual(res.json.settings, {
       piece_inflight: 4,
       stat_inflight: 10,
-      send_threshold: 300,
       gate_threshold: 750,
       slow_copy_sec: 4.5,
       gate_wait_sec: 2,
@@ -100,7 +100,6 @@ test('PUT valid settings saves to configData, persists to disk and calls configu
     const updated = {
       piece_inflight: 8,
       stat_inflight: 20,
-      send_threshold: 250,
       gate_threshold: 600,
       slow_copy_sec: 5.5,
       gate_wait_sec: 3,
@@ -137,7 +136,6 @@ test('PUT accepts both ends of every range', async () => {
     const lowBounds = {
       piece_inflight: 1,
       stat_inflight: 1,
-      send_threshold: 100,
       gate_threshold: 300,
       slow_copy_sec: 1,
       gate_wait_sec: 1,
@@ -153,7 +151,6 @@ test('PUT accepts both ends of every range', async () => {
     const highBounds = {
       piece_inflight: 20,
       stat_inflight: 100,
-      send_threshold: 2000,
       gate_threshold: 2000,
       slow_copy_sec: 10,
       gate_wait_sec: 10,
@@ -183,9 +180,7 @@ test('PUT rejects every out-of-range, cross-field, type, and unknown-key violati
     ['stat_inflight above 100', { stat_inflight: 101 }],
     ['gate_threshold below 300', { gate_threshold: 299 }],
     ['gate_threshold above 2000', { gate_threshold: 2001 }],
-    ['send_threshold below 100', { send_threshold: 99 }],
-    ['send_threshold above gate_threshold (explicit)', { gate_threshold: 500, send_threshold: 501 }],
-    ['send_threshold above default gate_threshold (750)', { send_threshold: 751 }],
+    ['the first step\'s number, which is gone', { send_threshold: 300 }],
     ['slow_copy_sec below 1', { slow_copy_sec: 0.9 }],
     ['slow_copy_sec above 10', { slow_copy_sec: 10.1 }],
     ['gate_wait_sec below 1', { gate_wait_sec: 0.5 }],
@@ -261,6 +256,38 @@ test('DELETE resets to the defaults; a PUT keeps every number it leaves out', as
   });
 });
 
+test('a saved number of the first step is ignored, and goes with the first save', async () => {
+  await withServer({}, async ({ call }) => {
+    const saved = { send_threshold: 700, piece_inflight: 6 } as Record<string, number>;
+    configData.distributor = { settings: saved };
+    const got = (await call('GET')).json;
+    assert.deepEqual(got.overrides, { piece_inflight: 6 });
+    assert.deepEqual(got.settings, { ...DISTRIBUTOR_SETTINGS_DEFAULTS, piece_inflight: 6 });
+
+    // Below the old number: 0.9.5 refuses the two together.
+    const put = await call('PUT', '', { gate_threshold: 400 });
+    assert.equal(put.status, 200, put.text);
+    const disk = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')).distributor.settings;
+    assert.deepEqual(disk, { piece_inflight: 6, gate_threshold: 400 });
+    assert.throws(() => v095.parseDistributorSettings({}, { ...saved, ...disk }), /Send threshold/, 'why it has to go');
+  });
+});
+
+test('going back to 0.9.5: it takes the settings this Version saved, with its own default for the first step', async () => {
+  await withServer({}, async ({ call }) => {
+    const lowest = { piece_inflight: 1, stat_inflight: 1, gate_threshold: 300, slow_copy_sec: 1, gate_wait_sec: 1, retry_late_sec: 0.1, silent_provider_sec: 0.2, check_ahead: false, big_hole_pieces: 1 };
+    const highest = { piece_inflight: 20, stat_inflight: 100, gate_threshold: 2000, slow_copy_sec: 10, gate_wait_sec: 10, retry_late_sec: 10, silent_provider_sec: 30, check_ahead: true, big_hole_pieces: 100 };
+    for (const chosen of [lowest, highest, {}]) {
+      configData.distributor = { settings: { send_threshold: 2000 } as Record<string, number> };
+      assert.equal((await call('PUT', '', chosen)).status, 200);
+      const disk = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')).distributor.settings;
+      const { effective } = v095.parseDistributorSettings({}, disk);
+      assert.deepEqual(effective, { ...v095.DISTRIBUTOR_SETTINGS_DEFAULTS, ...chosen });
+      assert.equal(effective.send_threshold, 300);
+    }
+  });
+});
+
 // The reset is DELETE: the POST alias no page called is gone, and asking it changes nothing.
 test('POST /reset is not a route: the overrides stay', async () => {
   await withServer({}, async ({ call, configureCalls }) => {
@@ -278,7 +305,7 @@ test('the numbers, their order and their defaults are those of the Yamata Reacto
   const line = fs.readFileSync(contract, 'utf8').split('\n').find(l => l.startsWith('- `settings`: '));
   assert.ok(line, `${contract} lists the settings`);
   const listed = [...line.matchAll(/`(\w+)` (true|false|\d+(?:\.\d+)?)(?=[,.])/g)].map(([, key, value]) => [key, JSON.parse(value)]);
-  assert.equal(listed.length, 10);
+  assert.equal(listed.length, 9);
   assert.deepEqual(listed, Object.entries(DISTRIBUTOR_SETTINGS_DEFAULTS));
   assert.deepEqual(listed.map(([key]) => key), [...DISTRIBUTOR_SETTINGS_KEYS]);
 });
@@ -286,15 +313,13 @@ test('the numbers, their order and their defaults are those of the Yamata Reacto
 test('every number\'s range is the one the Yamata Reactor\'s own config.rs checks', () => {
   const rules = ['distributor/crates/reactor/src/config.rs', 'distributor/rust/crates/reactor/src/config.rs'].find(f => fs.existsSync(f));
   assert.ok(rules, 'its config.rs is there');
-  const ranges = [...fs.readFileSync(rules, 'utf8').matchAll(/within\("(\w+)", s\.\w+, ([\d.]+), ([\w.]+)\)/g)].map(([, key, lo, hi]) => ({ key, lo: Number(lo), hi }));
+  const ranges = [...fs.readFileSync(rules, 'utf8').matchAll(/within\("(\w+)", s\.\w+, ([\d.]+), ([\d.]+)\)/g)].map(([, key, lo, hi]) => ({ key, lo: Number(lo), hi }));
   assert.deepEqual(ranges.map(r => r.key).sort(), DISTRIBUTOR_SETTINGS_KEYS.filter(k => k !== 'check_ahead').sort(), 'every number has a range');
   for (const { key, lo, hi } of ranges) {
-    // The send threshold goes up to the gate's, whatever that is.
-    const beside = key === 'gate_threshold' ? { send_threshold: 100 } : key === 'send_threshold' ? { gate_threshold: 500 } : {};
-    const most = hi === 's.gate_threshold' ? 500 : Number(hi);
+    const most = Number(hi);
     assert.ok(Number.isFinite(most), `${key} goes up to a number: ${hi}`);
     const step = Number.isInteger(DISTRIBUTOR_SETTINGS_DEFAULTS[key as keyof typeof DISTRIBUTOR_SETTINGS_DEFAULTS]) && !key.endsWith('_sec') ? 1 : 0.001;
-    for (const good of [lo, most]) assert.doesNotThrow(() => parseDistributorSettings({ ...beside, [key]: good }), `${key} takes ${good}`);
-    for (const bad of [lo - step, most + step]) assert.throws(() => parseDistributorSettings({ ...beside, [key]: bad }), /must be between/, `${key} refuses ${bad}`);
+    for (const good of [lo, most]) assert.doesNotThrow(() => parseDistributorSettings({ [key]: good }), `${key} takes ${good}`);
+    for (const bad of [lo - step, most + step]) assert.throws(() => parseDistributorSettings({ [key]: bad }), /must be between/, `${key} refuses ${bad}`);
   }
 });

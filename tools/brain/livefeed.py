@@ -19,13 +19,11 @@ CONNECTIONS_FILE = 'connections.json'
 DISTRIBUTOR_LOG = 'distributor.log'
 PROVIDER_PORTS = (119, 563)  # Usenet's own; never 443, where the app asks TMDB and TVDB
 ESTABLISHED = '01'  # /proc/net/tcp's state of an open connection
-SEND_THRESHOLD = 300  # distributor/CONTRACT.md: send_threshold
 GATE_THRESHOLD = 750  # distributor/CONTRACT.md: gate_threshold
 # All the Yamata Reactor's tuning settings (src/config/distributorSettings.ts; tied by test_livefeed.py).
 DISTRIBUTOR_SETTINGS = (
     ('piece_inflight', 'Body requests per connection', 4),
     ('stat_inflight', 'Stat requests per connection', 10),
-    ('send_threshold', 'Send threshold (pieces)', SEND_THRESHOLD),
     ('gate_threshold', 'Gate threshold (pieces)', GATE_THRESHOLD),
     ('slow_copy_sec', 'Slow copy timeout (seconds)', 4.5),
     ('gate_wait_sec', 'Gate wait timeout (seconds)', 2),
@@ -49,7 +47,7 @@ def distributor_settings_rows(kf_settings):
 
 STEP_LINE = re.compile(r'\[KAIJU-STEP\] (\{.*\})\s*$')
 DISTRIBUTOR_LINE = re.compile(r'🧭 Distributor: (ready|exited with code \S+|stopped by \S+|failed to start.*|not ready in .*)\s*$')
-COPY_STEPS = ('nzb', 'health', 'gate_send', 'altmount', 'gate_open', 'playing')
+COPY_STEPS = ('nzb', 'health', 'gate', 'altmount', 'playing')
 TS_PREFIX = re.compile(r'^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)\s')
 
 # Core features shown on the live page and in report.md (#1006; kept as FEATURES_040 for rules.md).
@@ -58,10 +56,8 @@ FEATURES_040 = [
      'what': 'Codename: Kaiju reaches the Usenet provider through its built-in Yamata Reactor.'},
     {'id': 'connection_plan', 'name': 'Never over the plan',
      'what': 'Provider connections counted from outside Kaiju never exceed the plan.'},
-    {'id': 'gate_send', 'name': 'Two-stage gate (send at 300)',
-     'what': 'Checks 300 spread pieces before continuing to prepare a copy in the Yamata Reactor.'},
-    {'id': 'gate_open', 'name': 'Two-stage gate (open at 750)',
-     'what': 'Checks up to 750 spread pieces and holds first pieces before playing.'},
+    {'id': 'gate', 'name': 'The Gate',
+     'what': 'Checks up to 750 spread pieces of a copy, all in one run, before it plays.'},
     {'id': 'check_ahead', 'name': 'Check-ahead while watching',
      'what': 'Scans unchecked pieces on spare connections while a film plays and marks big holes dead after.'},
     {'id': 'priority_share', 'name': 'Playing films come first',
@@ -81,8 +77,9 @@ def evaluate_features(check, outcomes, steps=(), kf_text=''):
     all_steps = list(steps) + [s for v in check.get('visits') or [] for s in v.get('steps') or []]
     crashes = check.get('distributor_crashes') or []
     conns = check.get('connections')
-    gate_sends = [s for s in all_steps if s.get('step') == 'gate_send']
-    gate_opens = [s for s in all_steps if s.get('step') == 'gate_open']
+    # Before 0.9.6 the Gate wrote two lines: `gate_send` at its first 300 pieces, no end when it is ok, then `gate_open`.
+    gates = [s for s in all_steps if s.get('step') in ('gate', 'gate_open')
+             or (s.get('step') == 'gate_send' and s.get('ok') is False)]
     early_lists = [s for s in all_steps if s.get('step') == 'list' and s.get('not_waited_for')]
     results = {}
 
@@ -103,35 +100,26 @@ def evaluate_features(check, outcomes, steps=(), kf_text=''):
     else:
         results['connection_plan'] = ('never came up', 'No external connection readings were recorded.', None)
 
-    # 3. gate_send
-    if gate_sends:
-        ok_n = sum(1 for s in gate_sends if s.get('ok') is not False)
-        no_n = len(gate_sends) - ok_n
+    # 3. gate
+    if gates:
+        ok_n = sum(1 for s in gates if s.get('ok') is not False)
+        no_n = len(gates) - ok_n
         if ok_n:
-            results['gate_send'] = ('worked', f'{ok_n} copy/copies passed send gate' + (f', {no_n} rejected.' if no_n else '.'), None)
+            results['gate'] = ('worked', f'Opened for {ok_n} copy/copies' + (f', {no_n} refused.' if no_n else '.'), None)
+        elif any(s.get('ended') == 'bad' for s in gates):  # refusing a copy with missing pieces is its work
+            results['gate'] = ('worked', f'Refused {no_n} copy/copies, opened for none.', None)
         else:
-            results['gate_send'] = ('worked', f'Rejected {no_n} copy/copies at the send gate.', None)
+            results['gate'] = ('failed', f'Opened for none of {no_n} copy/copies, and none was missing pieces.', None)
     else:
-        results['gate_send'] = ('never came up', 'No gate_send step line appeared in this check.', None)
+        results['gate'] = ('never came up', "No line of the Gate's end appeared in this check.", None)
 
-    # 4. gate_open
-    if gate_opens:
-        ok_n = sum(1 for s in gate_opens if s.get('ok') is not False)
-        no_n = len(gate_opens) - ok_n
-        if ok_n:
-            results['gate_open'] = ('worked', f'{ok_n} copy/copies opened the gate' + (f', {no_n} stopped.' if no_n else '.'), None)
-        else:
-            results['gate_open'] = ('failed', f'All {no_n} gate_open checks failed.', None)
-    else:
-        results['gate_open'] = ('never came up', 'No gate_open step line appeared in this check.', None)
-
-    # 5. check_ahead
+    # 4. check_ahead
     if 'big_hole' in kf_text or 'big hole' in kf_text.lower():
         results['check_ahead'] = ('worked', 'Check-ahead caught a big hole while watching.', None)
     else:
         results['check_ahead'] = ('never came up', 'Enabled, but no big hole occurred in this check.', None)
 
-    # 6. priority_share
+    # 5. priority_share
     s1 = scenes.get('long_film')
     if s1:
         say = s1.get('summary') or s1.get('why') or ''
@@ -143,20 +131,20 @@ def evaluate_features(check, outcomes, steps=(), kf_text=''):
     else:
         results['priority_share'] = ('never came up', 'Only exercised by a full check (10-minute stress & lag scene).', None)
 
-    # 7. distributor_recovery
+    # 6. distributor_recovery
     s2 = scenes.get('distributor_stopped')
     if s2:
         results['distributor_recovery'] = ('worked' if s2['ok'] else 'failed', s2.get('summary') or s2.get('why') or '', None)
     else:
         results['distributor_recovery'] = ('never came up', 'Only exercised by a full check (Yamata Reactor stopped scene).', None)
 
-    # 8. faster_lists
+    # 7. faster_lists
     if early_lists:
         results['faster_lists'] = ('worked', f'Sent {len(early_lists)} list(s) without waiting for slower indexers.', None)
     else:
         results['faster_lists'] = ('never came up', 'Every indexer answered before the list went out.', None)
 
-    # 9. old_list
+    # 8. old_list
     s3 = scenes.get('old_list')
     if s3:
         results['old_list'] = ('worked' if s3['ok'] else 'failed', s3.get('summary') or s3.get('why') or '', None)
@@ -293,8 +281,8 @@ class Hunt:
     def _say(self, copy, step, state, **more):
         if copy['done'].get(step) in ('ok', 'no') and state == 'now':
             return
-        if (step == 'gate_open' and state == 'no'
-                and (copy['done'].get('gate_open') == 'ok' or copy['done'].get('playing') == 'ok')
+        if (step == 'gate' and state == 'no'
+                and (copy['done'].get('gate') == 'ok' or copy['done'].get('playing') == 'ok')
                 and more.get('why') in ('stopped', 'let_go', None)):
             return
         copy['done'][step] = state
@@ -303,7 +291,7 @@ class Hunt:
 
     def _step(self, step):
         what, ok, ms = step.get('step'), step.get('ok') is not False, step.get('ms')
-        if what not in ('play_check', 'nzb_fetch', 'unscramble', 'gate_send', 'gate_open', 'import_wait', 'played', 'play_failed'):
+        if what not in ('play_check', 'nzb_fetch', 'unscramble', 'gate', 'gate_send', 'gate_open', 'import_wait', 'played', 'play_failed'):
             return
         copy = self._copy(step)
         if copy is None:
@@ -316,20 +304,22 @@ class Hunt:
                 self._say(copy, 'nzb', 'ok')
             self._say(copy, 'health', 'ok' if ok else 'no', ms=ms, why=None if ok else step.get('reason') or step.get('status'))
             if ok:
-                if 'gate_send' not in done:
-                    self._say(copy, 'gate_send', 'now')
-                elif done.get('gate_send') == 'ok' and 'altmount' not in done:
+                if 'gate' not in done:
+                    self._say(copy, 'gate', 'now')
+                elif (done['gate'] == 'ok' or copy.get('sent')) and 'altmount' not in done:
                     self._say(copy, 'altmount', 'now')
         elif what == 'unscramble' and not ok:
             self._say(copy, 'altmount', 'no', ms=ms, why=step.get('why') or step.get('result'))
-        elif what == 'gate_send':
-            self._say(copy, 'gate_send', 'ok' if ok else 'no', ms=ms, yes=step.get('yes'), why=step.get('reason') or (None if ok else step.get('ended')))
-            if ok and done.get('health') != 'no':
+        elif what == 'gate_send' and ok:  # before 0.9.6: the Gate's first 300 pieces are there, and it goes on
+            copy['sent'] = True
+            if done.get('health') != 'no':
                 if done.get('health') == 'ok' and 'altmount' not in done:
                     self._say(copy, 'altmount', 'now')
-                self._say(copy, 'gate_open', 'now')
-        elif what == 'gate_open':
-            self._say(copy, 'gate_open', 'ok' if ok else 'no', ms=ms, yes=step.get('yes'), why=step.get('reason') or (None if ok else step.get('ended')))
+                self._say(copy, 'gate', 'now', yes=step.get('yes'))
+        elif what in ('gate', 'gate_send', 'gate_open'):
+            self._say(copy, 'gate', 'ok' if ok else 'no', ms=ms, yes=step.get('yes'), why=step.get('reason') or (None if ok else step.get('ended')))
+            if ok and done.get('health') == 'ok' and 'altmount' not in done:
+                self._say(copy, 'altmount', 'now')
         elif what == 'import_wait':
             self._say(copy, 'altmount', 'ok' if ok else 'no', ms=ms, why=None if ok else step.get('reason') or 'its prepare was refused')
         elif what == 'played':
