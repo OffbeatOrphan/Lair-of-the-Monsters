@@ -113,7 +113,7 @@ What differs from upstream, all of it:
     BODY is not behind all that dead connections left unanswered. `Request::let_go` ends the turn; for that
     `Ticket::load` lost its underscore.
   - `src/client.rs`, `src/client/checks.rs`, `src/client/diagnostic.rs`: a connection's worth of the budget is
-    `Room::places`.
+    `Room::places`; `checks.rs` counts the slots for checks by a STAT's own places (`Room::cost`).
 - `crates/stream/src/lib.rs`: `start_prewarm` opens at most `client.playback_most()` ahead of need.
 - `vendor/simd-yenc/`: its `Cargo.lock`, `fuzz/`, `CHANGELOG.md` and `rust-toolchain.toml` are left out.
 - The workspace's own `Cargo.toml` is ours. Its `Cargo.lock` began as upstream's, so shared packages have the versions upstream tests.

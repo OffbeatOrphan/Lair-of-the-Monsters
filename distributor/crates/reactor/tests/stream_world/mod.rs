@@ -84,6 +84,8 @@ pub struct Provider {
     away: Mutex<Duration>,
     /// How many requests wait for their answer, by connection and verb, and the most that did at once.
     waiting: Mutex<HashMap<(usize, String), (usize, usize)>>,
+    /// Which connection was asked each request last.
+    asked_on: Mutex<HashMap<String, usize>>,
     /// Whether new connections wait for their greeting.
     doors_shut: AtomicBool,
     /// Off until [`Provider::keep_to_plan`].
@@ -419,6 +421,7 @@ impl Provider {
                 continue;
             }
             lock(&self.asked).push(format!("{verb} {id}"));
+            lock(&self.asked_on).insert(format!("{verb} {id}"), number);
             let fault = lock(&self.articles)
                 .get(id)
                 .map_or(Fault::Gone, |a| a.fault);
@@ -482,6 +485,11 @@ impl Provider {
             .iter()
             .filter(|a| a.starts_with(&start))
             .count()
+    }
+
+    /// The number of the connection that was asked this last, as `STAT a@x`.
+    pub fn asked_on(&self, request: &str) -> Option<usize> {
+        lock(&self.asked_on).get(request).copied()
     }
 
     pub fn asked(&self) -> Vec<String> {
