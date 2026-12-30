@@ -12,6 +12,7 @@ mod io_runtime;
 mod missing;
 pub mod patch;
 mod pool;
+mod proof;
 mod resolve;
 mod sim;
 mod socks;

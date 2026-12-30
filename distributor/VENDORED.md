@@ -49,6 +49,19 @@ What differs from upstream, all of it:
     `state.slots` so a held place does not block letting go of a free idle worker for another login test, `Pool::log_in`
     waits rather than asking when no pool worker is open, and `Pool::quiescent` checks `state.places == 0`.
   - `src/client.rs`: `Client::place`, by a provider's settings id. `src/lib.rs`: `Place` is public.
+- `crates/nntp/`: a connection that died without work costs no freeze. Upstream sends nothing over a connection
+  without work, so one that died without a sign looked healthy, and what was asked of it waited 10 s. Now it is asked the
+  time (`DATE`): in one packet with the first request after 0.5 s without work, and every 10 s without work. Any answer but
+  400 proves it alive. Without one after 0.5 s (four times the TCP connect's time for a far provider; up to 2 s while only
+  other connections hear something) it is closed, and what was asked of it is asked elsewhere. All of the change:
+  - `src/proof.rs` is ours. `src/lib.rs`: `mod proof;`.
+  - `src/connection.rs`: `Connection::ask_proof`, `read_proof` and `proof_wait`, and its field `connect`; `pay` is
+    `pub(crate)`. `Link` has the fields `doubted` and `ask`, and `doubt`, `trust`, `is_doubted`, `last_byte` and `idle_for`.
+  - `src/pool.rs`: `run_loop` asks (`Idle::Check`, `WorkerRun::idle_until`) and closes a dead one with `bury`; a check does
+    not make the idle time longer. `State` has a field `proofs`. `wait_fresh_ready`, `worker_with_budget` and
+    `try_early_body` pass over a doubted connection while a new one can be made. `open_with_cancel` tells `proofs` how a
+    connect ended, for the log. `Pool::replace_dead` is new, and what `proof.rs` needs is `pub(crate)`.
+  - `src/client.rs`: `Client::replace_dead`. The reactor calls it every second while a film is open.
 - `vendor/simd-yenc/`: its `Cargo.lock`, `fuzz/`, `CHANGELOG.md` and `rust-toolchain.toml` are left out.
 - The workspace's own `Cargo.toml` is ours. Its `Cargo.lock` began as upstream's, so shared packages have the versions upstream tests.
 

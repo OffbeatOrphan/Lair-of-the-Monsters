@@ -7,6 +7,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
 use std::ops::Range;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
@@ -55,6 +56,14 @@ pub struct Provider {
     asked: Mutex<Vec<String>>,
     held: Mutex<bool>,
     let_go: Condvar,
+    /// Every connection so far, and the most that were open at once.
+    logins: AtomicUsize,
+    open: AtomicUsize,
+    peak: AtomicUsize,
+    /// Connections up to this number died without a sign: they stay open and answer nothing.
+    dead: AtomicUsize,
+    /// The whole line is broken: no connection is answered, a new one neither.
+    broken: AtomicBool,
 }
 
 impl Provider {
@@ -66,17 +75,60 @@ impl Provider {
         thread::spawn(move || {
             for stream in listener.incoming().flatten() {
                 let provider = Arc::clone(&shared);
-                thread::spawn(move || provider.serve(&stream));
+                if provider.dead.load(SeqCst) > 0 {
+                    // The thread of a connection closed just before this one sees that first. One left open is still
+                    // counted.
+                    thread::sleep(Duration::from_millis(20));
+                }
+                let number = provider.logins.fetch_add(1, SeqCst) + 1;
+                let open = provider.open.fetch_add(1, SeqCst) + 1;
+                provider.peak.fetch_max(open, SeqCst);
+                thread::spawn(move || {
+                    provider.serve(&stream, number);
+                    provider.open.fetch_sub(1, SeqCst);
+                });
             }
         });
         port
     }
 
-    fn serve(&self, stream: &TcpStream) -> Option<()> {
+    /// Every connection open now dies without a sign.
+    pub fn die(&self) {
+        self.dead.store(self.logins.load(SeqCst), SeqCst);
+    }
+
+    /// The first `count` connections die without a sign.
+    pub fn die_up_to(&self, count: usize) {
+        self.dead.store(count, SeqCst);
+    }
+
+    /// The whole line breaks, or is whole again. What was sent meanwhile is lost.
+    pub fn break_line(&self, on: bool) {
+        self.broken.store(on, SeqCst);
+    }
+
+    pub fn logins(&self) -> usize {
+        self.logins.load(SeqCst)
+    }
+
+    pub fn open(&self) -> usize {
+        self.open.load(SeqCst)
+    }
+
+    pub fn peak(&self) -> usize {
+        self.peak.load(SeqCst)
+    }
+
+    fn serve(&self, stream: &TcpStream, number: usize) -> Option<()> {
         let mut out = stream;
-        out.write_all(b"200 hello\r\n").ok()?;
+        if !self.broken.load(SeqCst) {
+            out.write_all(b"200 hello\r\n").ok()?;
+        }
         for line in BufReader::new(stream).lines() {
             let line = line.ok()?;
+            if number <= self.dead.load(SeqCst) || self.broken.load(SeqCst) {
+                continue;
+            }
             let (verb, id) = line.split_once(' ').unwrap_or((&line, ""));
             let id = id.trim_matches(['<', '>']);
             if !matches!(verb, "BODY" | "STAT") {
@@ -365,6 +417,10 @@ impl World {
             folder,
             socket,
         }
+    }
+
+    pub const fn port(&self) -> u16 {
+        self.port
     }
 
     /// The program started again over the same folders, without a config.
