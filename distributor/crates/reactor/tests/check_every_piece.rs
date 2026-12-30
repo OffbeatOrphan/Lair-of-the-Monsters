@@ -2,6 +2,7 @@
 
 mod stream_world;
 
+use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::time::{Duration, Instant};
 
@@ -57,21 +58,21 @@ async fn end(world: &World, id: &str) -> Value {
     said.json()
 }
 
-/// The questions asked for pieces whose name starts with `id`, and how many of them were asked before.
-fn questions(world: &World, id: &str) -> (usize, usize) {
-    let start = format!("STAT {id}");
-    let asked = world.provider.asked();
-    let mut stats: Vec<_> = asked.iter().filter(|a| a.starts_with(&start)).collect();
-    let all = stats.len();
-    stats.sort();
-    stats.dedup();
-    (all, all - stats.len())
+/// What was asked with `verb` for pieces whose name starts with `id`, in the order it came.
+fn asked(world: &World, verb: &str, id: &str) -> Vec<String> {
+    let start = format!("{verb} {id}");
+    let mut asked = world.provider.asked();
+    asked.retain(|a| a.starts_with(&start));
+    asked
 }
 
 /// The questions asked for pieces whose name starts with `id`: none is there twice.
 fn once_each(world: &World, id: &str) -> usize {
-    let (all, again) = questions(world, id);
-    assert_eq!(again, 0, "a piece was asked for twice");
+    let mut stats = asked(world, "STAT", id);
+    let all = stats.len();
+    stats.sort();
+    stats.dedup();
+    assert_eq!(stats.len(), all, "a piece was asked for twice");
     all
 }
 
@@ -131,6 +132,8 @@ async fn an_unknown_file_and_one_not_checked_are_refused() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_film_that_starts_takes_over_what_is_known() {
+    /// 10 on each of playback's 12 connections.
+    const UNDER_WAY: usize = 120;
     let _beside_others = TIMED.read().await;
     let world = world(20).await;
     film(&world, "f", 3000, Fault::Late(Duration::from_millis(5)));
@@ -140,8 +143,12 @@ async fn a_film_that_starts_takes_over_what_is_known() {
     until("some answers", || world.provider.asks("STAT", "f-") >= 400).await;
     // One piece, or the player itself would read the rest of so small a film.
     let range = format!("Range: bytes={}-{}\r\n", 2000 * 100, 2000 * 100 + 99);
-    let said = world.ask("GET", "/v1/stream/f?biome=b", &range, "").await;
-    assert_eq!(said.status, 206);
+    let before = once_each(&world, "f-");
+    // The player's second request is the same press.
+    for _ in 0..2 {
+        let said = world.ask("GET", "/v1/stream/f?biome=b", &range, "").await;
+        assert_eq!(said.status, 206);
+    }
     until("what comes next", || {
         world.provider.asks("STAT", "f-2500@") == 1
     })
@@ -152,9 +159,22 @@ async fn a_film_that_starts_takes_over_what_is_known() {
     })
     .await;
     tokio::time::sleep(Duration::from_millis(300)).await;
-    // Only what was under way at the press is asked again: 10 on each of playback's 12 connections.
-    let (_, again) = questions(&world, "f-");
-    assert!(again <= 120, "{again} asked again");
+    // Only a question that was under way at the press is asked again, once.
+    let stats = asked(&world, "STAT", "f-");
+    let mut turns = HashMap::<_, Vec<usize>>::new();
+    for (turn, piece) in stats.iter().enumerate() {
+        turns.entry(piece).or_default().push(turn);
+    }
+    turns.retain(|_, turns| turns.len() > 1);
+    println!("{} of {} asked again", turns.len(), stats.len());
+    assert!(turns.len() <= UNDER_WAY, "{} asked again", turns.len());
+    for (piece, turns) in turns {
+        assert_eq!(turns.len(), 2, "{piece} came at {turns:?}");
+        assert!(turns[0] + UNDER_WAY >= before, "{piece} had its answer");
+    }
+    // And nothing is downloaded but what the player wants.
+    let bodies = asked(&world, "BODY", "f-");
+    assert!(bodies.iter().all(|b| b == "BODY f-2000@x"), "{bodies:?}");
     let found = end(&world, "f").await;
     assert_eq!(
         (&found["missing"], &found["before_press"], &found["at"]),
