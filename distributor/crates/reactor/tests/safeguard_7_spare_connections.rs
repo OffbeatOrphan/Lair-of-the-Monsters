@@ -265,7 +265,7 @@ fn big_film(world: &World, id: &str, pieces: usize, late: Duration) -> Vec<u8> {
 /// A player that reads the film from `piece` on, 3 MB a second, until this is dropped.
 async fn player(world: &World, id: &str, piece: usize) -> JoinSet<()> {
     let head = format!("Range: bytes={}-\r\n", piece * BIG);
-    let path = format!("/v1/stream/{id}");
+    let path = format!("/v1/stream/{id}?biome=tv");
     let mut stream = world.open("GET", &path, &head, "").await;
     let mut reading = JoinSet::new();
     reading.spawn(async move {
@@ -338,7 +338,8 @@ async fn jump(world: &World, id: &str, film: &[u8], piece: usize) -> Duration {
 async fn jump_over(world: &World, id: &str, film: &[u8], piece: usize, pieces: usize) -> Duration {
     let (from, to) = (piece * BIG, (piece + pieces) * BIG);
     let started = Instant::now();
-    let got = world.part(id, &format!("{from}-{}", to - 1)).await;
+    let id = format!("{id}?biome=tv");
+    let got = world.part(&id, &format!("{from}-{}", to - 1)).await;
     let took = started.elapsed();
     assert_eq!(got.status, 206, "after {took:?}: {}", got.json());
     same(&got.body, &film[from..to], "the jump");

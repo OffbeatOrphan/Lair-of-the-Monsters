@@ -32,6 +32,7 @@ use tokio_util::sync::CancellationToken;
 use crate::check_ahead::Known;
 use crate::checks::{Checked, Listed, Watching};
 use crate::http_range;
+use crate::prepare;
 use crate::state::{AppState, Dirs, ensure_private_dir};
 use crate::types::{
     ApiError, CacheCaps, CatalogFile, ClearRequest, ClearScope, Cleared, Config, Limits,
@@ -97,9 +98,11 @@ impl Streams {
         &self.cache
     }
 
-    /// Whether a film is open, one nobody has watched for [`LINGER`] left out.
+    /// Whether a film is open that a viewer watches, or did until less than [`LINGER`] ago. The app's own look at a
+    /// first byte plays nothing.
     pub(crate) fn is_playing(&self) -> bool {
-        !lock(&self.films).is_empty()
+        let films = lock(&self.films);
+        films.values().any(|film| lock(&film.watched).by_viewer)
     }
 
     /// A new config was taken: its cache caps hold from now on. (Its limits are read as each stream starts.)
@@ -182,6 +185,7 @@ impl Streams {
             tokio::spawn(attend(app.clone(), Arc::clone(&film)));
             film
         };
+        lock(&film.watched).by_viewer |= watched;
         let watching = watched.then(|| app.checks.watch(app, &film.copy));
         let viewer = Viewer::new(film, watching);
         drop(films);
@@ -583,6 +587,8 @@ struct Film {
 
 struct Watched {
     streams: usize,
+    /// A viewer had one of them, not only the app for its own look at the first byte.
+    by_viewer: bool,
     /// When a stream began or ended last.
     last: Instant,
 }
@@ -619,6 +625,7 @@ impl Film {
             filler: Filler::for_name(&file.prepared.name),
             watched: Mutex::new(Watched {
                 streams: 0,
+                by_viewer: false,
                 last: Instant::now(),
             }),
             changed: Notify::new(),
@@ -818,6 +825,11 @@ async fn attend(app: AppState, film: Arc<Film>) {
         () = app.stop.cancelled() => {}
     }
     app.checks.film_closed(&app, &film.copy);
+    let by_viewer = lock(&film.watched).by_viewer;
+    if by_viewer && !app.stop.is_cancelled() {
+        // What it had open was left to it by the last Prepare or check, and nothing else looks at that again.
+        prepare::give_back(&app);
+    }
 }
 
 /// One stream of a film. The second is there for a viewer's, not for the app's own look.

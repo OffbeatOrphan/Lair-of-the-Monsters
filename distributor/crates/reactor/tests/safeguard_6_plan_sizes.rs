@@ -276,7 +276,8 @@ impl House {
         let bytes = from * self.piece..(from + pieces) * self.piece;
         let started = Instant::now();
         let range = format!("{}-{}", bytes.start, bytes.end - 1);
-        let got = self.world.part(&self.id, &range).await;
+        let id = format!("{}?biome=tv", self.id);
+        let got = self.world.part(&id, &range).await;
         let took = started.elapsed();
         let plan = self.plan;
         assert_eq!(
@@ -575,7 +576,7 @@ async fn a_film_plays_on_while_another_is_prepared() {
                 from * SMALL,
                 (from + 1800) * SMALL - 1
             );
-            let path = format!("/v1/stream/{}", house.id);
+            let path = format!("/v1/stream/{}?biome=tv", house.id);
             let mut player = house.world.open("GET", &path, &range, "").await;
             let mut buf = vec![0; 1 << 16];
             let mut got = 0;

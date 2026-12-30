@@ -426,3 +426,72 @@ async fn how_long_a_whole_film_takes() {
         );
     }
 }
+
+/// The app's own look at the film's first byte.
+async fn probe(world: &World, id: &str) {
+    let said = world.part(id, "0-0").await;
+    assert_eq!(said.status, 206, "{}", said.json());
+}
+
+/// As a Head start goes: the Prepare, the app's look at the first byte, the check of every piece.
+#[tokio::test(flavor = "multi_thread")]
+async fn after_a_head_start_with_its_look_at_the_first_byte_twelve_connections_stay() {
+    let _beside_others = TIMED.read().await;
+    for check in [false, true] {
+        let world = world(100).await;
+        let asked = posted(&world, "one", 3000);
+        let said = world.post("/v1/prepare", &asked).await;
+        assert_eq!(said.status, 200, "{}", said.json());
+        let id = said.json()["fileId"].as_str().expect("a file").to_owned();
+        probe(&world, &id).await;
+        if check {
+            begin(&world, &id).await;
+            until("every piece", || world.provider.asks("STAT", "one") >= 3000).await;
+        }
+        assert!(world.provider.peak() > SPARE, "{}", world.provider.peak());
+        until("12 are left", || world.provider.open() == SPARE).await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_look_at_the_first_byte_begins_no_check() {
+    let _beside_others = TIMED.read().await;
+    let world = world(20).await;
+    film(&world, "f", 300, Fault::None);
+    probe(&world, "f").await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(world.provider.asks("STAT", "f-"), 0);
+    let said = world.part("f?biome=b", "0-0").await;
+    assert_eq!(said.status, 206);
+    until("a viewer's does", || {
+        world.provider.asks("STAT", "f-") == 299
+    })
+    .await;
+}
+
+/// It keeps its connections for 30 s after its viewer left, and nothing else looks at them after that.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_film_that_is_over_gives_its_connections_back() {
+    let _beside_others = TIMED.read().await;
+    let world = world(100).await;
+    film(&world, "f", 10, Fault::None);
+    let said = world.part("f?biome=b", "0-0").await;
+    assert_eq!(said.status, 206);
+    world.app.usenet.client().prewarm(HALF).await;
+    // Longer than the time after which one without work is closed, unless something keeps it.
+    let since = Instant::now();
+    while world.provider.open() > SPARE {
+        assert!(
+            since.elapsed() < Duration::from_secs(45),
+            "{} are open still",
+            world.provider.open()
+        );
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+    assert!(
+        since.elapsed() > Duration::from_secs(28),
+        "after {:?}",
+        since.elapsed()
+    );
+    assert_eq!(world.provider.open(), SPARE);
+}

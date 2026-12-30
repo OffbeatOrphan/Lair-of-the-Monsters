@@ -103,8 +103,10 @@ struct Entry {
     asked_for: bool,
     films: usize,
     viewers: usize,
-    /// The app ended the check and nobody pressed: a film that only the app looked at does not go on with it.
+    /// The app ended the check and nobody pressed since: a film closed a moment ago does not go on with it.
     ended: bool,
+    /// A viewer watched one of `films`: one only the app looked at begins no check and holds up nobody.
+    viewed: bool,
     /// Its check has not found every piece yet.
     asking: bool,
     run: Option<Run>,
@@ -114,11 +116,11 @@ struct Entry {
 
 impl Entry {
     const fn is_wanted(&self) -> bool {
-        self.asked_for || self.films > 0 && !self.ended
+        self.asked_for || self.films > 0 && self.viewed && !self.ended
     }
 
     fn is_watched(&self) -> bool {
-        self.films > 0 && self.copy.pieces.is_pressed()
+        self.films > 0 && self.viewed && self.copy.pieces.is_pressed()
     }
 }
 
@@ -177,6 +179,7 @@ impl Copies {
                 films: 0,
                 viewers: 0,
                 ended: false,
+                viewed: false,
                 asking: false,
                 run: None,
                 forgotten: false,
@@ -364,7 +367,6 @@ impl Checks {
         let mut copies = self.copies();
         let entry = copies.open(file, listed);
         entry.films += 1;
-        entry.ended = false;
         let copy = Arc::clone(&entry.copy);
         copies.settle(app, &copy.id);
         drop(copies);
@@ -375,6 +377,7 @@ impl Checks {
         let mut copies = self.copies();
         if let Some(entry) = copies.of(copy) {
             entry.films -= 1;
+            entry.viewed &= entry.films > 0;
             copies.settle(app, &copy.id);
         }
     }
@@ -386,6 +389,7 @@ impl Checks {
         copy.pieces.press();
         if let Some(entry) = copies.of(copy) {
             entry.viewers += 1;
+            entry.viewed = true;
             entry.ended = false;
             copies.settle(app, &copy.id);
         }

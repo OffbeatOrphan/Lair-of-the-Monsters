@@ -71,7 +71,7 @@ impl House {
         let bytes = from * PIECE..(from + pieces) * PIECE;
         let started = Instant::now();
         let range = format!("{}-{}", bytes.start, bytes.end - 1);
-        let got = self.world.part("film", &range).await;
+        let got = self.world.part("film?biome=tv", &range).await;
         let took = started.elapsed();
         assert_eq!(got.status, 206, "piece {from}, {took:?}: {}", got.json());
         same(&got.body, &self.film[bytes], "the jump");

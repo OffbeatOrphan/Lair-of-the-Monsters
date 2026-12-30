@@ -178,8 +178,13 @@ impl Program {
     }
 
     async fn whole(&self, id: &str) -> Answer {
-        self.ask("GET", &format!("/v1/stream/{id}"), "", &Value::Null)
-            .await
+        self.ask(
+            "GET",
+            &format!("/v1/stream/{id}?biome=tv"),
+            "",
+            &Value::Null,
+        )
+        .await
     }
 
     /// The film's bytes around each of `edges`.

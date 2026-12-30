@@ -130,7 +130,8 @@ impl Drop for Job<'_> {
     }
 }
 
-/// Gives back what a check ahead opened for itself, as after a Prepare. While one is under way, its end sees to it.
+/// Gives back what a check ahead opened for itself, or a film that is over, as after a Prepare. While one is under way, its
+/// end sees to it.
 pub(crate) fn give_back(app: &AppState) {
     let jobs = app.prepares.jobs();
     if let (true, Ok(runtime)) = (jobs.under_way.is_empty(), Handle::try_current()) {

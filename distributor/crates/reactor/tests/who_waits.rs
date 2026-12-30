@@ -311,9 +311,26 @@ async fn a_head_starts_clock_stands_still_while_a_film_plays() {
     let asked = posted(&world, "early", 100, "background");
     let late = Fault::Late(Duration::from_millis(1800));
     world.provider.fault("early90@x", late);
-    assert_eq!(world.part("film", "0-1000").await.status, 206);
+    assert_eq!(world.part("film?biome=tv", "0-1000").await.status, 206);
     let said = prepare(&world, &asked).await;
     assert_eq!(said.status, 200, "{}", said.json());
+}
+
+/// The app looks at the first byte of each copy it prepared. That is no film that plays.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_head_starts_clock_goes_on_beside_a_film_only_the_app_looked_at() {
+    let world = world_of(PLAN, 1.0, 10.0).await;
+    world.film("film", "Film.mkv", &film(20 * PIECE), PIECE);
+    let asked = posted(&world, "early", 100, "background");
+    world.provider.fault("early90@x", Fault::Held);
+    world.provider.hold(true);
+    assert_eq!(world.part("film", "0-0").await.status, 206);
+    let began = Instant::now();
+    let said = prepare(&world, &asked).await;
+    let took = began.elapsed();
+    world.provider.hold(false);
+    assert_eq!(said.reason(), (504, "slow".to_owned(), false));
+    assert!(took < Duration::from_secs(2), "it took {took:?}, not 1 s");
 }
 
 /// From the press on, what is left of the Gate has as long as a pressed copy's whole Gate.

@@ -173,7 +173,10 @@ async fn a_second_tv_opens_its_film_while_the_first_takes_all_it_can() {
             let mut readers = tokio::task::JoinSet::new();
             for from in [0, 2_000_000, 4_000_000] {
                 let head = format!("Range: bytes={from}-\r\n");
-                let mut player = house.world.open("GET", "/v1/stream/one", &head, "").await;
+                let mut player = house
+                    .world
+                    .open("GET", "/v1/stream/one?biome=tv", &head, "")
+                    .await;
                 readers.spawn(async move {
                     let mut buf = vec![0; 1 << 16];
                     while !matches!(player.read(&mut buf).await, Ok(0) | Err(_)) {}
@@ -245,7 +248,7 @@ async fn a_film_plays_on_beside_a_gate_that_asks_all_it_may() {
                     provider.asks("STAT", "two") > plan * QUESTIONS
                 })
                 .await;
-                house.world.get("one").await
+                house.world.get("one?biome=tv").await
             };
             let (_, played) = tokio::join!(gates, play);
             same(&played.body, &film, "the film");
@@ -279,10 +282,14 @@ async fn all_at_once(plan: usize, changed: bool) {
         login["password"] = "another".into();
     }
     let all = async {
-        tokio::join!(house.prepare(&second), house.world.get("one"), async {
-            tokio::time::sleep(Duration::from_millis(200)).await;
-            house.world.post("/v1/login-test", &login).await
-        },)
+        tokio::join!(
+            house.prepare(&second),
+            house.world.get("one?biome=tv"),
+            async {
+                tokio::time::sleep(Duration::from_millis(200)).await;
+                house.world.post("/v1/login-test", &login).await
+            },
+        )
     };
     let (_, played, tried) = tokio::time::timeout(Duration::from_secs(30), all)
         .await
@@ -326,7 +333,7 @@ async fn a_film_on_a_plan_of_one_plays_whole_while_a_changed_login_is_tested_at_
         async {
             // The test has the place by now.
             tokio::time::sleep(Duration::from_millis(300)).await;
-            house.world.get("one").await
+            house.world.get("one?biome=tv").await
         },
         house.world.post("/v1/login-test", &login)
     );
@@ -409,7 +416,7 @@ async fn a_login_test_gives_up_within_its_own_time_limit_and_returns_the_place()
             tokio::join!(
                 async {
                     tokio::time::sleep(Duration::from_millis(300)).await;
-                    house.world.get("one").await
+                    house.world.get("one?biome=tv").await
                 },
                 house.world.post("/v1/login-test", &login)
             )
@@ -449,7 +456,7 @@ async fn a_login_test_gives_up_within_its_own_time_limit_and_returns_the_place()
             tokio::join!(
                 async {
                     tokio::time::sleep(Duration::from_millis(300)).await;
-                    world.get("one").await
+                    world.get("one?biome=tv").await
                 },
                 world.post("/v1/login-test", &login)
             )
