@@ -538,11 +538,6 @@ function dedupKey(backend: Backend, candidate: { nzbUrl: string; title: string }
   return `${backend.id}|${routeKey || playManifestKey(play)}|${keyOf(candidate, play)}`;
 }
 
-/**
- * Express handler for /play/stream endpoint
- * A press of Pulse Hunt waits on the title's hunt. A clicked entry is prepared itself; when it fails, or is slow, Pulse
- * Hunt takes over (`play.clickedFails`), or, set to stop, nothing else plays.
- */
 /** Searches a title's list again from its session key (manifest key, type, ID, season, episode) and answers its new
  *  Regeneration group's id: set by the add-on, which makes lists. None: a Play entry pressed after its list expired
  *  plays the failure video. */
@@ -552,6 +547,11 @@ export function setRelist(fn: Relist): void {
   relist = fn;
 }
 
+/**
+ * Express handler for /play/stream endpoint
+ * A press of Pulse Hunt waits on the title's hunt. A clicked entry is prepared itself; when it fails, or is slow, Pulse
+ * Hunt takes over (`play.clickedFails`), or, set to stop, nothing else plays.
+ */
 export async function handleStream(
   req: Request,
   res: ExpressResponse,
