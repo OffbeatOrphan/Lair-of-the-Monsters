@@ -262,11 +262,14 @@ enum Check {
     OneSlow,
 }
 
+/// The way to the provider and back in the test of a press: long beside what the computer itself takes.
+const TRIP: Duration = Duration::from_millis(100);
+
 /// How long a press waits for the film's first bytes, on a plan of so many connections.
 async fn press_beside(connections: usize, check: Check) -> Duration {
-    const SLOW: usize = 3000;
+    const SLOW: usize = 900;
     let world = world(connections).await;
-    world.provider.far_away(Duration::from_millis(20));
+    world.provider.far_away(TRIP / 2);
     film(&world, "f", 30_000, Fault::None);
     let slow = format!("f-{SLOW}@x");
     if check == Check::OneSlow {
@@ -277,12 +280,8 @@ async fn press_beside(connections: usize, check: Check) -> Duration {
         world.app.usenet.client().prewarm(SPARE).await;
     } else {
         begin(&world, "f").await;
-    }
-    if check == Check::OneSlow {
         until("the slow one", || world.provider.asks("STAT", &slow) > 0).await;
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    } else {
-        tokio::time::sleep(Duration::from_millis(1000)).await;
+        tokio::time::sleep(TRIP).await;
     }
     let since = Instant::now();
     let mut player = world
@@ -308,7 +307,8 @@ async fn a_press_while_it_runs_starts_as_soon() {
         let alone = press_beside(connections, Check::Off).await;
         for check in [Check::Runs, Check::OneSlow] {
             let beside = press_beside(connections, check).await;
-            if beside > alone + NO_LATER {
+            // One trip for the answers under way, never two.
+            if beside > alone + TRIP * 3 / 2 {
                 later.push((connections, check, alone, beside));
             }
         }
@@ -353,11 +353,14 @@ async fn no_more_are_under_way_than_the_setting_and_the_connections_allow() {
         film(&world, "f", 30_000, Fault::None);
         set(&world, at_once).await;
         begin(&world, "f").await;
-        tokio::time::sleep(Duration::from_millis(1000)).await;
-        let seen = world.provider.most_waiting("STAT");
         // One or two are between an answer and the next question.
-        let range = most / 2 + 1..=most;
-        assert!(range.contains(&seen), "set to {at_once}: {seen}");
+        until("as many as may be", || {
+            world.provider.most_waiting("STAT") > most / 2
+        })
+        .await;
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        let seen = world.provider.most_waiting("STAT");
+        assert!(seen <= most, "set to {at_once}: {seen}");
         if at_once == 4 {
             // Changed while the check runs, it holds from then on.
             set(&world, 9).await;
