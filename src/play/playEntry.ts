@@ -18,7 +18,7 @@ import { logPrepareStart, isVideoPathBroken, clearVideoPathBroken } from './stre
 import { remember, recall, sourcesOf } from './sourceMemory.js';
 import { forgetShowings, showingOf, sourceKey, type Showing } from './showing.js';
 import { devSwitchOn, logPlayFailed, logStep } from '../utils/stepTiming.js';
-import { grabRelease, indexersLeft, markSourceAlone, refusedBy, linkGone } from './releaseGrab.js';
+import { grabIsFree, grabRelease, indexersLeft, markSourceAlone, refusedBy, linkGone } from './releaseGrab.js';
 import { mergeLate, placesOf, shiftPlaces } from './lateSources.js';
 import { getActiveBackend, PrepareCancelledError, type Backend, type BackendSource } from '../backends/index.js';
 import { isBadForEveryEpisode, LinkGoneError } from '../backends/nzbGrab.js';
@@ -549,6 +549,7 @@ export async function playEntryFromCandidates(
       size: list.length,
       inFlight: Math.max(1, settings.candidateCount),
       isDead: index => isOut(list[index]),
+      grabIsFree: (index): boolean => grabIsFree(list[index], play, indexer => walk.skips(indexer)),
       indexersOf: index => sourcesOf(list[index]).map(s => s.indexerName ?? ''),
       releaseKey: index => huntReleaseKey(list[index].title),
       hits: new Map([...hits].map(([index, data]) => [index, data.videoPath])),

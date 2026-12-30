@@ -139,9 +139,10 @@ try {
     await clicking.getByRole('status').filter({ hasText: 'Saved' }).waitFor();
     assert.equal(diskPlay().slowClickSeconds, 9);
     await stop.click();
-    await clicking.getByRole('status').filter({ hasText: 'Saved' }).waitFor();
+    // Nothing is prepared beside it, so there is no time to set. The seconds' own "Saved" still stands until then, so the
+    // field's going says that the choice is saved.
+    await seconds.waitFor({ state: 'detached' });
     assert.equal(diskPlay().clickedFails, 'stop');
-    assert.equal(await seconds.count(), 0, 'nothing is prepared beside it, so there is no time to set');
     await page.reload();
     await stop.waitFor();
     assert.equal(await stop.isChecked(), true, 'still Stop after a reload');

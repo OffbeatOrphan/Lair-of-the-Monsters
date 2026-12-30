@@ -207,6 +207,8 @@ export interface WalkOptions {
   inFlight: number;
   /** A Source remembered dead: the Walk passes it by. Asked when the Walk reaches it. */
   isDead: (index: number) => boolean;
+  /** A Release whose NZB is here or being downloaded already: its grab is not counted. Asked when the Walk reaches it. */
+  grabIsFree?: (index: number) => boolean;
   /** The indexers a Release has a Source on. */
   indexersOf: (index: number) => readonly string[];
   /** Cleaned-up release name (`huntReleaseKey`): re-uploads sharing it move behind unfailed releases after a blocked check. */
@@ -595,6 +597,11 @@ export class Walk {
     if (this.limits.refused(indexer)) out.push({ type: 'skipIndexer', indexer });
   }
 
+  /** Whether the limits allow the grab of a Release, which counts when it is a download. */
+  private mayGrab(index: number): boolean {
+    return this.opts.grabIsFree?.(index) === true || this.limits.grab() === 'grab';
+  }
+
   /** Bring the next Source of the list into the Walk (`nextUp`): a Release to grab again (it keeps its place), or
    *  the next untried Source, keeping `members` in ascending list order. False when none can come: the
    *  list ran out or the grabs did. */
@@ -604,7 +611,7 @@ export class Walk {
     if (next === null) { this.reach(this.size); return false; }
     if (typeof next !== 'number') {
       const again = next;
-      if (this.limits.grab() !== 'grab') { out.push({ type: 'ceiling', grabs: this.limits.grabCount }); return false; }
+      if (!this.mayGrab(again.index)) { out.push({ type: 'ceiling', grabs: this.limits.grabCount }); return false; }
       delete again.again;
       delete again.slow;
       delete again.aside;
@@ -615,7 +622,7 @@ export class Walk {
       return true;
     }
     const index = next;
-    if (!this.hits.has(index) && this.limits.grab() !== 'grab') {
+    if (!this.hits.has(index) && !this.mayGrab(index)) {
       out.push({ type: 'ceiling', grabs: this.limits.grabCount });
       return false;
     }

@@ -41,7 +41,6 @@ const { recall } = await import('../../src/play/sourceMemory.ts');
 const { makePlayContext } = await import('../../src/play/playContext.ts');
 const { holdTimes } = await import('../../src/play/heldRequest.ts');
 const { lineTimes } = await import('../../src/indexers/lineDown.ts');
-
 const GB = 1_000_000_000;
 const servers: http.Server[] = [];
 const listen = async (handler: http.RequestListener): Promise<string> => {
@@ -1024,6 +1023,47 @@ test('a clicked entry not ready after 5 s, with nothing saved: Pulse Hunt\'s nex
   assert.match(said.at(-1)!, /the clicked one plays/);
 });
 
+/** Runs as if this many minutes had passed. */
+const minutesOn = async <T>(minutes: number, run: () => Promise<T>): Promise<T> => {
+  const clock = mock.method(Date, 'now', ((real: () => number) => () => real() + minutes * 60_000)(Date.now));
+  try { return await run(); } finally { clock.mock.restore(); }
+};
+
+test('Pulse Hunt\'s Source plays for a slow clicked entry: its address keeps that film however long it runs, and a press from a new list is a new one', async () => {
+  configData.play = { ...configData.play!, slowClickSeconds: 0.05 };
+  const { id, r } = film('Amber Lantern');
+  const [top, slow] = [r('AAAA'), r('BBBB')];
+  let answer!: (a: PrepareAnswer) => void;
+  reactorSays.set(slow, new Promise<PrepareAnswer>(resolve => { answer = resolve; }));
+  const main = await makeIndexer('Main', offer([top, slow]));
+  const entries = await search(id, [main]);
+  const { url } = entryOf(entries, slow);
+  assert.equal(await plays(url), top);
+  answer({});
+  await until(() => recall(groupOf(entries).candidates[1], groupOf(entries).context).ready !== undefined, 'the clicked one is ready too');
+  assert.equal(await plays(url), top, 'a seek at once');
+  assert.equal(await minutesOn(11, () => plays(url)), top, 'a seek 11 minutes in');
+  assert.equal(await minutesOn(170, () => plays(url)), top, 'and one near the end of a long film');
+  // The viewer opens the title again: the showing is over, so the entry they click is asked for itself.
+  const again = await minutesOn(170, () => search(id, [main]));
+  assert.equal(await minutesOn(170, () => plays(entryOf(again, slow).url)), slow, 'a press from a new list');
+  assert.equal(await minutesOn(171, () => plays(url)), top, 'the first list\'s address still has its own film');
+});
+
+test('the film an entry\'s address was given is no longer prepared: the next request for it is a new press, with limits of its own', async () => {
+  const { id, r } = film('Copper Lantern');
+  const [top, clicked] = [r('AAAA'), r('BBBB')];
+  let refuses = true;
+  const main = await makeIndexer('Main', offer([clicked]), { grab: () => refuses ? 429 : undefined });
+  const other = await makeIndexer('Other', offer([top]));
+  const { url } = entryOf(await search(id, [main, other]), clicked);
+  const first = await videoOf(url);
+  assert.equal(releaseAt(first), top);
+  refuses = false; // skipped for the rest of that showing
+  reactor.forget(first!.searchParams.get('path')!);
+  assert.equal(await minutesOn(11, () => plays(url)), clicked, 'the clicked one is asked for again');
+});
+
 test('a slow clicked entry the Ambush is preparing too: the next Source, ready below it, plays once the slow-click time is over', async () => {
   hunting(3, true);
   configData.play = { ...configData.play!, slowClickSeconds: 0.3 };
@@ -1091,3 +1131,101 @@ test('a clicked entry\'s blocked check marks as Pulse Hunt\'s does: for every ep
     assert.equal(recall(pack, episode(2)).dead !== undefined, !episodeOnly, name);
   }
 });
+
+test('Pulse Hunt\'s video is gone and its backup plays for a clicked entry: a play like any other, and the next request for that entry has the same film', async () => {
+  const { id, r } = film('Willow Compass');
+  const [first, second, dead] = [r('AAAA'), r('BBBB'), r('CCCC')];
+  const main = await makeIndexer('Main', offer([first, second, dead]));
+  reactorSays.set(dead, DEAD);
+  // Both were played before, so the hunt finds them prepared: the first plays, the second is its backup.
+  const before = await search(id, [main]);
+  for (const title of [first, second]) assert.equal(await plays(entryOf(before, title).url), title);
+  clearSearchCache();
+  const entries = await search(id, [main]);
+  const video = (await videoOf(entries[0].url))!;
+  assert.equal(releaseAt(video), first);
+  reactor.forget(video.searchParams.get('path')!);
+  const { url } = entryOf(entries, dead);
+  const lines = await logged(async () => { assert.equal(await plays(url), second); });
+  const played = lines.filter(l => l.includes('"step":"played"'));
+  assert.equal(played.length, 1, 'one line says what played');
+  assert.ok(played[0].includes(second) && played[0].includes('"source":"Main"'), played[0]);
+  const from = reactor.prepares.length;
+  assert.equal(await plays(url), second);
+  assert.equal(reactor.prepares.length, from, 'nothing is prepared or looked for again');
+});
+
+test('one showing makes 30 downloads in all: the Ambush\'s 30th, clicked while it is checked, needs no other and plays', async () => {
+  hunting(3, true);
+  configData.play = { ...configData.play!, clickedFails: 'stop' }; // the clicked one itself, or nothing
+  const { id, r } = film('Thirty Bridges');
+  const titles = Array.from({ length: 34 }, (_, i) => r(`B${String(i).padStart(3, '0')}`));
+  const last = titles[29];
+  let answer!: (a: PrepareAnswer) => void;
+  reactorSays.set(last, new Promise<PrepareAnswer>(resolve => { answer = resolve; }));
+  const main = await makeIndexer('Main', titles.map((title, i) => ({ title, size: 60 - i })), { grab: title => (title === last ? undefined : 404) });
+  const from = reactor.prepares.length;
+  const entries = await search(id, [main]);
+  await until(() => triedSince(from).includes(last), 'the Ambush checks its 30th');
+  await aMoment();
+  const played = plays(entryOf(entries, last).url);
+  await aMoment();
+  answer({});
+  assert.equal(await played, last);
+  assert.equal(main.grabbed.length, 30);
+});
+
+for (const again of ['a click on what the Ambush is downloading', 'a title opened again after another one, whose Ambush finds the first NZB here'] as const) {
+  test(`one showing makes 30 downloads in all: ${again} uses none of them`, async () => {
+    hunting(1, true);
+    const clicks = again.startsWith('a click');
+    const { id, r } = film(clicks ? 'Thirty Lamps' : 'Thirty Ladders');
+    const titles = Array.from({ length: 36 }, (_, i) => r(`L${String(i).padStart(3, '0')}`));
+    const [first] = titles;
+    let answer!: (a: PrepareAnswer) => void;
+    reactorSays.set(first, new Promise<PrepareAnswer>(resolve => { answer = resolve; }));
+    const main = await makeIndexer('Main', titles.map((title, i) => ({ title, size: 60 - i })), { grab: title => (title === first ? undefined : 404), heldNzbs: clicks ? [first] : [] });
+    const from = reactor.prepares.length;
+    let entries = await search(id, [main]);
+    await until(() => main.grabbed.length === 1, 'the Ambush is downloading the first');
+    let played: Promise<string | undefined> | undefined;
+    if (clicks) {
+      played = plays(entryOf(entries, first).url);
+      await aMoment();
+      main.releaseNzbs();
+    } else {
+      await until(() => reactor.prepares.length > from, 'and checks it');
+      await search(film('Another Evening').id, [await makeIndexer('Empty', [])]); // stops the first title's Ambush
+      entries = await search(id, [main]);
+    }
+    await until(() => reactor.prepares.length > from + 1, 'the first is checked a second time');
+    answer(DEAD);
+    assert.equal(await (played ?? getSessionPromise(keyOf(entries))!.then(() => 'a video', () => undefined)), undefined);
+    assert.equal(main.grabbed.length, 30);
+  });
+}
+
+for (const waiting of [false, true]) {
+  test(`a clicked entry that plays from memory ${waiting ? 'leaves the hunt a press of Pulse Hunt waits on' : 'ends the Ambush'}`, async () => {
+    const { id, r } = film(waiting ? 'Velvet Harbor' : 'Velvet Meadow');
+    const [top, clicked, below] = [r('AAAA'), r('BBBB'), r('CCCC')];
+    const main = await makeIndexer('Main', offer([top, clicked, below]));
+    assert.equal(await plays(entryOf(await search(id, [main]), clicked).url), clicked);
+    let answer!: (a: PrepareAnswer) => void;
+    reactorSays.set(top, new Promise<PrepareAnswer>(resolve => { answer = resolve; }));
+    hunting(1, true);
+    const from = reactor.prepares.length, stopped = reactor.cancelled.length, asked = playsAsked;
+    const entries = await search(id, [main]);
+    await until(() => triedSince(from).includes(top), 'the Ambush checks the first');
+    const pressed = waiting ? plays(entries[0].url) : undefined;
+    if (waiting) await until(() => playsAsked > asked, 'the press came');
+    await aMoment();
+    assert.equal(await plays(entryOf(entries, clicked).url), clicked);
+    assert.deepEqual(triedSince(from), [top], 'from memory: not asked for again');
+    if (!waiting) await until(() => reactor.cancelled.length > stopped, 'the Ambush\'s check is stopped');
+    answer(waiting ? {} : DEAD);
+    if (waiting) assert.equal(await pressed, top);
+    await aMoment();
+    assert.ok(!main.grabbed.includes(below), 'no other Source is tried');
+  });
+}

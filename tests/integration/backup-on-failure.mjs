@@ -271,7 +271,7 @@ const scenarios = [
           });
           const hunt = lines.filter(l => /preparing|🛟|Pulse Hunt|candidate/.test(l));
           if (failed) throw new Error(`${failed.message}; the hunt: ${JSON.stringify(hunt)}`);
-          assert.ok(lines.some(l => l.includes('Still preparing after')), 'the clicked Source was left preparing');
+          assert.ok(lines.some(l => l.includes('Slow click, still preparing after 2 s')), 'the clicked Source was left preparing');
           assert.deepEqual(backupSaid(steps), askedLate, 'the backup was asked');
           assert.equal(askedFor(w, id), 1, 'once');
         } finally { w.news.slow(`${clicked.tag}-`, 0); }
