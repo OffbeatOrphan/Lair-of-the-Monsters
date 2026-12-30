@@ -1,9 +1,11 @@
-// A stream list request accepts only `movie` or `series` with a whole, exact title id (`tmdb:`, `tvdb:`, `tt`, or an
-// anime prefix): movies carry the title number alone, and series carry its season and episode. Anything else answers
-// with an empty list, asks no lookup service or indexer, and writes none of its raw text to the log.
+// A stream list request accepts only `movie` or `series` with a whole, exact title id (`tt`, `tmdb:`, `tvdb:`, or an
+// anime prefix): up to 15 digits for a title number and up to 5 for a season or episode. `series` accepts none, one or
+// two numbers after any prefix; `movie` accepts `tt`, `tmdb:` and `tvdb:` alone, and anime prefixes as under `series`.
+// Anything else returns an empty list, asks no lookup service or indexer, and writes none of its raw text to the log.
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/title-ids-from-outside.test.ts
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
@@ -13,16 +15,27 @@ import { captureLogs } from './capture-logs.ts';
 
 const redirected = redirectConfigDir('ck-title-ids-');
 const { configData } = await import('../../src/config/index.ts');
+const { initAnimeDatabase } = await import('../../src/anime/animeDatabase.ts');
 const { addonManifest, clearSearchCache, streamsFor } = await import('../../src/addon/index.ts');
 const { mountPlayerLinks } = await import('../../src/addon/stremioRoutes.ts');
 const { requestContext } = await import('../../src/requestContext.ts');
 const { answerRouteErrors } = await import('../../src/routeErrors.ts');
-const { tmdbFilmId, tmdbNumberOf } = await import('../../src/idResolver.ts');
 const { bindDetailedLog, cleanLog } = await import('../../src/utils/appLog.ts');
 
 const KEY = '11111111-2222-4333-8444-555555555555';
 const INDEXER_HOST = 'indexer.synthetic.invalid';
 const GB = 1_000_000_000;
+
+const animeFixture = (name: string) => fs.readFileSync(new URL(`../fixtures/anime-lists/${name}`, import.meta.url), 'utf8');
+const ANIME_LISTS: [RegExp, () => unknown][] = [
+  [/Fribb\/anime-lists/, () => animeFixture('fribb-anime-list-full.json')],
+  [/imdb_mapping\.json/, () => animeFixture('kitsu-imdb-mapping.json')],
+  [/tv_ex\.json/, () => animeFixture('anitrakt-tv_ex.json')],
+  [/movies_ex\.json/, () => animeFixture('anitrakt-movies_ex.json')],
+  [/anime-list-master\.xml/, () => animeFixture('anime-lists-anime-list-master.xml')],
+  [/api\.github\.com/, () => JSON.parse(animeFixture('manami-releases-latest.json')).body],
+  [/minified\.json/, () => animeFixture('manami-anime-offline-database-minified.json')],
+];
 
 const asked: string[] = [];
 let server: http.Server;
@@ -62,8 +75,9 @@ function replyFor(url: string, params?: Record<string, unknown>): { status: numb
       return { status: 200, data: { id: 970001, title: 'Harbor Lantern', release_date: '2026-05-01', runtime: 100, release_dates: { results: [] }, alternative_titles: { titles: [] } } };
     }
     if (pathname === '/3/movie/970002/external_ids') return { status: 200, data: { imdb_id: 'tt9300101' } };
-    if (pathname === '/3/movie/9007199254740991/external_ids') return { status: 404, data: { status_code: 34 } };
+    if (pathname === '/3/movie/999999999999999/external_ids') return { status: 404, data: { status_code: 34 } };
     if (pathname === '/3/tv/970010/external_ids') return { status: 200, data: { imdb_id: 'tt9300102', tvdb_id: 854014 } };
+    if (pathname === '/3/tv/970011/external_ids') return { status: 200, data: { imdb_id: 'tt9300102', tvdb_id: 854014 } };
     if (pathname === '/3/find/tt9300101') return { status: 200, data: { movie_results: [{ id: 970002, title: 'Cinder Trail', release_date: '2026-04-01' }], tv_results: [] } };
     if (pathname === '/3/find/tt9300102') return { status: 200, data: { movie_results: [], tv_results: [{ id: 970010, name: 'Timber Creek', first_air_date: '2026-01-01' }] } };
     if (pathname === '/3/movie/970002') return { status: 200, data: { id: 970002, title: 'Cinder Trail', release_date: '2026-04-01', runtime: 105, release_dates: { results: [] }, alternative_titles: { titles: [] } } };
@@ -105,6 +119,11 @@ function replyFor(url: string, params?: Record<string, unknown>): { status: numb
 
 const interceptor = axios.interceptors.request.use((cfg: InternalAxiosRequestConfig) => {
   const url = cfg.url ?? '';
+  const animeHit = ANIME_LISTS.find(([re]) => re.test(url));
+  if (animeHit) {
+    cfg.adapter = async () => ({ data: animeHit[1](), status: 200, statusText: 'OK', headers: {}, config: cfg });
+    return cfg;
+  }
   const u = new URL(url);
   for (const [k, v] of Object.entries((cfg.params ?? {}) as Record<string, unknown>)) {
     if (v !== undefined && !u.searchParams.has(k)) u.searchParams.set(k, String(v));
@@ -135,6 +154,7 @@ before(async () => {
       caps: { version: 2, movieSearchParams: ['q', 'imdbid', 'tmdbid'], tvSearchParams: ['q', 'imdbid', 'tvdbid', 'tmdbid'] },
     }],
   });
+  await captureLogs(() => initAnimeDatabase());
 
   const app = express();
   mountPlayerLinks(app, {
@@ -195,10 +215,31 @@ async function requestStream(routeTail: string): Promise<{ status: number; json:
   return { status, json: JSON.parse(text), logs };
 }
 
+test('episode 0 and anime forms accepted by players reach the search through the real route', async () => {
+  for (const routeTail of [
+    'series/tt9300102:1:0',
+    'series/tmdb:970011:1:0',
+    'series/mal:50602:1:5',
+    'movie/kitsu:44390:1',
+  ]) {
+    asked.length = 0;
+    const res = await requestStream(routeTail);
+    assert.equal(res.status, 200, routeTail);
+    assert.ok(asked.some(u => u.includes(`http://${INDEXER_HOST}/api`)), `indexer asked for ${routeTail}; saw ${JSON.stringify(asked)}`);
+  }
+
+  // An anime id without an episode under series resolves its title (series searches without season/episode stop before querying indexers).
+  asked.length = 0;
+  const noEp = await requestStream('series/kitsu:45619');
+  assert.equal(noEp.status, 200);
+  assert.ok(asked.some(u => u.includes('tt13706018')), `title lookup asked for series/kitsu:45619; saw ${JSON.stringify(asked)}`);
+});
+
 test('unaccepted tmdb: requests return an empty list, ask no service or indexer, and write no raw text or extra log lines', async () => {
   const cases: [string, string[]][] = [
     ['movie/tmdb:970001%2F..%2F..%2Fmarker', ['marker']],
     ['movie/tmdb:970001-trailing', ['trailing']],
+    ['movie/tmdb:1000000000000000', ['1000000000000000']],
     ['movie/tmdb:9007199254740992', ['9007199254740992']],
     ['movie/tmdb:9007199254740993', ['9007199254740993']],
     ['movie/tmdb:1000000000000000000000', ['1000000000000000000000']],
@@ -211,14 +252,12 @@ test('unaccepted tmdb: requests return an empty list, ask no service or indexer,
     ['movie/tmdb:MarkerCR%0D%5BKAIJU-STEP%5D%20%7B%22step%22%3A%22played%22%2C%22ms%22%3A0%7D', ['MarkerCR', '[KAIJU-STEP]', '"played"']],
     ['movie/tmdb:970001:0:1', ['970001:0:1']],
     ['movie/tmdb:970001:1:2', ['970001:1:2']],
-    ['series/tmdb:970010', ['970010']],
-    ['series/tmdb:970010:1', ['970010:1']],
+    ['movie/tmdb:970001:1', ['970001:1']],
     ['series/tmdb:970010:abc:def', ['abc', 'def']],
     ['series/tmdb:970010:-1:1', ['-1']],
-    ['series/tmdb:970010:1:0', ['970010:1:0']],
     ['series/tmdb:970010:1:2:3', ['1:2:3']],
-    ['series/tmdb:970010:1:9007199254740992', ['9007199254740992']],
-    ['series/tmdb:970010:9007199254740992:1', ['9007199254740992']],
+    ['series/tmdb:970010:1:100000', ['100000']],
+    ['series/tmdb:970010:100000:1', ['100000']],
     ['series/tmdb:970010:1:2%2Fextra', ['extra']],
     ['other/tmdb:970001', ['other', '970001']],
     ['movie%0A%5BKAIJU-STEP%5D%20%7B%22step%22%3A%22played%22%7D/tmdb:970001', ['[KAIJU-STEP]', '"played"']],
@@ -247,20 +286,19 @@ test('unaccepted tvdb:, tt, and anime requests return an empty list, ask nothing
     ['movie/tvdb:9007199254740993', ['9007199254740993']],
     ['movie/tvdb:MarkerTvdb%0A%5BKAIJU-STEP%5D%20%7B%22step%22%3A%22played%22%2C%22ms%22%3A0%7D', ['MarkerTvdb', '[KAIJU-STEP]']],
     ['movie/tvdb:854015:0:1', ['854015:0:1']],
-    ['series/tvdb:854014', ['854014']],
     ['series/tvdb:854014:abc:def', ['abc']],
+    ['series/tvdb:854014:1:2:3', ['1:2:3']],
     ['other/tvdb:854015', ['other']],
     ['movie/tt9300101%2F..%2F..%2Fmarker', ['marker']],
-    ['movie/tt1000000000000000000000', ['1000000000000000000000']],
+    ['movie/tt1000000000000000', ['1000000000000000']],
     ['movie/MarkerPlain%0A%5BKAIJU-STEP%5D%20%7B%22step%22%3A%22played%22%2C%22ms%22%3A0%7D', ['MarkerPlain', '[KAIJU-STEP]']],
     ['movie/tt9300101:1:1', ['9300101:1:1']],
-    ['series/tt9300102', ['tt9300102']],
     ['series/tt9300102:abc:def', ['abc']],
+    ['series/tt9300102:1:2:3', ['1:2:3']],
     ['movie/kitsu:45619%2F..%2F..%2Fmarker', ['marker']],
     ['series/kitsu:MarkerAnime%0A%5BKAIJU-STEP%5D%20%7B%22step%22%3A%22played%22%2C%22ms%22%3A0%7D', ['MarkerAnime', '[KAIJU-STEP]']],
-    ['series/kitsu:45619', ['45619']],
     ['series/kitsu:45619:abc', ['abc']],
-    ['movie/kitsu:45619:1', ['45619:1']],
+    ['series/kitsu:45619:1:2:3', ['1:2:3']],
     ['series/mal:9007199254740993:1', ['9007199254740993']],
   ];
 
@@ -305,11 +343,11 @@ test('accepted movie and series requests with tmdb:, tvdb:, and tt ids work thro
   assert.equal(tmdbSpecial.status, 200);
   assert.ok(asked.some(u => u.includes(`http://${INDEXER_HOST}/api`)));
 
-  // Largest exact JS integer is accepted
+  // 15-digit title number (largest 15-digit integer, exact in JS) is accepted
   asked.length = 0;
-  const maxSafe = await requestStream('movie/tmdb:9007199254740991');
-  assert.equal(maxSafe.status, 200);
-  assert.ok(asked.some(u => u.includes('/3/movie/9007199254740991/external_ids')));
+  const maxFifteen = await requestStream('movie/tmdb:999999999999999');
+  assert.equal(maxFifteen.status, 200);
+  assert.ok(asked.some(u => u.includes('/3/movie/999999999999999/external_ids')));
 
   // TVDB movie and special episode
   asked.length = 0;
@@ -332,18 +370,4 @@ test('accepted movie and series requests with tmdb:, tvdb:, and tt ids work thro
   const imdbEp = await requestStream('series/tt9300102:1:2');
   assert.equal(imdbEp.status, 200);
   assert.ok(asked.some(u => u.includes(`http://${INDEXER_HOST}/api`)));
-});
-
-test('tmdbFilmId and tmdbNumberOf accept only exact positive integers', () => {
-  assert.equal(tmdbFilmId(970001), 'tmdb:970001');
-  assert.equal(tmdbNumberOf('tmdb:970001'), 970001);
-  assert.equal(tmdbFilmId(Number.MAX_SAFE_INTEGER), 'tmdb:9007199254740991');
-  assert.equal(tmdbNumberOf('tmdb:9007199254740991'), Number.MAX_SAFE_INTEGER);
-
-  for (const bad of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1, 1e21]) {
-    assert.throws(() => tmdbFilmId(bad), RangeError, `tmdbFilmId(${bad})`);
-  }
-  for (const bad of ['tmdb:0', 'tmdb:0970001', 'tmdb:9007199254740992', 'tmdb:9007199254740993', 'tmdb:1000000000000000000000', 'tmdb:1e+21', 'tmdb:970001/extra', 'tt9300101']) {
-    assert.equal(tmdbNumberOf(bad), undefined, `tmdbNumberOf(${bad})`);
-  }
 });

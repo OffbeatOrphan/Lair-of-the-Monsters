@@ -33,8 +33,7 @@ import { showOf, rememberedWay } from '../play/searchMemory.js';
 import { withRemembered } from '../anime/otherNames.js';
 import { requestContext } from '../requestContext.js';
 import { profileNameOf, searchScopeOf } from '../config/deviceProfiles.js';
-import { resolveAnimeId } from '../anime/animeIdResolver.js';
-import type { ParsedAnimeId } from '../anime/types.js';
+import { parseAnimeId, resolveAnimeId } from '../anime/animeIdResolver.js';
 import { isDatabaseLoaded, lookupByImdbId } from '../anime/animeDatabase.js';
 import { animeNumbers } from '../anime/animeNumbering.js';
 import { resolveTmdbExternalIds, resolveEpisodeRuntimeFromTmdb, tmdbFilmId } from '../idResolver.js';
@@ -124,7 +123,7 @@ async function resolveTitleAndBuildSearchCtx(args: {
   imdbId: string;
   season: number | undefined;
   episode: number | undefined;
-  animeId: ParsedAnimeId | null;
+  animeId: ReturnType<typeof parseAnimeId>;
   animeResolved: ReturnType<typeof resolveAnimeId>;
   tvdbIdFromRequest?: number;
   tmdbIdFromRequest?: number;
@@ -184,98 +183,29 @@ async function resolveTitleAndBuildSearchCtx(args: {
  *  indexers it went out without, and whether Kaiju Search asked the backup indexers and why. */
 type ListLine = { cache?: 'hit' | 'miss'; streams?: number; not_waited_for?: string[] } & Partial<BackupFields>;
 
-type MediaType = 'movie' | 'series';
+const VALID_ID: Record<'movie' | 'series', RegExp> = {
+  movie: /^(?:tt\d{1,15}|(?:tmdb|tvdb):[1-9]\d{0,14}|(?:kitsu|mal|anilist|anidb):[1-9]\d{0,14}(?::\d{1,5}){0,2})$/,
+  series: /^(?:tt\d{1,15}|(?:tmdb|tvdb|kitsu|mal|anilist|anidb):[1-9]\d{0,14})(?::\d{1,5}){0,2}$/,
+};
 
-type ParsedRequestId =
-  | { kind: 'imdb'; type: MediaType; ref: string; imdbId: string; season?: number; episode?: number }
-  | { kind: 'tmdb'; type: MediaType; ref: string; tmdbId: number; season?: number; episode?: number }
-  | { kind: 'tvdb'; type: MediaType; ref: string; tvdbId: number; season?: number; episode?: number }
-  | { kind: 'anime'; type: MediaType; ref: string; animeId: ParsedAnimeId };
-
-const ANIME_PREFIXES = new Set<ParsedAnimeId['prefix']>(['kitsu', 'mal', 'anilist', 'anidb']);
-
-/** Parse a canonical base-10 integer that JavaScript holds exactly (`Number.isSafeInteger`), at least `min`. */
-function safeInt(raw: string | undefined, min: number): number | undefined {
-  if (!raw || !/^(?:0|[1-9]\d*)$/.test(raw)) return undefined;
-  const n = Number(raw);
-  return Number.isSafeInteger(n) && n >= min ? n : undefined;
-}
-
-/**
- * Parse and validate a stream request's `(type, id)` as one whole value:
- * - `type` must be `movie` or `series`.
- * - `movie`: `tt<digits>`, `tmdb:<n>`, `tvdb:<n>`, or `<anime>:<n>` alone.
- * - `series`: `tt<digits>:<season>:<episode>`, `tmdb:<n>:<season>:<episode>`, `tvdb:<n>:<season>:<episode>`,
- *   or `<anime>:<n>:<episode>` (season >= 0 for specials; title number and episode >= 1; all exact JS integers).
- * Returns null for anything else so unaccepted input reaches no lookup, indexer or log.
- */
-function parseRequestId(type: string, id: string): ParsedRequestId | null {
-  if (type !== 'movie' && type !== 'series') return null;
-  const parts = id.split(':');
-
-  if (parts[0].startsWith('tt')) {
-    const digits = parts[0].slice(2);
-    if (!/^\d{1,16}$/.test(digits) || !Number.isSafeInteger(Number(digits))) return null;
-    if (type === 'movie') return parts.length === 1 ? { kind: 'imdb', type, ref: parts[0], imdbId: parts[0] } : null;
-    if (parts.length !== 3) return null;
-    const season = safeInt(parts[1], 0), episode = safeInt(parts[2], 1);
-    return season !== undefined && episode !== undefined
-      ? { kind: 'imdb', type, ref: `${parts[0]}:${season}:${episode}`, imdbId: parts[0], season, episode }
-      : null;
-  }
-
-  const prefix = parts[0];
-  if (prefix === 'tmdb' || prefix === 'tvdb') {
-    const num = safeInt(parts[1], 1);
-    if (num === undefined) return null;
-    if (type === 'movie') {
-      if (parts.length !== 2) return null;
-      return prefix === 'tmdb'
-        ? { kind: 'tmdb', type, ref: `tmdb:${num}`, tmdbId: num }
-        : { kind: 'tvdb', type, ref: `tvdb:${num}`, tvdbId: num };
-    }
-    if (parts.length !== 4) return null;
-    const season = safeInt(parts[2], 0), episode = safeInt(parts[3], 1);
-    if (season === undefined || episode === undefined) return null;
-    return prefix === 'tmdb'
-      ? { kind: 'tmdb', type, ref: `tmdb:${num}:${season}:${episode}`, tmdbId: num, season, episode }
-      : { kind: 'tvdb', type, ref: `tvdb:${num}:${season}:${episode}`, tvdbId: num, season, episode };
-  }
-
-  if (ANIME_PREFIXES.has(prefix as ParsedAnimeId['prefix'])) {
-    const num = safeInt(parts[1], 1);
-    if (num === undefined) return null;
-    const animePrefix = prefix as ParsedAnimeId['prefix'];
-    if (type === 'movie') {
-      if (parts.length !== 2) return null;
-      return { kind: 'anime', type, ref: `${animePrefix}:${num}`, animeId: { prefix: animePrefix, id: String(num) } };
-    }
-    if (parts.length !== 3) return null;
-    const episode = safeInt(parts[2], 1);
-    if (episode === undefined) return null;
-    return { kind: 'anime', type, ref: `${animePrefix}:${num}:${episode}`, animeId: { prefix: animePrefix, id: String(num), episode } };
-  }
-
-  return null;
-}
+/** Whether `(type, id)` is a whole, exact title id a player may ask for: at most 15 digits for the title number and 5 for a season or episode. */
+const isValidTitleId = (type: string, id: string): boolean =>
+  (type === 'movie' || type === 'series') && VALID_ID[type].test(id);
 
 /** A title's stream list, as a Player asks for it (`type` movie or series, `id` decoded: `tt1:1:2`). */
-export const streamsFor = (type: string, id: string): Promise<{ streams: unknown[] }> => {
-  const parsed = parseRequestId(type, id);
-  if (!parsed) return Promise.resolve({ streams: [] });
-  return withStepRef(parsed.ref, async () => {
+export const streamsFor = (type: string, id: string): Promise<{ streams: unknown[] }> =>
+  !isValidTitleId(type, id) ? Promise.resolve({ streams: [] }) : withStepRef(id, async () => {
     // The list's own step line: the whole request with a trace of the process meanwhile, written after the
     // answer is handed back (one turn later, so the trace counts the list's last collection and never delays the
     // answer). `cache` says whether the search was cached.
     const t0 = performance.now();
     const endTrace = startProcessTrace();
     const listLine: ListLine = {};
-    const { streams } = await streamList(parsed, listLine);
+    const { streams } = await streamList(type, id, listLine);
     const ms = performance.now() - t0;
     setImmediate(() => logStep({ step: 'list', ms, ...listLine, ...endTrace() }));
     return { streams };
   });
-};
 
 // A Play entry pressed after its list's Regeneration group expired: the list of its title is searched again, as a
 // player's list request (its Ambush begins the Walk the press waits on), in the press's own manifest key.
@@ -287,21 +217,20 @@ setRelist(async sessionKey => {
   const imdbId = parts.slice(2, -2).join(':');
   const id = season !== '' && episode !== '' ? `${imdbId}:${season}:${episode}` : imdbId;
   // Only IDs a list request carries as they are (an anime's own ID was resolved to another before it was kept)
-  const parsed = parseRequestId(type, id);
-  if (!parsed || parsed.kind === 'anime') return undefined;
+  if (!/^(tt|tvdb:|tmdb:)/.test(imdbId) || !isValidTitleId(type, id)) return undefined;
   const store = requestContext.getStore();
   const listLine: ListLine = {};
   const t0 = performance.now();
   const { regenerationGroupId } = await requestContext.run({ baseUrl: store?.baseUrl ?? '', pathPrefix: store?.pathPrefix ?? '', manifestKey },
-    () => withStepRef(parsed.ref, () => streamList(parsed, listLine)));
+    () => withStepRef(id, () => streamList(type, id, listLine)));
   logStep({ step: 'list', ms: performance.now() - t0, ...listLine, again: 'play_entry' });
   return regenerationGroupId;
 });
 
-async function streamList(parsed: ParsedRequestId, listLine: ListLine): Promise<{ streams: any[]; regenerationGroupId?: string }> {
+async function streamList(type: string, id: string, listLine: ListLine): Promise<{ streams: any[]; regenerationGroupId?: string }> {
   try {
-    const { type, ref: id } = parsed;
-    let animeId: ParsedAnimeId | null = null;
+    // Parse the ID: check for anime ID prefixes first, then tvdb:, then IMDB
+    const animeId = parseAnimeId(id);
     let imdbId: string;
     let season: number | undefined;
     let episode: number | undefined;
@@ -309,8 +238,8 @@ async function streamList(parsed: ParsedRequestId, listLine: ListLine): Promise<
     let tvdbIdFromRequest: number | undefined;
     let tmdbIdFromRequest: number | undefined;
 
-    if (parsed.kind === 'anime') {
-      animeId = parsed.animeId;
+    if (animeId) {
+      // Anime ID (kitsu:, mal:, anilist:, anidb:)
       if (!isDatabaseLoaded()) {
         console.warn(`⚠️  Anime ID ${id} received but anime databases not loaded — returning empty`);
         return { streams: [] };
@@ -323,53 +252,70 @@ async function streamList(parsed: ParsedRequestId, listLine: ListLine): Promise<
       imdbId = animeResolved.imdbId || `${animeId.prefix}:${animeId.id}`;
       season = animeResolved.season;
       episode = animeResolved.episode;
-    } else if (parsed.kind === 'tvdb') {
+    } else if (id.startsWith('tvdb:')) {
+      // Direct TVDB ID: tvdb:NNN or tvdb:NNN:S:E (movies and series)
+      const parts = id.split(':');
+      const numericTvdb = parseInt(parts[1] ?? '', 10);
+      if (!Number.isFinite(numericTvdb) || numericTvdb <= 0) {
+        console.warn(`⚠️  Malformed tvdb ID: ${id}`);
+        return { streams: [] };
+      }
       if (!config.searchConfig?.tvdbApiKey) {
         console.warn(`⚠️  tvdb: prefix received but TVDB API key not configured, returning empty`);
         return { streams: [] };
       }
-      tvdbIdFromRequest = parsed.tvdbId;
-      season = parsed.season;
-      episode = parsed.episode;
+      tvdbIdFromRequest = numericTvdb;
+      // Use !== undefined so '0' (TVDB specials season) survives the truthy check.
+      season  = parts[2] !== undefined && parts[2] !== '' ? parseInt(parts[2], 10) : undefined;
+      episode = parts[3] !== undefined && parts[3] !== '' ? parseInt(parts[3], 10) : undefined;
       // Synthetic content-id for cache/bypass/log key strings. Never passed to
       // IMDB-keyed external APIs; the title resolver branches on tvdbIdHint and
       // skips Cinemeta/TMDB on this path.
-      imdbId = `tvdb:${parsed.tvdbId}`;
-    } else if (parsed.kind === 'tmdb') {
-      // Direct TMDB id: tmdb:NNN (movie) or tmdb:NNN:S:E (series). Titles
-      // resolve better through the imdb pipeline, so look up the record's
-      // external ids once and delegate: imdb when present (movies + most
-      // series), else tvdb for series. The tmdb id itself is kept for the
+      imdbId = `tvdb:${numericTvdb}`;
+    } else if (id.startsWith('tmdb:')) {
+      // Direct TMDB id: tmdb:NNN[:S:E] (emitted by catalog addons that key on
+      // tmdb ids). Titles resolve better through the imdb pipeline, so look up
+      // the record's external ids once and delegate: imdb when present (movies
+      // + most series), else tvdb for series. The tmdb id itself is kept for the
       // indexers that search by it. A movie TMDB answers has no imdb id is
       // searched by its tmdb id, names and year. A series with neither is not
       // searched: its releases name no year, so nothing would tell it from
       // another show of its name.
+      const parts = id.split(':');
+      const numericTmdb = parseInt(parts[1] ?? '', 10);
+      if (!Number.isFinite(numericTmdb) || numericTmdb <= 0) {
+        console.warn(`⚠️  Malformed tmdb ID: ${id}`);
+        return { streams: [] };
+      }
       if (!config.searchConfig?.tmdbApiKey) {
         console.warn(`⚠️  tmdb: prefix received but TMDB API key not configured, returning empty`);
         return { streams: [] };
       }
-      tmdbIdFromRequest = parsed.tmdbId;
-      season = parsed.season;
-      episode = parsed.episode;
-      const ext = await resolveTmdbExternalIds(parsed.tmdbId, type);
+      tmdbIdFromRequest = numericTmdb;
+      // Use !== undefined so '0' (specials season) survives the truthy check.
+      season  = parts[2] !== undefined && parts[2] !== '' ? parseInt(parts[2], 10) : undefined;
+      episode = parts[3] !== undefined && parts[3] !== '' ? parseInt(parts[3], 10) : undefined;
+      const ext = await resolveTmdbExternalIds(numericTmdb, type === 'series' ? 'series' : 'movie');
       if (ext?.imdbId) {
         imdbId = ext.imdbId;
-        console.log(`🆔 tmdb:${parsed.tmdbId} → imdb ${imdbId}, using IMDB pipeline`);
+        console.log(`🆔 tmdb:${numericTmdb} → imdb ${imdbId}, using IMDB pipeline`);
       } else if (type === 'series' && ext?.tvdbId) {
         tvdbIdFromRequest = ext.tvdbId;
         imdbId = `tvdb:${ext.tvdbId}`;
-        console.log(`🆔 tmdb:${parsed.tmdbId} → tvdb ${ext.tvdbId}, using TVDB pipeline`);
+        console.log(`🆔 tmdb:${numericTmdb} → tvdb ${ext.tvdbId}, using TVDB pipeline`);
       } else if (type === 'movie' && ext) {
-        imdbId = tmdbFilmId(parsed.tmdbId);
-        console.log(`🆔 tmdb:${parsed.tmdbId}: TMDB knows no imdb id of it, searching by its tmdb id, names and year`);
+        imdbId = tmdbFilmId(numericTmdb);
+        console.log(`🆔 tmdb:${numericTmdb}: TMDB knows no imdb id of it, searching by its tmdb id, names and year`);
       } else {
-        console.warn(`⚠️  tmdb:${parsed.tmdbId}: no imdb/tvdb mapping resolved, returning empty`);
+        console.warn(`⚠️  tmdb:${numericTmdb}: no imdb/tvdb mapping resolved, returning empty`);
         return { streams: [] };
       }
     } else {
-      imdbId = parsed.imdbId;
-      season = parsed.season;
-      episode = parsed.episode;
+      // Standard IMDB ID: tt1234567 or tt1234567:1:1
+      const parts = id.split(':');
+      imdbId = parts[0];
+      season = parts[1] ? parseInt(parts[1], 10) : undefined;
+      episode = parts[2] ? parseInt(parts[2], 10) : undefined;
     }
 
     // The search cache key: the user's, shared by its Device profiles.

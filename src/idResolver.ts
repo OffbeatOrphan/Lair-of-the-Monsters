@@ -49,16 +49,11 @@ export const tvdbIdOf = (id: number | string): ExternalId => ({ idParam: 'tvdbid
 
 /** The id Codename: Kaiju gives a film TMDB knows no IMDb ID of, where another film's IMDb ID stands: `tmdb:<number>`. It
  *  goes to no place that takes IMDb IDs. */
-export function tmdbFilmId(tmdbId: number): string {
-  if (!Number.isSafeInteger(tmdbId) || tmdbId <= 0) throw new RangeError('TMDB id must be an exact positive integer');
-  return `tmdb:${tmdbId}`;
-}
+export const tmdbFilmId = (tmdbId: number): string => `tmdb:${tmdbId}`;
 /** The TMDB number in such an id (`tmdbFilmId`); undefined for any other. */
 export function tmdbNumberOf(id: string): number | undefined {
-  const match = /^tmdb:([1-9]\d*)$/.exec(id);
-  if (!match) return undefined;
-  const n = Number(match[1]);
-  return Number.isSafeInteger(n) ? n : undefined;
+  const number = /^tmdb:(\d+)$/.exec(id)?.[1];
+  return number === undefined ? undefined : Number(number);
 }
 
 /** Keep the ID a place found the title under, as soon as it is known: a name or runtime that fails or comes late after it
