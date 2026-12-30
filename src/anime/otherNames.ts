@@ -4,9 +4,9 @@
  * (a maybe that fits one is sure).
  *
  * The order, the most common first: the English name (TVDB's, else TMDB's, else Cinemeta's: the facts' precedence),
- * then the romaji (Manami's title), then the names given most (once by each place, by TMDB once per country that
+ * then the romaji (the anime names list's title), then the names given most (once by each place, by TMDB once per country that
  * gives it, as for a foreign title), among as many in the order the places give them (TVDB's aliases, TMDB's
- * alternative titles, Manami's synonyms), never the shortest first: that took Manami's abbreviations ("OneP", "db s6"),
+ * alternative titles, the anime names list's synonyms), never the shortest first: that took its abbreviations ("OneP", "db s6"),
  * which no release is named by. A name is one spelling: two that differ only in
  * accents, case or punctuation are one ("Sōsō no Frieren", "Soso no Frieren"), the first place that gave it its
  * origin; a spelling of the main name is not another name ("SPY × FAMILY" for "Spy x Family", TVDB's "One Piece
