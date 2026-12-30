@@ -13,7 +13,7 @@ import axios from 'axios';
 import NodeCache from 'node-cache';
 import { config } from '../config/index.js';
 import { getTvdbToken, tmdbNumberOf } from '../idResolver.js';
-import { oddNameQuery, type FlowTitle } from '../parsers/searchFlow.js';
+import { oddNameQuery, oddNameSaysAnother, type FlowTitle } from '../parsers/searchFlow.js';
 
 /** How long a title's list waits for its odd names' answers: 2 s, so the list is never held up for long. An answer that comes
  *  later is kept for the title's next list. */
@@ -321,7 +321,8 @@ export async function within<T>(promise: Promise<T>, ms: number, fallback: T): P
 /**
  * The name lookup's answer for an odd name's release under a title (its IMDb id, or what stands for it): the name its release gives
  * (`oddNameQuery`), asked with the names the title lookup knows the title by. Unsure when the name can't be looked
- * up, the lookup fails, or (with `capMs`) no answer comes in time; a later answer is still remembered by the lookup.
+ * up, the lookup fails, the name is the title's but the release says another year, season or episode (a remake filed
+ * under the title's ID), or (with `capMs`) no answer comes in time; a later answer is still remembered by the lookup.
  * The one way the list (listRule.ts) and the hunt (playEntry.ts, streamHandler.ts) ask it.
  */
 export async function lookUpOdd(release: string, flow: FlowTitle, imdbId: string,
@@ -330,6 +331,7 @@ export async function lookUpOdd(release: string, flow: FlowTitle, imdbId: string
   const query = oddNameQuery(release, flow);
   if (!query || !flow.name) return unsure;
   const asked = { imdbId, names: [flow.name, ...(flow.otherNames ?? []), ...(flow.knownNames ?? [])] };
-  const answer = names.lookUp({ ...query, asked }).catch(() => unsure);
+  const answer = names.lookUp({ ...query, asked })
+    .then(said => (said.verdict === 'asked' && oddNameSaysAnother(release, flow) ? unsure : said), () => unsure);
   return capMs === undefined ? answer : within(answer, capMs, unsure);
 }

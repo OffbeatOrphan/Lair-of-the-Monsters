@@ -200,6 +200,21 @@ test('another film with the same or a like name is kept out, as for a film with 
   for (const wanted of [film(970004, 'Mistaken Monsters'), 'movie/tt9300010']) assert.deepEqual((await askedBy(wanted)).releases, [], wanted);
 });
 
+test('a film of the same name and another year, filed under the film\'s number, is never sure: Pulse Hunt plays the film', async () => {
+  tmdb.addNamesake('Remade Monsters', '1987-02-01');
+  film(970011, 'Remade Monsters', { imdbId: 'tt9300013' });
+  for (const wanted of [film(970012, 'Remade Monsters'), 'movie/tt9300013']) {
+    const filed = (year: number, how = {}) => release(`Remade.Monsters.${year}.1080p.BluRay.x264-Y${year}`, { when: (s) => !byName(s), ...how });
+    // Larger, so listed above the film were it as sure.
+    const older = filed(1987, { size: 9 * GB }), twoOff = filed(2024, { size: 8 * GB }), own = filed(2026), oneOff = filed(2027, { size: 1 * GB });
+    indexer.offer([older, twoOff, own, oneOff]);
+    const entries = await list(wanted);
+    const marked = entries.filter((e) => e.title.startsWith('CAUTION'));
+    assert.deepEqual(releasesOf(marked).sort(), [older.title, twoOff.title], `${wanted}: a year off by one is accepted, one further off is not`);
+    assertBytes(await played(entries[0]), own.media, `${wanted}: the film`);
+  }
+});
+
 test('a film TMDB gives no year is asked by its number alone: its name could be any film\'s', async () => {
   const wanted = film(970006, 'Undated Monsters', { released: '', language: 'fr', original: 'Monstres sans date', alternatives: ['Dateless Monsters'] });
   const filed = release('Undated.Monsters.2026.1080p.BluRay.x264-FILED', { when: byNumber });
