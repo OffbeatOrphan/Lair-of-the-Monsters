@@ -259,7 +259,7 @@ pub(crate) struct State {
     own_slots: Arc<AtomicUsize>,
     /// Relation to the provider's shared counter of draining retired sockets.
     retired_tracking: RetiredTracking,
-    connecting: usize,
+    pub(crate) connecting: usize,
     /// Sockets out of dispatch that are still open: saying QUIT or draining to close.
     closing_sockets: usize,
     /// Slots held outside the pool by a [`Place`].
@@ -626,7 +626,7 @@ impl State {
         });
     }
 
-    fn live(&self) -> usize {
+    pub(crate) fn live(&self) -> usize {
         self.workers.iter().filter(|w| !w.tx.is_closed()).count()
     }
 
@@ -648,6 +648,24 @@ impl State {
                 .saturating_add(usize::try_from(steps).unwrap_or(usize::MAX))
                 .min(max)
         })
+    }
+
+    /// Whether the provider still counts connections that died, and so refuses new ones: soon over, and waited for.
+    fn dead_still_count(&self) -> bool {
+        self.proofs.lacks()
+            && self.pause.is_none()
+            && !self.dial_hold
+            && self
+                .recovery
+                .is_some_and(|r| r.refused && r.slots > 0 && Instant::now() < r.until)
+    }
+
+    /// When a new connection is tried again then. None: one is being tried, or may be now.
+    fn next_try(&self) -> Option<Instant> {
+        self.recovery
+            .filter(|r| self.dead_still_count() && r.probing.is_none())
+            .map(|r| r.next_at)
+            .filter(|&at| at > Instant::now())
     }
 
     /// Holds back new connects after one that `started` failed to reach the provider;
@@ -933,7 +951,7 @@ type Owner = Option<(usize, bool)>;
 /// One attempt on one connection. Records its outcome exactly once: when answered,
 /// before the caller sees the reply, or else when dropped. The ticket then releases
 /// the permit and connection load.
-struct Request {
+pub(crate) struct Request {
     command: Command,
     message_id: String,
     /// `None` answers a STAT. Taken by [`answer`](Self::answer).
@@ -1071,6 +1089,11 @@ impl Request {
             Some(diag) => diag.left.is_cancelled() || diag.done.is_closed(),
             None => self.reply.as_ref().is_none_or(oneshot::Sender::is_closed),
         }
+    }
+
+    /// Its caller asks elsewhere. The reply, if it comes, is drained.
+    pub(crate) fn let_go(&mut self) {
+        self.reply = None;
     }
 
     /// Who the bytes of its reply count for, and whether they pay the download limit.
@@ -1708,11 +1731,12 @@ impl Pool {
         limited_by_retired
     }
 
-    /// Opens as many connections as died since it was last asked, within the limit.
+    /// Opens connections until there are as many as before some died, within the limit. Asked again and again: one time
+    /// may not be enough.
     pub(crate) async fn replace_dead(&self) {
-        let before = self.lock().proofs.take_before();
-        if before > 0 {
-            self.prewarm(before).await;
+        let wanted = self.lock().wanted();
+        if wanted > 0 {
+            self.prewarm(wanted).await;
         }
     }
 
@@ -1883,7 +1907,7 @@ impl Pool {
     /// Whether requests skip this provider: new connects wait and none is open.
     pub(crate) fn blocked(&self) -> bool {
         let state = self.lock();
-        !state.may_dial(Instant::now()) && state.live() == 0
+        !state.may_dial(Instant::now()) && state.live() == 0 && !state.dead_still_count()
     }
 
     /// [`Pool::log_in`], then one question when there is no login: a server may greet without a login, and ask for it (480) only then.
@@ -2213,7 +2237,10 @@ impl Pool {
             return false;
         }
         let idle = state.workers.iter().any(|w| {
-            !w.tx.is_closed() && avoid != Some(w.link.id) && w.load.load(Ordering::Relaxed) == 0
+            !w.tx.is_closed()
+                && avoid != Some(w.link.id)
+                && w.load.load(Ordering::Relaxed) == 0
+                && !w.link.is_doubted()
         });
         let spare = !idle && {
             let open = state.slots;
@@ -3001,6 +3028,7 @@ impl Pool {
                     !stream && State::hold_background_headroom(limit, idle_count, room);
                 let spare = room > 0 && !hold_headroom && held.is_none() && dial;
                 let live = !state.workers.is_empty();
+                let dead_count = state.dead_still_count();
                 let n = state.workers.len();
                 let usable_live = if is_fresh {
                     state
@@ -3041,7 +3069,7 @@ impl Pool {
                         let avoided = avoid_connection == Some(w.link.id);
                         let stalled = w.link.is_suspected_stalled_at(pick_now, stall_age);
                         // Others died, and it has not answered since: a new one is better.
-                        let doubted = load == 0 && w.link.is_doubted();
+                        let doubted = w.link.is_doubted();
                         // Still reading replies of an ended diagnostic: production work
                         // would wait unsent behind those replies until the owner switch
                         // flushes. Uncapped ordinary requests add one extra queued reply
@@ -3076,7 +3104,7 @@ impl Pool {
                     Some((index, w))
                         if (!hold_headroom
                             && w.load.load(Ordering::Relaxed) == 0
-                            && !(spare && w.link.is_doubted())
+                            && !((spare || state.connecting > 0) && w.link.is_doubted())
                             && avoid_connection != Some(w.link.id))
                             || (!is_fresh && (impatient || (!spare && state.connecting == 0)))
                             || (is_fresh
@@ -3107,7 +3135,9 @@ impl Pool {
                         return Err(Failure::Request(Error::Unavailable));
                     }
                     // Paused with nothing open: the next provider, not a wait.
-                    _ if !dial && !live => return Err(Failure::Paused(Error::Unavailable)),
+                    _ if !dial && !live && !dead_count => {
+                        return Err(Failure::Paused(Error::Unavailable));
+                    }
                     _ if open == 0
                         && state
                             .failed_at
@@ -3157,6 +3187,7 @@ impl Pool {
                         && fallback_armed
                         && usable_live
                         && !hold_headroom);
+                let held = held.or_else(|| state.next_try());
                 let defer_bg =
                     !stream && reserved.is_none() && !rerun && state.retired_occupied() > 0;
                 drop(state);
@@ -3334,7 +3365,9 @@ impl Pool {
         state.drop_slept(&self.wall);
         let n = state.workers.len();
         state.workers.iter().any(|w| {
-            (w.load.load(Ordering::Relaxed) == 0 && avoid != Some(w.link.id))
+            (w.load.load(Ordering::Relaxed) == 0
+                && avoid != Some(w.link.id)
+                && !w.link.is_doubted())
                 || fresh_fallback_candidate(w, n, avoid, stall_age)
         })
     }
@@ -3466,6 +3499,7 @@ impl Pool {
                         // provider: pace one replacement connect at a time instead of
                         // pausing or throttling. Requests fall back meanwhile.
                         recovery.refuse(started, now, slot.probe);
+                        let dead_count = state.dead_still_count();
                         tracing::debug!(
                             host = endpoint.host(),
                             port = endpoint.port(),
@@ -3473,7 +3507,7 @@ impl Pool {
                             "provider still counts a just-closed connection; retrying shortly"
                         );
                         drop(state);
-                        return if others == 0 {
+                        return if others == 0 && !dead_count {
                             Err(Failure::Paused(error))
                         } else {
                             Ok(None)
@@ -4290,7 +4324,7 @@ enum Role {
 /// One provider slot, owned first by the handshake and then by the worker.
 pub(crate) struct Slot {
     state: Arc<Mutex<State>>,
-    changed: Arc<Notify>,
+    pub(crate) changed: Arc<Notify>,
     admission: Arc<Downloads>,
     throttled: Arc<AtomicBool>,
     role: Role,
@@ -4561,6 +4595,7 @@ fn fresh_fallback_candidate(
     avoid != Some(worker.link.id)
         && !worker.link.is_suspected_stalled(stall_age)
         && !owes_diagnostic(worker)
+        && !worker.link.is_doubted()
         && (avoid.is_some() || workers_len > 1)
 }
 
@@ -4649,15 +4684,15 @@ async fn settle(
 /// lease finish tearing down before `Slot::drop` frees occupancy and sends `Goodbye::Lost`.
 pub(crate) struct WorkerRun {
     pub(crate) conn: Connection,
-    rx: mpsc::Receiver<Request>,
+    pub(crate) rx: mpsc::Receiver<Request>,
     config: PoolConfig,
     usage: Option<Arc<Usage>>,
     pub(crate) host: String,
     owner: Owner,
     placed: watch::Receiver<Attribution>,
     detached: bool,
-    in_flight: VecDeque<Request>,
-    parked: Option<Request>,
+    pub(crate) in_flight: VecDeque<Request>,
+    pub(crate) parked: Option<Request>,
     placing: bool,
     handover_deadline: Option<tokio::time::Instant>,
     /// When its idle time ends; an answer to a check does not make it longer.
@@ -4775,13 +4810,15 @@ fn try_migrate(
 fn bury(state: WorkerRun) {
     let WorkerRun {
         conn,
-        rx,
+        mut rx,
         in_flight,
         parked,
         shard,
         slot,
         ..
     } = state;
+    // Nothing more is sent to it.
+    rx.close();
     drop(conn);
     drop(shard);
     drop(slot);

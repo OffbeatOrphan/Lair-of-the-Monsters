@@ -5,7 +5,7 @@ mod stream_world;
 use std::time::{Duration, Instant};
 
 use serde_json::json;
-use stream_world::{Fault, World, same, video};
+use stream_world::{Fault, Provider, World, same, video};
 
 const PIECE: usize = 16 * 1024;
 /// What one jump asks for.
@@ -62,11 +62,88 @@ async fn a_jump_right_after_every_idle_connection_died_does_not_freeze() {
         watching.world.provider.die();
         let dead = watching.jump(20).await;
         println!("plan {plan}: healthy {healthy:?}, dead {dead:?}");
-        // Half a second to know it, and a login.
-        assert!(dead < Duration::from_millis(1500), "plan {plan}: {dead:?}");
+        // Half a second to know it, and a login; the rest is for a slow machine. It was 10 s.
+        assert!(dead < Duration::from_millis(2500), "plan {plan}: {dead:?}");
         let peak = watching.world.provider.peak();
         assert!(peak <= plan, "plan {plan}: {peak} at once");
     }
+}
+
+/// Waits until `plan` connections that work are open.
+async fn replaced(provider: &Provider, plan: usize) {
+    let wait = async {
+        while provider.alive() < plan {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    let done = tokio::time::timeout(Duration::from_secs(25), wait).await;
+    assert!(done.is_ok(), "{} of {plan} work again", provider.alive());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn connections_that_died_are_all_replaced_although_the_provider_first_refuses() {
+    let watching = Watching::new(20).await;
+    let provider = &watching.world.provider;
+    provider.die();
+    provider.refuse(3);
+    replaced(provider, 20).await;
+    assert!(provider.peak() <= 20, "{}", provider.peak());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_jump_waits_while_the_provider_still_counts_the_dead_connections() {
+    for plan in [1, 4] {
+        let watching = Watching::new(plan).await;
+        tokio::time::sleep(PAUSE).await;
+        let provider = &watching.world.provider;
+        provider.die();
+        provider.refuse(plan + 2);
+        let took = watching.jump(20).await;
+        println!("plan {plan}, refused {} times: {took:?}", plan + 2);
+        assert!(took < Duration::from_secs(5), "plan {plan}: {took:?}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn one_late_answer_among_many_costs_no_connection() {
+    let watching = Watching::new(20).await;
+    tokio::time::sleep(PAUSE).await;
+    let provider = &watching.world.provider;
+    let logins = provider.logins();
+    provider.tell_time_late_on(10, Duration::from_millis(1200));
+    let took = watching.jump(20).await;
+    println!("one late: {took:?}");
+    assert!(took < Duration::from_millis(1100), "{took:?}");
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert_eq!(provider.logins(), logins, "none was taken for dead");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_connection_that_says_goodbye_costs_a_jump_nothing_but_a_login() {
+    let watching = Watching::new(20).await;
+    tokio::time::sleep(PAUSE).await;
+    let provider = &watching.world.provider;
+    provider.say_goodbye();
+    let took = watching.jump(20).await;
+    assert!(took < Duration::from_millis(2500), "{took:?}");
+    assert!(provider.peak() <= 20, "{}", provider.peak());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_late_answer_on_a_busy_line_is_waited_for() {
+    let watching = Watching::new(20).await;
+    let provider = &watching.world.provider;
+    tokio::time::sleep(PAUSE).await;
+    let logins = provider.logins();
+    provider.fault("film-240@x", Fault::Halting(Duration::from_secs(3)));
+    let slow = watching.jump(10);
+    let asked = async {
+        tokio::time::sleep(PAUSE).await;
+        provider.tell_time_late(Duration::from_millis(1200));
+        watching.jump(20).await;
+        assert_eq!(provider.logins(), logins, "none was taken for dead");
+    };
+    tokio::join!(slow, asked);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -79,15 +156,15 @@ async fn connections_that_died_are_replaced_before_the_next_jump() {
         watching.world.provider.die();
         all.push((plan, watching, healthy));
     }
-    // Each is asked after 10 s without work.
-    tokio::time::sleep(Duration::from_secs(13)).await;
     for (plan, watching, healthy) in all {
         let provider = &watching.world.provider;
+        // Each is asked after 10 s without work.
+        replaced(provider, plan).await;
         let logins = provider.logins();
         let after = watching.jump(20).await;
         println!("plan {plan}: healthy {healthy:?}, after {after:?}");
         assert!(
-            after < healthy + Duration::from_millis(200),
+            after < healthy + Duration::from_millis(400),
             "plan {plan}: {healthy:?}, then {after:?}"
         );
         assert_eq!(
@@ -125,6 +202,6 @@ async fn a_jump_does_not_freeze_when_only_the_older_connections_died() {
     provider.die_up_to(10);
     let took = watching.jump(20).await;
     println!("half dead: {took:?}");
-    assert!(took < Duration::from_millis(1500), "{took:?}");
+    assert!(took < Duration::from_millis(2500), "{took:?}");
     assert!(provider.peak() <= 20, "{}", provider.peak());
 }

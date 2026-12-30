@@ -286,8 +286,14 @@ impl Link {
         self.ask.notify_one();
     }
 
-    pub(crate) fn trust(&self) {
-        self.doubted.store(false, Ordering::Relaxed);
+    /// It did not answer yet: it gets no work until it does.
+    pub(crate) fn suspect(&self) {
+        self.doubted.store(true, Ordering::Relaxed);
+    }
+
+    /// It answered. Returns whether it was doubted.
+    pub(crate) fn trust(&self) -> bool {
+        self.doubted.swap(false, Ordering::Relaxed)
     }
 
     pub(crate) fn is_doubted(&self) -> bool {
@@ -1004,6 +1010,8 @@ impl Connection {
 
     /// Reads the answer to [`ask_proof`](Self::ask_proof): any but a goodbye proves it alive, also "unknown command".
     pub(crate) async fn read_proof(&mut self) -> Result<(), Error> {
+        // After the question went out: sending ends it.
+        self.stream.tcp.confirm_at_once();
         match self.read_status().await? {
             400 => Err(self.unexpected(400)),
             _ => Ok(()),
