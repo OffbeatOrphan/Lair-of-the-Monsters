@@ -32,6 +32,18 @@ const LINE_AWAY: Duration = Duration::from_millis(900);
 /// Dead connections are replaced for this long, however often the provider refuses a new one.
 const REPLACE_FOR: Duration = Duration::from_secs(30);
 
+/// Connections in the free places are closed after this long without work: they are the ones known to be good right after
+/// the others were in doubt, and none is closed while it may be needed again at once.
+const GIVE_BACK_AFTER: Duration = Duration::from_secs(5);
+
+/// How many places of a plan of `plan` connections stay free: the dead keep theirs for up to 2 s, and the provider may
+/// count them longer, so what was asked of them needs a place of its own. A tenth, for each one kept free is speed not
+/// used, and so none of a plan under 10. At most 5: a jump needs no more until the dead are replaced.
+pub(crate) const fn free_places(plan: usize) -> usize {
+    let tenth = plan / 10;
+    if tenth < 5 { tenth } else { 5 }
+}
+
 /// What a pool knows of its connections' lives.
 #[derive(Debug, Default)]
 pub(crate) struct Proofs {
@@ -102,13 +114,13 @@ impl Proofs {
 
 impl State {
     /// Connection `id` is dead: it gets no more work.
-    fn found_dead(&mut self, id: u32, asked: u64) {
+    fn found_dead(&mut self, id: u32, asked: u64, plan: usize) {
         let proofs = &mut self.proofs;
         if proofs.died == 0 {
             proofs.first = asked;
         }
         proofs.died += 1;
-        let there_were = self.live() + self.connecting;
+        let there_were = (self.live() + self.connecting).min(plan - free_places(plan));
         self.proofs.wanted = self.proofs.wanted.max(there_were);
         self.proofs.wanted_until = now_ns() + u64::try_from(REPLACE_FOR.as_nanos()).unwrap_or(0);
         self.workers.retain(|w| w.link.id != id);
@@ -128,6 +140,41 @@ impl State {
             {
                 w.link.doubt();
             }
+        }
+    }
+
+    /// Whether each connection there is is silent, or was not heard since another one died.
+    fn all_in_doubt(&self) -> bool {
+        !self.workers.is_empty() && self.workers.iter().all(|w| w.link.is_doubted())
+    }
+
+    /// How many connections may be open in a plan of `plan`: all but the free places, or with them for a request that
+    /// is a `rescue`, one whose connection died or is silent. While all are in doubt every request is.
+    pub(crate) fn may_open(&self, plan: usize, rescue: bool) -> usize {
+        let limit = self.limit(plan);
+        if rescue || self.all_in_doubt() {
+            limit
+        } else {
+            limit.min(plan - free_places(plan))
+        }
+    }
+
+    /// Lets go of connections in the free places that are not needed any more, the newest first: each says goodbye.
+    pub(crate) fn give_back(&mut self, plan: usize) {
+        if self.proofs.lacks() || self.workers.iter().any(|w| w.link.is_doubted()) {
+            return;
+        }
+        let surplus = (self.live() + self.connecting).saturating_sub(plan - free_places(plan));
+        for _ in 0..surplus {
+            let unused = |w: &crate::pool::Worker| {
+                w.load.load(Ordering::Relaxed) == 0 && w.link.idle_for() >= GIVE_BACK_AFTER
+            };
+            let Some(at) = self.workers.iter().rposition(unused) else {
+                return;
+            };
+            self.workers.remove(at);
+            // The provider may count it a while longer: its refusal then pauses nobody.
+            self.begin_recovery(1, crate::sim::Instant::now());
         }
     }
 
@@ -159,7 +206,11 @@ pub(crate) async fn prove(run: &mut WorkerRun, asked: u64) -> Result<(), Error> 
     let link = std::sync::Arc::clone(conn.link());
     let started = tokio::time::Instant::now();
     let wait = conn.proof_wait();
-    let early = slot.lock().proofs.early_wait(conn.round_trip());
+    let (early, newest) = {
+        let state = slot.lock();
+        let newest = state.workers.iter().map(|w| w.link.id).max();
+        (state.proofs.early_wait(conn.round_trip()), newest)
+    };
     let mut look = started + early.min(wait);
     let answer = {
         let mut read = std::pin::pin!(conn.read_proof());
@@ -178,16 +229,17 @@ pub(crate) async fn prove(run: &mut WorkerRun, asked: u64) -> Result<(), Error> 
             let state = slot.lock();
             let heard =
                 |w: &crate::pool::Worker| w.link.id != link.id && w.link.last_byte() > asked;
-            if !state.workers.iter().any(heard) {
-                if waited >= wait {
+            // One opened since then says that the line is whole, and so that this one is dead.
+            let old = |w: &&crate::pool::Worker| Some(w.link.id) <= newest;
+            if waited >= wait {
+                if !state.workers.iter().filter(old).any(heard) {
                     break Err(Error::Timeout);
                 }
-                if !state.has_room(config.max_connections) {
-                    // Too soon to call it dead. Whether another one is alive is known after an answer from it.
-                    state.doubt_idle(asked);
-                    look = look.min(started + wait);
-                    continue;
-                }
+            } else if !state.workers.iter().any(heard) && !state.has_new(config.max_connections) {
+                // Too soon to call it dead. Whether another one is alive is known after an answer from it.
+                state.doubt_idle(asked);
+                look = look.min(started + wait);
+                continue;
             }
             // It may only be late, but something else can be asked: what was asked of it is asked there.
             link.suspect();
@@ -213,7 +265,7 @@ pub(crate) async fn prove(run: &mut WorkerRun, asked: u64) -> Result<(), Error> 
                 slot.changed.notify_waiters();
             }
         }
-        Err(Error::Timeout) => state.found_dead(link.id, asked),
+        Err(Error::Timeout) => state.found_dead(link.id, asked, config.max_connections),
         Err(_) => {}
     }
     answer

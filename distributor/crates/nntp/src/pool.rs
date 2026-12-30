@@ -644,7 +644,7 @@ impl State {
     }
 
     /// Effective connection limit, regrowing one per [`THROTTLE_STEP`] after a throttle.
-    fn limit(&self, max: usize) -> usize {
+    pub(crate) fn limit(&self, max: usize) -> usize {
         self.throttle.map_or(max, |(limit, since)| {
             let steps = since.elapsed().as_secs() / THROTTLE_STEP.as_secs();
             limit
@@ -653,12 +653,13 @@ impl State {
         })
     }
 
-    /// Whether a new connection can be opened now, in a plan of `max`.
-    pub(crate) fn has_room(&self, max: usize) -> bool {
-        !self.closing
-            && self.total_occupied() < self.limit(max)
-            && self.held(self.slots).is_none()
-            && self.may_dial(Instant::now())
+    /// Whether a new connection is on its way, or can be opened now in a plan of `max`.
+    pub(crate) fn has_new(&self, max: usize) -> bool {
+        self.connecting > 0
+            || (!self.closing
+                && self.total_occupied() < self.limit(max)
+                && self.held(self.slots).is_none()
+                && self.may_dial(Instant::now()))
     }
 
     /// Whether the provider still counts connections that died, and so refuses new ones: soon over, and waited for.
@@ -1712,7 +1713,7 @@ impl Pool {
             let (reserved, probe, limited_by_retired) = if backoff || state.held(open).is_some() {
                 (0, None, false)
             } else {
-                let cap = self.limit(&state);
+                let cap = state.may_open(self.config.max_connections, false);
                 let want = connections.min(cap).saturating_sub(open);
                 state.reserve_dials_checked(want, cap, Instant::now())
             };
@@ -1742,10 +1743,15 @@ impl Pool {
         limited_by_retired
     }
 
-    /// Opens connections until there are as many as before some died, within the limit. Asked again and again: one time
-    /// may not be enough.
+    /// Opens connections until there are as many as before some died, but for the free places, and gives those back that
+    /// were used meanwhile. Asked again and again: one time may not be enough.
     pub(crate) async fn replace_dead(&self) {
-        let wanted = self.lock().wanted();
+        let wanted = {
+            let mut state = self.lock();
+            let wanted = state.wanted();
+            state.give_back(self.config.max_connections);
+            wanted
+        };
         if wanted > 0 {
             self.prewarm(wanted).await;
         }
@@ -2259,7 +2265,7 @@ impl Pool {
                 && state
                     .failed_at
                     .is_some_and(|at| at.elapsed() < CONNECT_BACKOFF);
-            state.total_occupied() < self.limit(&state)
+            state.total_occupied() < state.may_open(self.config.max_connections, false)
                 && !backed_off
                 && state.held(open).is_none()
                 && state.may_dial(Instant::now())
@@ -2565,6 +2571,8 @@ impl Pool {
                 charge = Some(reserved);
             }
             budget.start_attempt();
+            // Its connection died or is silent: it may use the free places of the plan.
+            let rescue = failed + unanswered > 0;
             let size = tag.probe.as_ref().map(|probe| probe.size);
             let weight = self.weight(size);
             let readahead_weight = self.readahead_weight(size, tag.ramping);
@@ -2603,7 +2611,7 @@ impl Pool {
             // window) before taking a global download permit, so they never starve
             // active streams while waiting.
             if let Some(fresh) = fresh
-                && let Err(failure) = self.wait_fresh_ready(fresh, budget.sync()).await
+                && let Err(failure) = self.wait_fresh_ready(fresh, budget.sync(), rescue).await
             {
                 return match attempt {
                     Some(attempt) => FetchOutcome::Finished(Err(failure), Some(attempt)),
@@ -2766,6 +2774,7 @@ impl Pool {
                     tag.stats.as_ref(),
                     bg_peer_ready,
                     held_shared,
+                    rescue,
                 )
                 .await
             {
@@ -2846,6 +2855,7 @@ impl Pool {
         &self,
         fresh: Fresh,
         deadline: Option<tokio::time::Instant>,
+        rescue: bool,
     ) -> Result<(), Failure> {
         let mut peer_wait_since: Option<tokio::time::Instant> = None;
         let peer_patience = PEER_CONNECT_PATIENCE.min(self.endpoint.timeout() / 2);
@@ -2864,7 +2874,7 @@ impl Pool {
                 }
                 state.drop_slept(&self.wall);
                 let open = state.slots;
-                let limit = self.limit(&state);
+                let limit = state.may_open(self.config.max_connections, rescue);
                 let held = state.held(open);
                 let dial = state.may_dial(Instant::now());
                 let spare = state.total_occupied() < limit && held.is_none() && dial;
@@ -2973,7 +2983,7 @@ impl Pool {
             None => AdmissionBudget::new(false, None, Duration::ZERO),
         };
         match self
-            .worker_with_budget(stream, fresh, &mut budget, None, None, None, None)
+            .worker_with_budget(stream, fresh, &mut budget, None, None, None, None, false)
             .await?
         {
             WorkerStep::Worker(worker) => Ok(worker),
@@ -2993,6 +3003,7 @@ impl Pool {
         stats: Option<&Arc<Stats>>,
         bg_peer_ready: Option<BgPeerReady<'_>>,
         held_shared: Option<(&Arc<Downloads>, usize)>,
+        rescue: bool,
     ) -> Result<WorkerStep, Failure> {
         let (mut impatient, mut first) = (false, true);
         let mut peer_wait_since: Option<tokio::time::Instant> = None;
@@ -3025,7 +3036,7 @@ impl Pool {
                 }
                 state.drop_slept(&self.wall);
                 let open = state.slots;
-                let limit = self.limit(&state);
+                let limit = state.may_open(self.config.max_connections, rescue);
                 let room = limit.saturating_sub(state.total_occupied());
                 let held = state.held(open);
                 let now_std = Instant::now();

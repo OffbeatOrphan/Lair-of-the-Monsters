@@ -56,7 +56,9 @@ What differs from upstream, all of it:
   elsewhere, when another one answers or the plan has room for a new one. The way is the shortest time a login step or
   `DATE` took on that connection, or what answers take now, if that is longer: the TCP connect's time is only the way to
   a proxy, where there is one. With no other way out it is waited for 0.5 s (longer for a far provider, at most 2 s), and
-  is closed then if no other one hears anything either. Else it is closed after 2 s. All of the change:
+  is closed then if no other one that was there before hears anything either. Else it is closed after 2 s. A tenth of the
+  plan, at most 5, stays free (`free_places` in `proof.rs`): only what was asked of a silent or dead connection may open a
+  new one there, and it is closed again after 5 s without work. All of the change:
   - `src/proof.rs` is ours. `src/lib.rs`: `mod proof;`.
   - `src/connection.rs`: `Connection::ask_proof`, `read_proof`, `proof_wait`, `answered_in`, `round_trip` and `login_step`
     (which `authenticate` uses), and its fields `connect` and `answer`; `pay` is
@@ -71,7 +73,9 @@ What differs from upstream, all of it:
     still counts the dead ones and none is left (`State::dead_still_count`, `State::next_try`), `blocked` says no, and `worker_with_budget` and
     `open_with_cancel` wait for the next try, not fail. `open_with_cancel` tells `proofs` how a connect ended, for the log.
     `RECOVERY_STEPS` begins at 0.1 s, not 0.25 s.
-    `Pool::replace_dead` and `State::has_room` are new, and what `proof.rs` needs is `pub(crate)`.
+    `State::may_open` (`proof.rs`) says how many may be open in `prewarm_inner`, `stream_ready`, `wait_fresh_ready` and
+    `worker_with_budget`, the last two with a new argument `rescue` from `fetch_inner`; the admission's limit is still the
+    whole plan. `Pool::replace_dead` and `State::has_new` are new, and what `proof.rs` needs is `pub(crate)`.
   - `src/client.rs`: `Client::replace_dead`. The reactor calls it every second while a film is open.
 - `vendor/simd-yenc/`: its `Cargo.lock`, `fuzz/`, `CHANGELOG.md` and `rust-toolchain.toml` are left out.
 - The workspace's own `Cargo.toml` is ours. Its `Cargo.lock` began as upstream's, so shared packages have the versions upstream tests.

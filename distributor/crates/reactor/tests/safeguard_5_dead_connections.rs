@@ -54,7 +54,7 @@ const PAUSE: Duration = Duration::from_millis(700);
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_jump_right_after_every_idle_connection_died_does_not_freeze() {
-    for plan in [1, 2, 4, 20, 100] {
+    for plan in [1, 2, 4, 10, 20, 100] {
         let watching = Watching::new(plan).await;
         tokio::time::sleep(PAUSE).await;
         let healthy = watching.jump(10).await;
@@ -86,7 +86,8 @@ async fn connections_that_died_are_all_replaced_although_the_provider_first_refu
     let provider = &watching.world.provider;
     provider.die();
     provider.refuse(3);
-    replaced(provider, 20).await;
+    // All but the free places, which opening ahead of need leaves.
+    replaced(provider, 18).await;
     assert!(provider.peak() <= 20, "{}", provider.peak());
 }
 
@@ -141,7 +142,22 @@ async fn a_late_answer_on_a_busy_line_is_waited_for() {
         tokio::time::sleep(PAUSE).await;
         provider.tell_time_late(Duration::from_millis(1200));
         watching.jump(20).await;
-        assert_eq!(provider.logins(), logins, "none was taken for dead");
+        // Until long after the late answers came, and after 2 s, when a silent one is closed.
+        let until = Instant::now() + Duration::from_millis(3500);
+        while Instant::now() < until {
+            // A login is counted before its connection is.
+            let all_open = async {
+                while provider.open() != provider.logins() {
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                }
+            };
+            let all_open = tokio::time::timeout(Duration::from_millis(300), all_open).await;
+            let (open, all) = (provider.open(), provider.logins());
+            assert!(all_open.is_ok(), "none was taken for dead: {open} of {all}");
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert!(provider.logins() <= logins + 2, "only in the free places");
+        assert!(provider.peak() <= 20, "{}", provider.peak());
     };
     tokio::join!(slow, asked);
 }
@@ -149,17 +165,18 @@ async fn a_late_answer_on_a_busy_line_is_waited_for() {
 #[tokio::test(flavor = "multi_thread")]
 async fn connections_that_died_are_replaced_before_the_next_jump() {
     let mut all = Vec::new();
-    for plan in [4, 20, 100] {
+    // The plan, and what opening ahead of need opens of it: all but the free places.
+    for (plan, opened) in [(4, 4), (20, 18), (100, 95)] {
         let watching = Watching::new(plan).await;
         tokio::time::sleep(PAUSE).await;
         let healthy = watching.jump(10).await;
         watching.world.provider.die();
-        all.push((plan, watching, healthy));
+        all.push((plan, opened, watching, healthy));
     }
-    for (plan, watching, healthy) in all {
+    for (plan, opened, watching, healthy) in all {
         let provider = &watching.world.provider;
         // Each is asked after 10 s without work.
-        replaced(provider, plan).await;
+        replaced(provider, opened).await;
         let logins = provider.logins();
         let after = watching.jump(20).await;
         println!("plan {plan}: healthy {healthy:?}, after {after:?}");
@@ -172,7 +189,7 @@ async fn connections_that_died_are_replaced_before_the_next_jump() {
             logins,
             "plan {plan}: nothing left to open"
         );
-        assert_eq!(provider.open(), plan, "plan {plan}");
+        assert_eq!(provider.open(), opened, "plan {plan}");
         assert!(provider.peak() <= plan, "plan {plan}: {}", provider.peak());
     }
 }
@@ -283,4 +300,64 @@ async fn a_refused_login_is_tried_again_soon_but_not_over_and_over() {
     let tries = provider.logins() - logins;
     println!("tries in 5 s: {tries}");
     assert!((3..=9).contains(&tries), "{tries}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_few_places_of_the_plan_stay_free_for_replacing_the_dead() {
+    for (plan, opened) in [
+        (1, 1),
+        (4, 4),
+        (9, 9),
+        (10, 9),
+        (20, 18),
+        (50, 45),
+        (100, 95),
+    ] {
+        let watching = Watching::new(plan).await;
+        let provider = &watching.world.provider;
+        // More at once than all connections take.
+        tokio::join!(
+            watching.jump(10),
+            watching.jump(12),
+            watching.jump(14),
+            watching.jump(16),
+            watching.jump(18),
+        );
+        assert_eq!(provider.peak(), opened, "plan {plan}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn with_free_places_a_jump_after_every_connection_died_waits_for_no_half_second() {
+    for (plan, opened) in [(10, 9), (20, 18), (100, 95)] {
+        let watching = Watching::new(plan).await;
+        tokio::time::sleep(PAUSE).await;
+        let provider = &watching.world.provider;
+        provider.die();
+        let took = watching.jump(20).await;
+        println!("plan {plan}, all dead, free places: {took:?}");
+        // A tenth of a second and a login. It was 0.6 s.
+        assert!(took < Duration::from_millis(450), "plan {plan}: {took:?}");
+        // The dead ones are replaced, and the free places are free again for the next time.
+        replaced(provider, opened).await;
+        tokio::time::sleep(Duration::from_secs(8)).await;
+        assert_eq!(provider.alive(), opened, "plan {plan}");
+        assert!(provider.peak() <= plan, "plan {plan}: {}", provider.peak());
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_jump_does_not_pile_onto_the_one_connection_that_still_works() {
+    let watching = Watching::new(20).await;
+    tokio::time::sleep(PAUSE).await;
+    let provider = &watching.world.provider;
+    let logins = provider.logins();
+    provider.die_up_to(17);
+    let took = watching.jump(20).await;
+    println!("all but one dead: {took:?}");
+    assert!(took < Duration::from_millis(450), "{took:?}");
+    assert_eq!(provider.logins(), logins + 2, "the free places are used");
+    tokio::time::sleep(Duration::from_secs(9)).await;
+    assert_eq!(provider.alive(), 18, "the free places are given back");
+    assert!(provider.peak() <= 20, "{}", provider.peak());
 }
