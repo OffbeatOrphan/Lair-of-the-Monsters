@@ -2742,9 +2742,8 @@ class Update:
             return f'Codename: Kaiju {number} did not say whether it works.'
         if says.get('config') == 'lost':  # first: nothing else it says counts without them
             return f"Codename: Kaiju {number} does not have its settings: {one_line(says.get('configDetail', ''))}"
-        reactor = 'reactor' if 'reactor' in says else 'altmount'  # 0.9.4's word for the Yamata Reactor, read until 0.9.6
-        if says.get(reactor) != 'reached':
-            return f"Codename: Kaiju {number} can't stream: {one_line(says.get(f'{reactor}Detail', ''))}"
+        if says.get('reactor') != 'reached':  # 0.9.4 and older have another word for it, which no longer counts (ADR 0017)
+            return f"Codename: Kaiju {number} can't stream: {one_line(says.get('reactorDetail', ''))}"
         if says.get('provider') not in ('logged in', 'not set up'):
             return f"Codename: Kaiju {number} could not log in to the Usenet provider: {one_line(says.get('providerDetail', ''))}"
         return None
