@@ -5,6 +5,8 @@ use std::collections::BTreeSet;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
+use tokio::time::Instant;
+
 use crate::client::Provider;
 use crate::pool::{Pool, State, Worker};
 
@@ -12,8 +14,7 @@ use crate::pool::{Pool, State, Worker};
 /// a big plan to whoever comes next.
 pub const PLAYBACK_MOST: usize = 25;
 
-/// A busy connection that brought nothing for this long is slow. What is asked for ahead of need, and has to make do with the
-/// connections there are, is not put behind it: a reader may come to it first, and would wait for all that is before it.
+/// A busy connection that brought nothing for this long is slow, and a reader is not put behind it.
 const SILENT: Duration = Duration::from_millis(200);
 
 /// Splits `most` over providers with these plans, by their size, with never more in total. Each gets one while there are
@@ -66,13 +67,17 @@ impl State {
 
 impl Pool {
     /// Whether a film's request has to make do with the connections there are. One a reader waits for never has to, but
-    /// at a start: while most are still being opened, one of those is there as soon as another would be.
-    pub(crate) fn makes_do(&self, state: &State, waited_for: bool) -> bool {
+    /// at a start: while most are still being opened, one of those is there as soon as another would be. That is so until
+    /// `patience` is over, for a login may hang. A request that is a `rescue` counts none that is in doubt.
+    pub(crate) fn makes_do(&self, state: &State, patience: Option<Instant>, rescue: bool) -> bool {
         let live = state.live();
-        let starting = || {
-            state.connecting >= live.max(1) && !state.workers.iter().any(|w| w.link.is_doubted())
+        let starting = |until| {
+            Instant::now() < until
+                && state.connecting >= live.max(1)
+                && !state.workers.iter().any(|w| w.link.is_doubted())
         };
-        live + state.connecting >= self.playback_most && (!waited_for || starting())
+        (live + state.connecting).saturating_sub(state.replaceable(rescue)) >= self.playback_most
+            && patience.is_none_or(starting)
     }
 
     /// Closes connections without work until `keep` are open, those in doubt first; says how many are still too many.

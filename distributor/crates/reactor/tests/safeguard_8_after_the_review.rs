@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use serde_json::json;
-use stream_world::{Provider, World, same, until, video};
+use stream_world::{Fault, Provider, World, same, until, video};
 
 const PIECE: usize = 16 * 1024;
 /// The pieces one jump asks for.
@@ -25,7 +25,13 @@ struct House {
 impl House {
     /// A film, and a provider that keeps to a plan of `plan` and counts a closed connection for `still_counts` more.
     async fn new(plan: usize, still_counts: Duration) -> Self {
+        Self::far(plan, still_counts, Duration::ZERO).await
+    }
+
+    /// The same with a provider so far away.
+    async fn far(plan: usize, still_counts: Duration, each_way: Duration) -> Self {
         let world = World::new().await;
+        world.provider.far_away(each_way);
         world.provider.keep_to_plan(plan, still_counts);
         world
             .configure(json!({
@@ -52,12 +58,16 @@ impl House {
 
     /// Jumps to a part nothing was read of, and says how long all of it took.
     async fn jump(&self, to: usize) -> Duration {
-        let bytes = to * JUMP * PIECE..(to + 1) * JUMP * PIECE;
+        self.read(to * JUMP, JUMP).await
+    }
+
+    async fn read(&self, from: usize, pieces: usize) -> Duration {
+        let bytes = from * PIECE..(from + pieces) * PIECE;
         let started = Instant::now();
         let range = format!("{}-{}", bytes.start, bytes.end - 1);
         let got = self.world.part("film", &range).await;
         let took = started.elapsed();
-        assert_eq!(got.status, 206, "jump {to}, {took:?}: {}", got.json());
+        assert_eq!(got.status, 206, "piece {from}, {took:?}: {}", got.json());
         same(&got.body, &self.film[bytes], "the jump");
         took
     }
@@ -142,4 +152,90 @@ async fn after_a_trim_a_films_dead_connections_are_all_replaced() {
         provider.forgot_the_dead() && provider.open() >= PLAYBACK_MOST
     })
     .await;
+}
+
+/// Catches: what is read ahead and is not sent, because the answers before it are on their way for a while.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_far_provider_is_asked_ahead_on_a_small_plan() {
+    let there_and_back = Duration::from_millis(1000);
+    let house = House::far(4, Duration::ZERO, there_and_back / 2).await;
+    house.open(4).await;
+    let second = async {
+        tokio::time::sleep(there_and_back / 3).await;
+        house.read(200, 4).await
+    };
+    let (first, second) = tokio::join!(house.read(100, 4), second);
+    println!("four pieces on four connections: {first:?}, four more behind them: {second:?}");
+    // One way there and back; with the wait for the first four it was 1.7 s.
+    assert!(second < Duration::from_millis(1400), "{second:?}");
+}
+
+/// Catches: what is read ahead and goes back to the dying connections, for playback has its 25.
+#[tokio::test(flavor = "multi_thread")]
+async fn when_all_of_playbacks_connections_died_reading_ahead_opens_as_many() {
+    let house = House::far(100, Duration::ZERO, Duration::from_millis(20)).await;
+    let provider = house.provider();
+    house.open(PLAYBACK_MOST).await;
+    house.jump(1).await;
+    tokio::time::sleep(PAUSE).await;
+    let logins = provider.logins();
+    provider.die();
+    let started = Instant::now();
+    let reading = house.jump(3);
+    let opened = async {
+        // The dead are closed after half a second, and replaced then in any case.
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        provider.logins() - logins
+    };
+    let (took, opened) = tokio::join!(reading, opened);
+    println!(
+        "all 25 died: {took:?}, {opened} opened in 0.4 s, {:?}",
+        started.elapsed()
+    );
+    assert!(
+        (10..=PLAYBACK_MOST + 1).contains(&opened),
+        "{opened} opened"
+    );
+}
+
+/// Catches: a reader who waits for logins that never end, although the plan has room.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_reader_does_not_wait_for_playbacks_logins_that_hang() {
+    for there in [0, SPARE] {
+        let house = House::new(100, Duration::ZERO).await;
+        let provider = house.provider();
+        house.open(there).await;
+        // Those which are there are slow, and those on their way get no answer.
+        let hang: Vec<_> = (there + 1..=PLAYBACK_MOST).collect();
+        provider.fell(&hang);
+        for piece in 0..there {
+            let piece = format!("film-{piece}@x");
+            provider.fault(&piece, Fault::Late(Duration::from_secs(4)));
+        }
+        let app = house.world.app.clone();
+        let busy = tokio::spawn({
+            let app = app.clone();
+            async move { app.usenet.client().prewarm(PLAYBACK_MOST).await }
+        });
+        until("the logins hang", || provider.open() == PLAYBACK_MOST).await;
+        let (_, took) = tokio::join!(
+            async {
+                if there > 0 {
+                    let busy = house.read(0, there);
+                    let _ = tokio::time::timeout(Duration::from_secs(3), busy).await;
+                }
+            },
+            async {
+                tokio::time::sleep(Duration::from_millis(400)).await;
+                house.jump(3).await
+            }
+        );
+        busy.abort();
+        println!("{there} there, the other logins hang: {took:?}");
+        // Half a second for the logins, and one of its own.
+        assert!(
+            took < Duration::from_millis(1500),
+            "{there} there: {took:?}"
+        );
+    }
 }

@@ -3044,6 +3044,8 @@ impl Pool {
     ) -> Result<WorkerStep, Failure> {
         let (mut impatient, mut first, mut tired) = (false, true, false);
         let mut peer_wait_since: Option<tokio::time::Instant> = None;
+        // When a reader first waited here for the logins under way.
+        let mut reader_since: Option<tokio::time::Instant> = None;
         let peer_patience = PEER_CONNECT_PATIENCE.min(self.endpoint.timeout() / 2);
         let stall_age = STALL_SUSPECT_AGE
             .min(self.endpoint.timeout() / 2)
@@ -3066,7 +3068,7 @@ impl Pool {
             let fallback_armed = fresh.is_some_and(|f| now >= f.fallback_at);
             let mut changed = pin!(self.changed.notified());
             changed.as_mut().enable();
-            let (reserved, live, usable_live, rerun, defer_bg, held, peer_wake) = {
+            let (reserved, live, usable_live, rerun, defer_bg, held, peer_wake, logins_wake) = {
                 let mut state = self.lock();
                 if state.closing || self.retired.is_cancelled() {
                     return Err(Failure::Request(Error::Closed));
@@ -3085,7 +3087,10 @@ impl Pool {
                     .count();
                 let hold_headroom =
                     !stream && State::hold_background_headroom(limit, idle_count, room);
-                let makes_do = budget.film && self.makes_do(&state, deadline.is_some());
+                let patience = deadline
+                    .is_some()
+                    .then(|| *reader_since.get_or_insert(now) + state.proofs.login_patience());
+                let makes_do = budget.film && self.makes_do(&state, patience, rescue);
                 let spare = room > 0 && !hold_headroom && held.is_none() && dial && !makes_do;
                 let live = !state.workers.is_empty();
                 let dead_count = state.dead_still_count();
@@ -3124,8 +3129,6 @@ impl Pool {
                     .iter()
                     .enumerate()
                     .filter(|(_, worker)| !hold_headroom || worker.load.load(Ordering::Relaxed) > 0)
-                    // Ahead of need it waits in line rather than behind an article that is slow to come (`trim.rs`).
-                    .filter(|(_, w)| !makes_do || deadline.is_some() || !w.is_silent(pick_now))
                     .min_by_key(|&(i, w)| {
                         let load = w.load.load(Ordering::Relaxed);
                         let avoided = avoid_connection == Some(w.link.id);
@@ -3170,7 +3173,7 @@ impl Pool {
                             && avoid_connection != Some(w.link.id))
                             || (!is_fresh && (impatient || (!spare && state.connecting == 0)))
                             // A reader waits, and has to make do: not for a connection that may never be greeted.
-                            || (makes_do && deadline.is_some() && !w.is_silent(pick_now))
+                            || (makes_do && !is_fresh && deadline.is_some() && !w.is_silent(pick_now))
                             || (is_fresh
                                 && fallback_armed
                                 && fresh_fallback_candidate(w, n, avoid_connection, stall_age)
@@ -3252,6 +3255,8 @@ impl Pool {
                         && usable_live
                         && !hold_headroom);
                 let held = held.or_else(|| state.next_try());
+                // It opens its own then.
+                let logins_wake = patience.filter(|_| makes_do);
                 let defer_bg =
                     !stream && reserved.is_none() && !rerun && state.retired_occupied() > 0;
                 drop(state);
@@ -3264,6 +3269,7 @@ impl Pool {
                     defer_bg,
                     held,
                     peer_wake,
+                    logins_wake,
                 )
             };
             if rerun {
@@ -3289,18 +3295,15 @@ impl Pool {
                 // Connections died: this login may hang for the same reason, and once another one is tried.
                 let patience = self.lock().hurried_login(rescue);
                 if let Some(patience) = patience.filter(|_| !tired) {
-                    match tokio::time::timeout(patience, &mut open).await {
-                        Ok(opened) => {
-                            if let Some((tx, load, id)) = opened? {
-                                return Ok(WorkerStep::Worker((tx, load, 0, id)));
-                            }
+                    if let Ok(opened) = tokio::time::timeout(patience, &mut open).await {
+                        if let Some((tx, load, id)) = opened? {
+                            return Ok(WorkerStep::Worker((tx, load, 0, id)));
                         }
+                    } else {
                         // Joins the pool idle if it ever connects. Only one that hung counts: a refused one
                         // says nothing about the next.
-                        Err(_) => {
-                            tired = true;
-                            drop(tokio::spawn(open));
-                        }
+                        tired = true;
+                        tokio::spawn(open);
                     }
                     continue;
                 }
@@ -3407,6 +3410,7 @@ impl Pool {
                 held.map(crate::sim::deadline),
                 deadline,
                 peer_wake,
+                logins_wake,
                 fallback_wake,
                 bg_peer_wake,
             ]
