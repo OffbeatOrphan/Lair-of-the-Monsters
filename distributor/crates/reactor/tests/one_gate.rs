@@ -110,6 +110,25 @@ async fn a_copy_nobody_waits_for_may_be_slow() {
     assert_eq!(said.status, 200, "{}", said.json());
 }
 
+/// An upload that broke off: its last 2% are on no provider.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_copy_whose_end_is_missing_is_refused_long_before_the_last_question() {
+    let pieces = 5000;
+    let world = world(10.0).await;
+    let asked = posted(&world, pieces, "blocking");
+    for piece in pieces * 98 / 100..pieces {
+        world.provider.fault(&format!("film{piece}@x"), Fault::Gone);
+    }
+    let said = prepare(&world, &asked).await;
+    let missing = (422, "missing_articles".to_owned(), true);
+    assert_eq!(said.reason(), missing);
+    let questions = looked_for(&world).len();
+    assert!(
+        questions <= 300,
+        "{questions} questions before it was refused"
+    );
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn as_many_pieces_are_asked_for_as_the_gates_number_says() {
     let world = world(10.0).await;
