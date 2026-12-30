@@ -603,7 +603,7 @@ async fn a_press_beside_an_archive() {
     time_presses(Beside::Archive).await;
 }
 
-/// How long a Head start's Prepare takes with nothing beside it, measured as above. Until #1429 it was asked for as
+/// How long a Head start's Prepare takes with nothing beside it, measured as above. Until 0.9.6 it was asked for as
 /// `blocking`: compare the two lanes.
 async fn time_alone(what: &str, files: &[(String, Vec<u8>)], piece: usize) {
     for lane in ["blocking", "background"] {
