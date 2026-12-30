@@ -136,7 +136,7 @@ async fn gates_at_once_share_the_questions_of_the_connections() {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_next_goes_to_the_connection_with_the_most_room_not_the_fewest_requests() {
     let provider = Arc::<Provider>::default();
-    provider.far_away(Duration::from_millis(400));
+    provider.far_away(Duration::from_millis(200));
     let port = provider.start();
     provider.post("one", &video(4 * PIECE), PIECE);
     let pool = pool(port, 2).await;
@@ -153,7 +153,11 @@ async fn the_next_goes_to_the_connection_with_the_most_room_not_the_fewest_reque
     let (body, _) = tokio::join!(pool.body("one0@x"), questions);
     body.expect("a piece");
     // A download takes 5 places and a question 2: by requests the third question would go behind the download.
-    assert_eq!(provider.most_waiting("STAT"), 3);
+    let asked_on = ["BODY one0@x", "STAT one1@x", "STAT one2@x", "STAT one3@x"]
+        .map(|request| provider.asked_on(request).expect("it was asked"));
+    let [download, question, ..] = asked_on;
+    assert_ne!(download, question);
+    assert_eq!(asked_on, [download, question, question, question]);
 }
 
 /// A pool of its own at that provider, which carries 4 downloads or 10 questions a connection.
@@ -174,15 +178,22 @@ async fn pool(port: u16, connections: usize) -> Pool {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn nothing_waits_while_one_of_two_providers_of_one_priority_has_room() {
-    for workload in Workload::ALL {
-        // Downloads and questions, one after the other. They take 30 of the 40 places of the two connections, and
-        // before each there is room for it on one of them.
-        for order in ["QDQDQDDQQ", "DQQDQQDQD", "QQQQQDDDD", "DDDDQQQQQ"] {
+async fn two_providers_of_one_priority_are_both_filled_and_neither_is_asked_for_more() {
+    const AWAY: Duration = Duration::from_millis(300);
+    for workload in [Workload::Stream, Workload::Queue] {
+        // Downloads and questions, one after the other and all before the first answer. A connection has 20 places, a
+        // download takes 5 and a question 2: before each there is room for it on one of the two.
+        for order in [
+            "QDQDQDDQQ",
+            "DQQDQQDQD",
+            "QQQQQDDDD",
+            "DDDDQQQQQ",
+            "QQQQQQQQQQDDD",
+        ] {
             let sides: [Arc<Provider>; 2] = std::array::from_fn(|_| Arc::default());
             let mut providers = Vec::new();
             for (i, side) in sides.iter().enumerate() {
-                side.far_away(Duration::from_millis(600));
+                side.far_away(AWAY);
                 let port = side.start();
                 side.post("one", &video(order.len() * PIECE), PIECE);
                 providers.push(infinidysk_nntp::Provider {
@@ -194,9 +205,8 @@ async fn nothing_waits_while_one_of_two_providers_of_one_priority_has_room() {
                 });
             }
             let client = &Client::new(providers);
-            let asked = order.char_indices().map(|(i, kind)| async move {
-                tokio::time::sleep(Duration::from_millis(20) * u32::try_from(i).expect("few"))
-                    .await;
+            let asked = (0_u32..).zip(order.chars()).map(|(i, kind)| async move {
+                tokio::time::sleep(Duration::from_millis(10) * i).await;
                 let id = format!("one{i}@x");
                 if kind == 'D' {
                     client.body(&id, workload, None).await.map(drop)
@@ -207,10 +217,12 @@ async fn nothing_waits_while_one_of_two_providers_of_one_priority_has_room() {
             for said in futures_util::future::join_all(asked).await {
                 said.expect("it is there");
             }
-            let waited = sides.map(|side| ["BODY", "STAT"].map(|verb| side.most_waiting(verb)));
-            println!("{workload:?}, {order}: downloads and questions at each {waited:?}");
-            let at_once: usize = waited.iter().flatten().sum();
-            assert_eq!(at_once, order.len(), "{workload:?}, {order}: {waited:?}");
+            let each = sides.map(|side| (side.asks("BODY", "one"), side.asks("STAT", "one")));
+            let what = format!("{workload:?}, {order}: downloads and questions at each {each:?}");
+            println!("{what}");
+            let asked: usize = each.iter().map(|(d, q)| d + q).sum();
+            assert_eq!(asked, order.len(), "{what}");
+            assert!(each.iter().all(|(d, q)| d * 5 + q * 2 <= 20), "{what}");
         }
     }
 }

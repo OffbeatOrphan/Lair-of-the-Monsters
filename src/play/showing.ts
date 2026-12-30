@@ -39,7 +39,8 @@ export class Showing {
   private delivered?: { source: string; ci: number };
   private over = false;
   private renew = false;
-  private following = false;
+  /** When it answered with the self-redirect its player has not followed yet. */
+  private redirectedAt?: number;
   private readonly open = new Set<object>();
   touchedAt = Date.now();
 
@@ -48,14 +49,15 @@ export class Showing {
   opened(request: object, { fresh, ci, clicked }: { fresh: boolean; ci: number; clicked?: string }): void {
     if (!this.known && ci > 0 && clicked) this.leftOut.add(clicked);
     this.known = true;
-    if (this.following && Date.now() - this.touchedAt > FOLLOW_MS) this.over = true;
+    if (this.strayed) this.over = true;
     if (!fresh) this.renew = false;
     else if (this.over) this.renew = true;
     if (!fresh && this.delivered && ci > this.delivered.ci) {
       this.leftOut.add(this.delivered.source);
       this.delivered = undefined;
     }
-    this.over = this.following = false;
+    this.over = false;
+    this.redirectedAt = undefined;
     this.open.add(request);
     this.touchedAt = Date.now();
   }
@@ -72,6 +74,10 @@ export class Showing {
 
   /** An Ambush begins it: a new showing when the last one is over. */
   ambushed(): void {
+    if (this.strayed) {
+      this.over = true;
+      this.redirectedAt = undefined;
+    }
     if (this.over) this.renew = true;
     this.over = false;
     this.begin();
@@ -80,7 +86,7 @@ export class Showing {
   /** The request answers with a self-redirect: its player comes back. */
   redirected(request: object): void {
     this.open.delete(request);
-    this.following = true;
+    this.redirectedAt = Date.now();
     this.touchedAt = Date.now();
   }
 
@@ -97,13 +103,15 @@ export class Showing {
   /** The request's connection closed. True when the player left with it: it had no answer, and no other request of the
    *  showing is open or to come. */
   closed(request: object): boolean {
-    if (!this.open.delete(request) || this.open.size > 0 || this.following) return false;
+    if (!this.open.delete(request) || this.open.size > 0 || this.redirectedAt !== undefined) return false;
     this.over = true;
     return true;
   }
 
   get idle(): boolean { return this.open.size === 0; }
-  get waitedOn(): boolean { return !this.idle || (this.following && Date.now() - this.touchedAt <= FOLLOW_MS); }
+  get waitedOn(): boolean { return !this.idle || (this.redirectedAt !== undefined && !this.strayed); }
+  /** Its player was to come back and has not: it left between two requests. Not by `touchedAt`, which any look renews. */
+  private get strayed(): boolean { return this.redirectedAt !== undefined && Date.now() - this.redirectedAt > FOLLOW_MS; }
 }
 
 const showings = new Map<string, Showing>();

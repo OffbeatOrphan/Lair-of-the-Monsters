@@ -3,6 +3,7 @@
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/walk-showing.test.ts
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { isWaitedOn, showingOf } from '../../src/play/showing.ts';
 import { Walk, WalkLimits, WALK_MAX_GRABS, type WalkOptions } from '../../src/play/walk.ts';
 
 const walkOf = (more: Partial<WalkOptions> = {}) => new Walk({
@@ -84,4 +85,56 @@ test('the clicked Source is slow and every other one fails: the hunt ends with n
   const ended = walk.on({ type: 'checked', index: 1, verdict: 'blocked' });
   assert.deepEqual(ended.filter(d => d.type === 'settleNone'), [{ type: 'settleNone', end: 'ran-out' }]);
   assert.equal(ended.some(d => d.type === 'cancel'), false, 'the clicked one is not cancelled');
+});
+
+const MINUTE = 60_000;
+/** A press that used one download and was answered with a self-redirect, and the showing it belongs to. */
+const redirected = (key: string) => {
+  const showing = showingOf(key);
+  const request = {};
+  showing.opened(request, { fresh: true, ci: 0 });
+  showing.begin();
+  showing.limits.grab();
+  showing.redirected(request);
+};
+
+test('a player that did not follow its self-redirect for 10 minutes has left: the next press has new limits', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  for (const [minutes, grabs] of [[9, 1], [11, 0]] as const) {
+    const key = `press after ${minutes}`;
+    redirected(key);
+    t.mock.timers.tick(minutes * MINUTE);
+    const showing = showingOf(key);
+    showing.opened({}, { fresh: true, ci: 0 });
+    showing.begin();
+    assert.equal(showing.limits.grabCount, grabs, key);
+  }
+});
+
+test('a player that follows its self-redirect late goes on with the limits it had', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  redirected('late');
+  t.mock.timers.tick(11 * MINUTE);
+  const showing = showingOf('late');
+  showing.opened({}, { fresh: false, ci: 0 });
+  showing.begin();
+  assert.equal(showing.limits.grabCount, 1);
+});
+
+test('an Ambush keeps no press waiting whose player left, and has new limits, which the next press goes on with', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  redirected('ambush');
+  t.mock.timers.tick(6 * MINUTE);
+  showingOf('ambush').ambushed();
+  assert.equal(isWaitedOn('ambush'), true, 'its player may still come');
+  assert.equal(showingOf('ambush').limits.grabCount, 1);
+  t.mock.timers.tick(5 * MINUTE);
+  assert.equal(isWaitedOn('ambush'), false, '11 minutes after the self-redirect');
+  const showing = showingOf('ambush');
+  showing.ambushed();
+  assert.equal(showing.limits.grabCount, 0);
+  showing.limits.grab();
+  showing.opened({}, { fresh: true, ci: 0 });
+  showing.begin();
+  assert.equal(showing.limits.grabCount, 1);
 });
