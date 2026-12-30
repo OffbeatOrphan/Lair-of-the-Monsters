@@ -269,7 +269,7 @@ A Source whose RAR parts are named only by numbers that do not match their real 
 _Avoid_: obfuscated release (obfuscated names can still be in order), broken RAR, shuffled parts
 
 **Prepare**:
-The Backend's work on one Source before its video can play: finding which file is the video and where its bytes lie, and that enough of its articles are at the provider. Since 0.9.0 the Yamata Reactor does it in one go: it puts the volumes of a RAR4, RAR5 or 7z set in order (a scrambled RAR set's by their own headers, a 7z's by the numbers in their names), joins a video cut into plain pieces (`.mkv.001`, `.002` …) end to end, and decrypts (AES) what a password opens. It unpacks nothing and changes no NZB. Which kinds pass is ADR 0009's. In the code: `POST /v1/prepare` (`distributor/crates/reactor/src/prepare.rs`).
+The Backend's work on one Source before its video can play: finding which file is the video and where its bytes lie, and that enough of its articles are at the provider. Since 0.9.0 the Yamata Reactor does it in one go: it puts the volumes of a RAR4, RAR5 or 7z set in order (a scrambled RAR set's by their own headers, a 7z's by the numbers in their names), joins a video cut into plain pieces (`.mkv.001`, `.002` …) end to end, and decrypts (AES) what a password opens. Of a set in its normal order it opens a few parts only since 0.9.6 and works out where the others lie; every part is opened when that does not come out to the byte. It unpacks nothing and changes no NZB. Which kinds pass is ADR 0009's. In the code: `POST /v1/prepare` (`distributor/crates/reactor/src/prepare.rs`).
 _Avoid_: import (AltMount's word), mount, unpack
 
 **Unscramble**:
