@@ -148,6 +148,22 @@ fn a_config_is_taken_whole_or_refused_without_repeating_a_value() {
 }
 
 #[test]
+fn the_health_says_how_many_connections_playback_opens() {
+    let p = Program::start();
+    for (plan, playback) in [(5, 5), (20, 12), (60, 30), (200, 50)] {
+        let mut one = spec(119, "a");
+        one["connections"] = plan.into();
+        let config = json!({"providers": [one]}).to_string();
+        assert_eq!(p.ask("POST", "/v1/config", &config).0, 200);
+        let pool = &p.ask("GET", "/v1/health", "").1["pool"];
+        assert_eq!(
+            (&pool["plan"], &pool["playback"]),
+            (&plan.into(), &playback.into())
+        );
+    }
+}
+
+#[test]
 fn a_login_is_tried_for_real() {
     let provider = provider::start(provider::Rules::default());
     let p = Program::start();

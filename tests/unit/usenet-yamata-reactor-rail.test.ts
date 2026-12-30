@@ -186,7 +186,7 @@ async function withRoutes(state: ReactorState, run: (call: (method: string, path
 const REACTOR = { httpStatus: 200, backend: 'kaiju' } as const;
 
 test('GET /api/usenet/reactor names the Reactor and its health, and the rail turns on with them', async () => {
-  await withRoutes({ ...REACTOR, ok: true, message: 'ready', reactor: { configured: true, open: 8, busy: 2, plan: 20, playing: 1, loginError: '' } }, async call => {
+  await withRoutes({ ...REACTOR, ok: true, message: 'ready', reactor: { configured: true, open: 8, busy: 2, plan: 20, playback: 12, playing: 1, loginError: '' } }, async call => {
     const engine = await call('GET', '/api/usenet/reactor');
     assert.equal(isYamataReactorBackend(engine), true);
     const rail = deriveYamataReactorRailView({ engine });

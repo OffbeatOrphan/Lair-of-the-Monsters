@@ -85,6 +85,7 @@ export interface ReactorLimits {
 
 export interface ReactorPoolHealth {
   plan: number;
+  playback: number;
   open: number;
   busy: number;
   login_error?: string;
@@ -677,6 +678,7 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
       configured: raw.configured,
       pool: {
         plan: typeof pool.plan === 'number' ? pool.plan : 0,
+        playback: typeof pool.playback === 'number' ? pool.playback : 0,
         open: typeof pool.open === 'number' ? pool.open : 0,
         busy: typeof pool.busy === 'number' ? pool.busy : 0,
         ...(typeof pool.login_error === 'string' && pool.login_error ? { login_error: redact(pool.login_error) } : {}),
@@ -706,6 +708,7 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
       open: h.pool.open,
       busy: h.pool.busy,
       plan: h.pool.plan,
+      playback: h.pool.playback,
       playing,
       loginError: h.pool.login_error ?? '',
     };

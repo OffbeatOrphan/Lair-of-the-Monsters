@@ -209,6 +209,8 @@ pub struct Health {
 #[derive(Debug, Serialize)]
 pub struct PoolHealth {
     pub plan: usize,
+    /// So many of them playback may open, and the check of every piece before a press.
+    pub playback: usize,
     pub open: usize,
     pub busy: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
