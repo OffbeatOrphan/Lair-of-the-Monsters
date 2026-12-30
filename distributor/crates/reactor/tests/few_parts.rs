@@ -16,7 +16,7 @@ use base64::Engine as _;
 use cbc::cipher::block_padding::NoPadding;
 use cbc::cipher::{BlockModeEncrypt, KeyIvInit};
 use infinidysk_archive::crypt::{Kdf, Key};
-use reactor::gate::pick_sample;
+use reactor::gate::aim;
 use serde_json::{Value, json};
 use stream_world::{Answer, Fault, Provider, read, same, until, video};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -589,6 +589,18 @@ fn all(parts: usize) -> BTreeSet<usize> {
     (0..parts).collect()
 }
 
+/// The places in the whole post of the articles the gate asks for, when each holds `piece` bytes.
+fn gates(files: &Files, piece: usize) -> BTreeSet<usize> {
+    let mut end = 0;
+    let parts = files.iter().map(|(_, bytes)| {
+        let from = end;
+        end += bytes.len().div_ceil(piece);
+        from..end
+    });
+    let parts: Vec<_> = parts.collect();
+    aim(&parts, 300, 1).into_iter().collect()
+}
+
 // ---- the tests
 
 #[tokio::test(flavor = "multi_thread")]
@@ -934,13 +946,7 @@ async fn a_part_that_is_gone_is_found_before_the_film_plays() {
         let key = format!("{kind:?}");
         let (_, files, _) = kind.of(10);
         let asked = p.request(&key, &files, 3000);
-        let each = files[0].1.len().div_ceil(3000);
-        let all: Vec<usize> = (0..files.iter().map(|f| f.1.len().div_ceil(3000)).sum()).collect();
-        let gate = pick_sample(&all, 300);
-        // One whose first article the gate does not ask for.
-        let gone = (3..9)
-            .find(|part| !gate.contains(&(part * each)))
-            .expect("one of them");
+        let gone = 5;
         let first = format!("{}0@x", article(&key, gone));
         p.provider.fault(&first, Fault::Gone);
         let said = p.prepare(&asked).await;
@@ -967,8 +973,7 @@ async fn the_parts_nobody_opened_are_checked_piece_by_piece() {
         let (_, files, _) = kind.of(10);
         let pieces = |part: usize| files[part].1.len().div_ceil(EACH);
         let before = |part: usize| (0..part).map(pieces).sum::<usize>();
-        let all: Vec<usize> = (0..before(files.len())).collect();
-        let gate = pick_sample(&all, 300);
+        let gate = gates(&files, EACH);
         // One in the middle of a part nobody opens, and not among the gate's.
         let gone = (5..pieces(4) - 5)
             .find(|i| !gate.contains(&(before(4) + i)))
@@ -1077,8 +1082,7 @@ async fn a_rar4_part_whose_end_is_gone_is_found_before_the_film_plays() {
         let (_, files, _) = kind.of(10);
         let asked = p.request(&key, &files, 3000);
         let each = files[0].1.len().div_ceil(3000);
-        let all: Vec<usize> = (0..files.iter().map(|f| f.1.len().div_ceil(3000)).sum()).collect();
-        let gate = pick_sample(&all, 300);
+        let gate = gates(&files, 3000);
         // One whose last article the gate does not ask for.
         let gone = (3..9)
             .find(|part| !gate.contains(&(part * each + each - 1)))
