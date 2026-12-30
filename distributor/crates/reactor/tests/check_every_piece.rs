@@ -252,31 +252,64 @@ async fn a_prepare_in_the_middle_is_no_later() {
     assert!(beside <= alone + NO_LATER, "{alone:?} and {beside:?}");
 }
 
-/// How long a press waits for the film's first bytes beside the check of its other pieces, or without one.
-async fn press_beside(check: bool) -> Duration {
-    let world = world(100).await;
+/// What the check does when the press comes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Check {
+    Off,
+    Runs,
+    /// And one of the answers under way does not come, nor what stands behind it on its connection.
+    OneSlow,
+}
+
+/// How long a press waits for the film's first bytes, on a plan of so many connections.
+async fn press_beside(connections: usize, check: Check) -> Duration {
+    const SLOW: usize = 3000;
+    let world = world(connections).await;
     world.provider.far_away(Duration::from_millis(20));
     film(&world, "f", 30_000, Fault::None);
-    if check {
-        begin(&world, "f").await;
-    } else {
-        world.app.usenet.client().prewarm(SPARE).await;
+    let slow = format!("f-{SLOW}@x");
+    if check == Check::OneSlow {
+        world.provider.fault(&slow, Fault::Held);
+        world.provider.hold(true);
     }
-    tokio::time::sleep(Duration::from_millis(1000)).await;
+    if check == Check::Off {
+        world.app.usenet.client().prewarm(SPARE).await;
+    } else {
+        begin(&world, "f").await;
+    }
+    if check == Check::OneSlow {
+        until("the slow one", || world.provider.asks("STAT", &slow) > 0).await;
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    } else {
+        tokio::time::sleep(Duration::from_millis(1000)).await;
+    }
     let since = Instant::now();
     let mut player = world
         .open("GET", "/v1/stream/f?biome=b", "Range: bytes=0-\r\n", "")
         .await;
     read_some(&mut player, 1000).await;
-    since.elapsed()
+    let took = since.elapsed();
+    world.provider.hold(false);
+    took
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_press_while_it_runs_starts_as_soon() {
     let _alone = TIMED.write().await;
-    let (alone, beside) = (press_beside(false).await, press_beside(true).await);
-    println!("a press alone {alone:?}, while the check runs {beside:?}");
-    assert!(beside <= alone + NO_LATER, "{alone:?} and {beside:?}");
+    for connections in [100, 20, 4] {
+        let alone = press_beside(connections, Check::Off).await;
+        for (check, said) in [
+            (Check::Runs, "while the check runs"),
+            (Check::OneSlow, "with one slow answer"),
+        ] {
+            let beside = press_beside(connections, check).await;
+            println!("plan {connections}: a press alone {alone:?}, {said} {beside:?}");
+            assert!(
+                beside <= alone + NO_LATER,
+                "plan {connections}, {said}: {alone:?} and {beside:?}"
+            );
+        }
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
