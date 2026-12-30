@@ -13,6 +13,7 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import { AxeBuilder } from '@axe-core/playwright';
 import { REPO_ROOT } from './redirect-config.ts';
+import { SLOW_CLICK } from '../../src/play/timeoutDefaults.ts';
 
 const RELEASE = 'Neon.Horizon.2025.2160p.BluRay.REMUX.HEVC.HDR10+.TrueHD.Atmos-GALAXY';
 
@@ -238,11 +239,12 @@ test('How the list looks on Playback: preview, draft/save/discard, search, old l
     const seconds = clicking.getByRole('spinbutton', { name: 'Seconds to wait for a slow Source' });
     const play = async () => (await api('/api/config')).body.play;
     await takesOver.waitFor();
-    assert.deepEqual([await takesOver.isChecked(), await seconds.inputValue()], [true, '5'], 'as Codename: Kaiju comes');
-    await seconds.fill('51');
+    assert.deepEqual([await takesOver.isChecked(), await seconds.inputValue()], [true, String(SLOW_CLICK.defaultSeconds)], 'as Codename: Kaiju comes');
+    await clicking.getByText(`Default: ${SLOW_CLICK.defaultSeconds}. `).waitFor();
+    await seconds.fill(String(SLOW_CLICK.maxSeconds + 1));
     await clicking.getByRole('button', { name: 'Save' }).click();
-    await clicking.getByText('Must be a whole number from 0 to 50.').waitFor();
-    assert.equal((await play()).slowClickSeconds, 5, 'nothing saved');
+    await clicking.getByText(`Must be a whole number from 0 to ${SLOW_CLICK.maxSeconds}.`).waitFor();
+    assert.equal((await play()).slowClickSeconds, SLOW_CLICK.defaultSeconds, 'nothing saved');
     await seconds.fill('8');
     await clicking.getByRole('button', { name: 'Save' }).click();
     await clicking.getByRole('status').filter({ hasText: 'Saved' }).waitFor();

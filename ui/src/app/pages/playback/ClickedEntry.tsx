@@ -5,7 +5,8 @@ import { useState, type FormEvent } from 'react';
 import { row } from '@/components/layout';
 import { Button, FormFooter, StateLine, TextField, type SaveResult } from '@/components/form';
 import { cn } from '@/lib/utils';
-import { saveClickedFails, saveSlowClickSeconds, SLOW_CLICK_MAX_SECONDS, type Playback } from './api';
+import { saveClickedFails, saveSlowClickSeconds, type Playback } from './api';
+import { SLOW_CLICK } from './slowClick';
 
 const CHOICES: { value: Playback['clickedFails']; name: string; how: string }[] = [
   { value: 'pulse-hunt', name: 'Pulse Hunt takes over', how: 'Plays the Source Pulse Hunt has ready, or the next good one it finds' },
@@ -79,8 +80,8 @@ function SlowClick({ draft, setDraft, setPlayback }: SlowClickProps) {
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const seconds = draft.trim() === '' ? NaN : Number(draft);
-    if (!Number.isInteger(seconds) || seconds < 0 || seconds > SLOW_CLICK_MAX_SECONDS) {
-      setError(`Must be a whole number from 0 to ${SLOW_CLICK_MAX_SECONDS}.`);
+    if (!Number.isInteger(seconds) || seconds < 0 || seconds > SLOW_CLICK.maxSeconds) {
+      setError(`Must be a whole number from 0 to ${SLOW_CLICK.maxSeconds}.`);
       setResult({ phase: 'done', ok: false, text: 'Not saved' });
       return;
     }
@@ -101,7 +102,7 @@ function SlowClick({ draft, setDraft, setPlayback }: SlowClickProps) {
         type="number"
         inputMode="numeric"
         min={0}
-        max={SLOW_CLICK_MAX_SECONDS}
+        max={SLOW_CLICK.maxSeconds}
         step={1}
         className="max-w-40 tabular-nums"
         value={draft}
@@ -110,7 +111,7 @@ function SlowClick({ draft, setDraft, setPlayback }: SlowClickProps) {
           setError(undefined);
           if (result.phase === 'done') setResult({ phase: 'idle' });
         }}
-        hint="Default: 5. If the Source you clicked isn't ready by then, Pulse Hunt gets its next one ready beside it, and whichever is ready first plays. That uses more indexer downloads, and the one that plays can be a lesser copy. 0 waits only for the one you clicked."
+        hint={`Default: ${SLOW_CLICK.defaultSeconds}. If the Source you clicked isn't ready by then, Pulse Hunt gets its next one ready beside it, and whichever is ready first plays. That uses more indexer downloads, and the one that plays can be a lesser copy. 0 waits only for the one you clicked.`}
         error={error}
       />
       <FormFooter result={result} busyText="Saving…">
