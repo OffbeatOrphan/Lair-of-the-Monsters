@@ -509,7 +509,8 @@ async fn a_reader_with_many_late_pieces_opens_no_more_and_more() {
     }
     for (each, peak) in cases.join_all().await {
         assert!(
-            (PLAYBACK_MOST..=PLAYBACK_MOST + 2).contains(&peak),
+            // Besides the 2 second asks, the first ask of a reader that waits may open one. It was 37 and climbing.
+            (PLAYBACK_MOST..=30).contains(&peak),
             "one in {each} is late: {peak}"
         );
     }

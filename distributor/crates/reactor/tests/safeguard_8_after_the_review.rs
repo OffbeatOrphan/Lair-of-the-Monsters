@@ -239,3 +239,22 @@ async fn a_reader_does_not_wait_for_playbacks_logins_that_hang() {
         );
     }
 }
+
+/// Catches: a slow connection that is closed after half a second although another one, opened at the same time as it was
+/// asked, says that the line is whole. It has 2 s, as ever.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_slow_connection_is_not_closed_because_only_a_new_one_answers() {
+    let house = House::new(20, Duration::ZERO).await;
+    let provider = house.provider();
+    house.open(1).await;
+    let slow = provider.numbers();
+    assert_eq!(slow.len(), 1);
+    tokio::time::sleep(PAUSE).await;
+    provider.tell_time_late_on(slow[0], Duration::from_millis(1200));
+    // More pieces than one connection takes at once, so new ones are opened right away.
+    let took = house.jump(5).await;
+    tokio::time::sleep(Duration::from_millis(2500)).await;
+    let open = provider.numbers();
+    println!("jump {took:?}, slow {slow:?}, open {open:?}");
+    assert!(open.contains(&slow[0]), "it was only slow: {open:?}");
+}

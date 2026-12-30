@@ -221,12 +221,10 @@ pub(crate) async fn prove(run: &mut WorkerRun, asked: u64) -> Result<(), Error> 
     let link = std::sync::Arc::clone(conn.link());
     let started = tokio::time::Instant::now();
     let wait = conn.proof_wait();
-    let (early, newest) = {
-        let state = slot.lock();
-        let newest = state.workers.iter().map(|w| w.link.id).max();
-        (state.proofs.early_wait(conn.round_trip()), newest)
-    };
+    let early = slot.lock().proofs.early_wait(conn.round_trip());
     let mut look = started + early.min(wait);
+    // The newest one there was when something else was first asked.
+    let mut newest = None;
     let answer = {
         let mut read = std::pin::pin!(conn.read_proof());
         loop {
@@ -244,7 +242,10 @@ pub(crate) async fn prove(run: &mut WorkerRun, asked: u64) -> Result<(), Error> 
             let state = slot.lock();
             let heard =
                 |w: &crate::pool::Worker| w.link.id != link.id && w.link.last_byte() > asked;
-            // One opened since then says that the line is whole, and so that this one is dead.
+            let newest_now = || state.workers.iter().map(|w| w.link.id).max();
+            let newest = *newest.get_or_insert_with(newest_now);
+            // One opened since then, for what this one leaves unanswered, says nothing for it: it is as dead as when
+            // nothing else is asked.
             let old = |w: &&crate::pool::Worker| Some(w.link.id) <= newest;
             if waited >= wait {
                 if !state.workers.iter().filter(old).any(heard) {

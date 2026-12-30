@@ -56,7 +56,7 @@ What differs from upstream, all of it:
   elsewhere, when another one answers or the plan has room for a new one. The way is the shortest time a login step or
   `DATE` took on that connection, or what answers take now, if that is longer: the TCP connect's time is only the way to
   a proxy, where there is one. With no other way out it is waited for 0.5 s (longer for a far provider, at most 2 s), and
-  is closed then if no other one that was there before hears anything either. Else it is closed after 2 s. A tenth of the
+  is closed then if no other one that was there when something else was first asked hears anything either. Else it is closed after 2 s. A tenth of the
   plan, at most 5, stays free (`free_places` in `proof.rs`): only what was asked of a silent or dead connection may open a
   new one there, one for each silent one that still has its place. If those were only late, as many are closed again after
   5 s without work. All of the change:
