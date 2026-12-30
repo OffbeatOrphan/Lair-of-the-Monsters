@@ -17,15 +17,29 @@ const PIECE: usize = 8 * 1024;
 const GATE: usize = 750;
 /// The pieces that hold a film's first 256 KB.
 const START: usize = 32;
+/// The pieces of a film that is little more than its start, and one of them that the start does not need.
+const SMALL: usize = 40;
+const AFTER_START: &str = "film36@x";
 /// Two pieces the film's start does not need. The first was among the 300 that were asked for first, once; the other was not.
 const EARLY: &str = "film376@x";
 const LATER: &str = "film375@x";
 
 async fn world(slow_copy_sec: f64) -> World {
+    let settings = json!({"check_ahead": false, "slow_copy_sec": slow_copy_sec});
+    world_of(20, settings).await
+}
+
+/// More connections than a Prepare of a [`SMALL`] film asks questions, so that nothing stands in line behind an answer that
+/// is held back, and nothing is asked twice.
+async fn roomy_world() -> World {
+    let settings = json!({"check_ahead": false, "slow_copy_sec": 10.0, "retry_late_sec": 10.0});
+    world_of(100, settings).await
+}
+
+async fn world_of(connections: usize, settings: Value) -> World {
     let world = World::new().await;
     let provider = json!({"id": "one", "host": "127.0.0.1", "port": world.port(), "tls": false, "username": "u",
-                          "password": "p", "connections": 20});
-    let settings = json!({"check_ahead": false, "slow_copy_sec": slow_copy_sec});
+                          "password": "p", "connections": connections});
     world
         .configure(json!({"providers": [provider], "settings": settings}))
         .await;
@@ -110,10 +124,10 @@ async fn a_copy_that_is_slow_anywhere_is_given_up_and_is_not_bad() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_films_start_is_read_while_the_gate_still_waits_for_an_answer() {
-    let world = world(10.0).await;
-    let asked = posted(&world, GATE, "blocking");
+    let world = roomy_world().await;
+    let asked = posted(&world, SMALL, "blocking");
     let provider = &world.provider;
-    provider.fault(EARLY, Fault::Held);
+    provider.fault(AFTER_START, Fault::Held);
     provider.hold(true);
     let prepared = async {
         let said = prepare(&world, &asked).await;
@@ -134,9 +148,9 @@ async fn the_films_start_is_read_while_the_gate_still_waits_for_an_answer() {
 /// A copy with two faults: a piece is missing, and its start is no video's. The one that is known first ends both.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_gate_and_the_start_each_refuse_without_waiting_for_the_other() {
-    let mut disc = video(GATE * PIECE);
+    let mut disc = video(SMALL * PIECE);
     disc[0x8001..0x8006].copy_from_slice(b"CD001"); // where a disc image says that it is one
-    let noise = video(GATE * PIECE);
+    let noise = video(SMALL * PIECE);
     let bare = "d41d8cd98f00b204e9800998ecf8427e";
     let unsupported = "unsupported_archive";
     for (name, film, no_video) in [
@@ -148,9 +162,9 @@ async fn the_gate_and_the_start_each_refuse_without_waiting_for_the_other() {
             (Fault::GoneHeld, Fault::None, no_video),
             (Fault::Gone, Fault::Held, "missing_articles"),
         ] {
-            let world = world(10.0).await;
+            let world = roomy_world().await;
             let asked = posted_as(&world, name, film, "blocking");
-            world.provider.fault(EARLY, gone);
+            world.provider.fault(AFTER_START, gone);
             world.provider.fault("film3@x", held); // in the start
             world.provider.hold(true);
             let said = prepare(&world, &asked).await;

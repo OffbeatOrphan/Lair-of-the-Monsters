@@ -623,7 +623,7 @@ fn every_kind_of_post_gives_the_videos_own_bytes_and_says_its_kind() {
 #[test]
 fn the_videos_start_is_fetched_once() {
     const PIECE: usize = 30_000;
-    const BARE: &str = "d41d8cd98f00b204e9800998ecf8427e";
+    let bare = "d41d8cd98f00b204e9800998ecf8427e";
     let provider = Arc::<stream_world::Provider>::default();
     let port = provider.start();
     let p = Program::start(port, &json!({}));
@@ -634,12 +634,12 @@ fn the_videos_start_is_fetched_once() {
     });
     assert_eq!(p.ask("POST", "/v1/config", &config).0, 200);
     let film = film(PIECE * 30);
-    let whole = seven(BARE, &film);
+    let whole = seven(bare, &film);
     let split = whole.chunks(PIECE * 11).map(<[u8]>::to_vec).collect();
-    let rar5s = volumes(&film, film.len(), |c| rar5(Cut { name: BARE, ..c }, &[]));
-    let rar4s = volumes(&film, film.len(), |c| rar4(Cut { name: BARE, ..c }, None));
+    let rar5s = volumes(&film, film.len(), |c| rar5(Cut { name: bare, ..c }, &[]));
+    let rar4s = volumes(&film, film.len(), |c| rar4(Cut { name: bare, ..c }, None));
     let sets = [
-        ("loose", named(&[BARE], vec![film.clone()])),
+        ("loose", named(&[bare], vec![film.clone()])),
         ("rar5", named(&RAR5, rar5s)),
         ("rar4", named(&["f.rar", "f.r00", "f.r01"], rar4s)),
         ("7z", named(&["f.7z"], vec![whole])),
@@ -647,8 +647,8 @@ fn the_videos_start_is_fetched_once() {
             "7zsplit",
             named(&["f.7z.001", "f.7z.002", "f.7z.003"], split),
         ),
-        ("locked5", locked_as(BARE, &film, false)),
-        ("locked4", locked_as(BARE, &film, true)),
+        ("locked5", locked_as(bare, &film, false)),
+        ("locked4", locked_as(bare, &film, true)),
     ];
     for (key, files) in sets {
         let mut nzb = "<nzb>".to_owned();
