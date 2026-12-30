@@ -1,6 +1,6 @@
 // Which Source a hunt tries next, and when it asks the backup indexers: a list from the shared cache, a Release whose
-// indexer refused or took its link down until another indexer brings a copy, and the unsure odd names after every other
-// maybe. The app's own search, list, play route and hunt run; the indexers, the title services and the Yamata Reactor
+// indexer refused or took its link down until another indexer brings a copy, the unsure odd names after every other
+// maybe, and a dropped line, which crosses no indexer off (#1387). The app's own search, list, play route and hunt run; the indexers, the title services and the Yamata Reactor
 // are stand-ins. The release names are made up.
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/hunt-order-and-backups.test.ts
 import { after, beforeEach, mock, test } from 'node:test';
@@ -34,6 +34,8 @@ const { clearRegenerationGroups, getRegenerationGroup } = await import('../../sr
 const { forgetDeadSources } = await import('../../src/play/sourceMemory.ts');
 const { cacheNzbContent } = await import('../../src/health/nzbContentCache.ts');
 const { decodeTileEnvelope } = await import('../../src/play/redirectHelpers.ts');
+const { grabTimes } = await import('../../src/backends/nzbGrab.ts');
+const { lineTimes } = await import('../../src/indexers/lineDown.ts');
 
 const GB = 1_000_000_000;
 const servers: http.Server[] = [];
@@ -73,9 +75,9 @@ const interceptor = axios.interceptors.request.use((cfg: InternalAxiosRequestCon
 });
 
 interface Offered { title: string; size: number; /** Found by this search only: an odd name by the title's ID, a maybe by its name (an ID find the loose rule fits is sure). */ by?: 'id' | 'name' }
-interface IndexerSays { backup?: boolean; /** Its search answers wait for `release()`. */ held?: boolean; /** How it answers the grab of an NZB, when not with the NZB. */ grab?: (title: string) => number | undefined; /** These releases' NZBs wait for `releaseNzbs()`. */ heldNzbs?: string[] }
+interface IndexerSays { backup?: boolean; /** Its search answers wait for `release()`. */ held?: boolean; /** How it answers the grab of an NZB, when not with the NZB. */ grab?: (title: string) => number | undefined; /** These releases' NZBs wait for `releaseNzbs()`. */ heldNzbs?: string[]; /** The first grab gets no answer at all, or one that stops halfway. */ firstGrab?: 'silent' | 'stops' }
 /** An indexer that has `offered`. `grabbed`: the releases whose NZB it was asked for, in order. */
-async function makeIndexer(name: string, offered: Offered[], { backup = false, held = false, grab = () => undefined, heldNzbs = [] }: IndexerSays = {}) {
+async function makeIndexer(name: string, offered: Offered[], { backup = false, held = false, grab = () => undefined, heldNzbs = [], firstGrab }: IndexerSays = {}) {
   const grabbed: string[] = [], waiting: (() => void)[] = [], waitingNzbs: (() => void)[] = [];
   let asked = 0, holds = held, holdsNzbs = true;
   const base = await listen((req, res) => {
@@ -83,6 +85,7 @@ async function makeIndexer(name: string, offered: Offered[], { backup = false, h
     if (url.pathname.startsWith('/nzb/')) {
       const title = decodeURIComponent(url.pathname.slice('/nzb/'.length, -'.nzb'.length));
       grabbed.push(title);
+      if (firstGrab && grabbed.length === 1) { if (firstGrab === 'stops') res.writeHead(200).write('<?xml version="1.0"?><nzb'); return; }
       const status = grab(title);
       const send = () => status ? res.writeHead(status).end() : res.end(`<?xml version="1.0"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><file poster="p" date="1" subject="&quot;a.mkv&quot; yEnc (1/1)"><groups><group>g</group></groups><segments><segment bytes="100" number="1">${name}-${title}@x</segment></segments></file></nzb>`);
       if (holdsNzbs && heldNzbs.includes(title)) waitingNzbs.push(send); else send();
@@ -98,8 +101,12 @@ async function makeIndexer(name: string, offered: Offered[], { backup = false, h
     };
     if (holds) waiting.push(send); else send();
   });
+  const server = servers.at(-1)!, { port } = server.address() as AddressInfo;
   return {
     name, grabbed, get asked() { return asked; },
+    /** No connection to it is made any more, as when the line is down; `up()`: it is there again. */
+    down: () => new Promise<void>(done => { server.close(() => done()); server.closeAllConnections(); }),
+    up: () => new Promise<void>(done => server.listen(port, '127.0.0.1', done)),
     release() { holds = false; waiting.splice(0).forEach(send => send()); },
     releaseNzbs() { holdsNzbs = false; waitingNzbs.splice(0).forEach(send => send()); },
     entry: { name, url: `${base}/api`, apiKey: 'k', enabled: true, ...(backup ? { backup: true } : {}), caps: { version: 2, movieSearchParams: ['q', 'imdbid'], tvSearchParams: ['q'] } },
@@ -113,7 +120,7 @@ app.use('/stremio/:manifestKey/play', (_req, _res, next) => { playsAsked++; next
 app.use('/stremio/:manifestKey/play', createPlayStreamRoutes({ handleStream }));
 const base = await listen(app);
 
-const saved = { ...configData }, playDefaults = { ...config.play! };
+const saved = { ...configData }, playDefaults = { ...config.play! }, usualGrab = { ...grabTimes }, usualLine = { ...lineTimes };
 /** Sources hunted at once; no Ambush unless `ambush`: a hunt begins with a press. */
 const hunting = (candidateCount: number, ambush = false) => {
   process.env.PLAY_CANDIDATE_COUNT = String(candidateCount); // a tuning number: it works with the dev switch on
@@ -124,6 +131,8 @@ beforeEach(() => {
   clearRegenerationGroups();
   forgetDeadSources();
   reactorSays.clear();
+  Object.assign(grabTimes, usualGrab);
+  Object.assign(lineTimes, usualLine, { nextLookMs: 20 });
   Object.assign(configData, { searchConfig: { tmdbApiKey: 'test-tmdb-key' }, devDiagnostics: true, filters: { sortOrder: ['quality', 'videoTag', 'size', 'visualTag', 'audioTag'], enabledPriorities: { resolution: {} } } });
   hunting(1);
 });
@@ -693,5 +702,60 @@ for (const clicked of [false, true]) {
     const entries = await search(id, [main, backup]);
     assert.equal(await plays((clicked ? entryOf(entries, title) : entries[0]).url), title);
     assert.deepEqual([main.grabbed, backup.grabbed], [[title], [title]]);
+  });
+}
+
+// A dropped line (#1387). Both hunts: Pulse Hunt's Walk and a clicked entry's walk down the list.
+for (const [hunt, press] of [['Pulse Hunt', 0], ['a clicked entry', 1]] as const) {
+  test(`${hunt}: the line drops for a moment, so no indexer can be reached: none is crossed off, and the first Source plays once it is back`, async () => {
+    const { id, r } = film(`Dropped Line ${press}`);
+    const main = await makeIndexer('Main', offer([r('AAAA'), r('BBBB')]));
+    const other = await makeIndexer('Other', [{ title: r('CCCC'), size: 5 }]);
+    const entries = await search(id, [main, other]);
+    await Promise.all([main.down(), other.down()]);
+    const played = plays(entries[press].url);
+    await new Promise(done => setTimeout(done, 300));
+    await Promise.all([main.up(), other.up()]);
+    assert.equal(await played, r('AAAA'));
+    assert.deepEqual(main.grabbed, [r('AAAA')]);
+  });
+
+  test(`${hunt}: one indexer alone cannot be reached: it is skipped at once for the rest of the Walk, as ever`, async () => {
+    const { id, r } = film(`Single Outage ${press}`);
+    const main = await makeIndexer('Main', offer([r('AAAA'), r('BBBB')]));
+    const other = await makeIndexer('Other', [{ title: r('CCCC'), size: 5 }]);
+    const entries = await search(id, [main, other]);
+    await main.down();
+    const began = Date.now();
+    assert.equal(await plays(entries[press].url), r('CCCC'));
+    assert.ok(Date.now() - began < 5000, `no wait for a line that is there: ${Date.now() - began} ms`);
+    await main.up();
+  });
+
+  test(`${hunt}: a line that stays away ends in the failure video after one wait, not one for each Source`, async () => {
+    lineTimes.longestMs = 600;
+    const { id, r } = film(`Long Outage ${press}`);
+    const main = await makeIndexer('Main', offer([r('AAAA'), r('BBBB')]));
+    const others: Indexer[] = [];
+    for (const name of ['Two', 'Three', 'Four']) others.push(await makeIndexer(name, [{ title: r(`X${name}`), size: 5 - others.length }]));
+    const entries = await search(id, [main, ...others]);
+    await Promise.all([main, ...others].map(i => i.down()));
+    const began = Date.now();
+    assert.equal(await plays(entries[press].url), undefined);
+    const took = Date.now() - began;
+    assert.ok(took >= 500 && took < 1700, `one wait of 600 ms for 4 indexers: ${took} ms`);
+    await Promise.all([main, ...others].map(i => i.up()));
+  });
+
+  test(`${hunt}: a grab the dropped line swallowed is asked for once more; an NZB that stops halfway is not`, async () => {
+    Object.assign(grabTimes, { nzbMs: 300, againMs: 300 });
+    for (const [firstGrab, name, first] of [['silent', 'Swallowed Grab', true], ['stops', 'Halfway Grab', false]] as const) {
+      const { id, r } = film(`${name} ${press}`);
+      const main = await makeIndexer('Main', offer([r('AAAA'), r('BBBB')]), { firstGrab });
+      const other = await makeIndexer('Other', [{ title: r('CCCC'), size: 5 }]);
+      const entries = await search(id, [main, other]);
+      assert.equal(await plays(entries[press].url), first ? r('AAAA') : r('CCCC'), firstGrab);
+      assert.equal(main.grabbed.length, first ? 2 : 1, firstGrab);
+    }
   });
 }
