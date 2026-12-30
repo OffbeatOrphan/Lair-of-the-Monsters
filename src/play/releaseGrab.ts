@@ -1,6 +1,6 @@
 /**
  * A Release's NZB: which indexer it is fetched from, and the Walk's grab of it. One path for
- * The Play entry's Walk (playEntry.ts) and a clicked list entry's walk-on (streamHandler.ts), so both grab a Release alike.
+ * The Play entry's Walk (playEntry.ts) and a clicked list entry (streamHandler.ts), so both grab a Release alike.
  *
  * - The NZB is fetched from the indexer whose recent NZB downloads were fastest (Codename: Kaiju's stats), a tie going to
  *   the indexer listed first (`nzbOrder`).
@@ -103,8 +103,8 @@ export async function grabRelease(
       await walkGrab(s.nzbUrl, s.title, logPrefix, s.indexerName, stop);
       return { source: s, refused };
     } catch (err) {
-      // A stop: no other Source is tried.
-      if (stop?.aborted) throw err;
+      // A stop: no other Source is tried, but one found bad as it came is still marked.
+      if (stop?.aborted && !isSourceFailure(err)) throw err;
       last = err as Error;
       // The line stayed down for as long as it is waited for: none of its indexers is asked again in this Walk. A Source
       // on the other line (at home, or on the internet) still is.
@@ -114,6 +114,7 @@ export async function grabRelease(
       // Gone on this indexer: that Source's own mark, so the next play starts at another indexer, and a copy of the
       // Release found later on another indexer is not dead with it (a Release whose every Source is marked is).
       else remember({ source: s, play, dead: err, everyEpisode: true, linkOnly: true });
+      if (stop?.aborted) { passedBy = n < order.length - 1; break; }
       if (n < order.length - 1) console.log(`${logPrefix}↪️ ${s.indexerName}'s NZB not fetched (${(err as Error).message}): trying the Release's other Sources`);
     }
   }

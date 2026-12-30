@@ -97,8 +97,8 @@ export async function standInReactor(answer: (asked: PrepareAsked) => PrepareAns
 }
 
 /** Wait for what another event brings. */
-export async function until(done: () => boolean, what: string): Promise<void> {
-  const end = Date.now() + 5000;
+export async function until(done: () => boolean, what: string, limitMs = 5000): Promise<void> {
+  const end = Date.now() + limitMs;
   while (!done()) {
     if (Date.now() > end) throw new Error(`never happened: ${what}`);
     await new Promise(r => setImmediate(r)); // not a timer: a test may hold those

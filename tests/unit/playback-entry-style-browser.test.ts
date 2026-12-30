@@ -231,6 +231,38 @@ test('How the list looks on Playback: preview, draft/save/discard, search, old l
     assert.equal(await style('Compact').isChecked(), true);
     assert.equal(await section().getByText('Unsaved changes').count(), 0);
 
+    // 2b. A clicked list entry that fails, or is slow: both settings are for everyone, save at once or by their button,
+    // and the seconds are there only while Pulse Hunt takes over.
+    const clicking = page.getByRole('region', { name: 'Clicking a list entry' });
+    const takesOver = clicking.getByRole('radio', { name: /^Pulse Hunt takes over/ }), stop = clicking.getByRole('radio', { name: /^Stop/ });
+    const seconds = clicking.getByRole('spinbutton', { name: 'Seconds to wait for a slow Source' });
+    const play = async () => (await api('/api/config')).body.play;
+    await takesOver.waitFor();
+    assert.deepEqual([await takesOver.isChecked(), await seconds.inputValue()], [true, '5'], 'as Codename: Kaiju comes');
+    await seconds.fill('51');
+    await clicking.getByRole('button', { name: 'Save' }).click();
+    await clicking.getByText('Must be a whole number from 0 to 50.').waitFor();
+    assert.equal((await play()).slowClickSeconds, 5, 'nothing saved');
+    await seconds.fill('8');
+    await clicking.getByRole('button', { name: 'Save' }).click();
+    await clicking.getByRole('status').filter({ hasText: 'Saved' }).waitFor();
+    assert.equal((await play()).slowClickSeconds, 8);
+    await stop.click();
+    await clicking.getByRole('status').filter({ hasText: 'Saved' }).waitFor();
+    assert.deepEqual([(await play()).clickedFails, (await play()).slowClickSeconds], ['stop', 8]);
+    assert.equal(await seconds.count(), 0, 'with Stop there is nothing to prepare beside it');
+    await page.reload();
+    await stop.waitFor();
+    assert.equal(await stop.isChecked(), true, 'still Stop after a reload');
+    await page.route('**/api/settings', r => r.abort('connectionrefused'));
+    await takesOver.click();
+    await clicking.getByRole('status').filter({ hasText: 'Not saved' }).waitFor();
+    assert.equal(await stop.isChecked(), true, 'it shows what is saved');
+    await page.unroute('**/api/settings');
+    await takesOver.click();
+    await seconds.waitFor();
+    assert.deepEqual([await seconds.inputValue(), (await play()).clickedFails], ['8', 'pulse-hunt']);
+
     // 3. The Biomes page, in Results' place, does not have "How the list looks" or its preview.
     await page.goto(`${base}/results`);
     await page.getByRole('list', { name: 'Biomes' }).waitFor();
