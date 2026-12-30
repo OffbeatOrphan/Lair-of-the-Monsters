@@ -27,6 +27,7 @@ export interface UsenetEngineStatus {
 export interface YamataTuningSettings {
   piece_inflight: number;
   stat_inflight: number;
+  check_ahead_inflight: number;
   gate_threshold: number;
   slow_copy_sec: number;
   retry_late_sec: number;
@@ -80,6 +81,7 @@ export const HIDDEN_YAMATA_TUNING_KEYS = [
 export const YAMATA_TUNING_DEFAULTS: Readonly<YamataTuningSettings> = Object.freeze({
   piece_inflight: 4,
   stat_inflight: 10,
+  check_ahead_inflight: 500,
   gate_threshold: 750,
   slow_copy_sec: 4.5,
   retry_late_sec: 0.5,
@@ -110,6 +112,16 @@ export const YAMATA_TUNING_GROUPS: readonly YamataTuningGroupSpec[] = [
         integer: true,
         min: 1,
         max: 100,
+        step: 1,
+      },
+      {
+        key: 'check_ahead_inflight',
+        label: 'Check ahead before you press play',
+        hint: (d) =>
+          `Default: ${d.check_ahead_inflight} (4–1000). How many pieces of the copy that would play are checked at a time before you press play. Never more than your connections carry: 100 connections with 10 piece checks each allow 500, as half of them are for this. Higher finds missing pieces sooner; lower is gentler on your provider. While you watch it is always 4.`,
+        integer: true,
+        min: 4,
+        max: 1000,
         step: 1,
       },
     ],
@@ -201,6 +213,7 @@ export function pickYamataTuning(raw?: Partial<Record<string, unknown>> | null):
   return {
     piece_inflight: num('piece_inflight'),
     stat_inflight: num('stat_inflight'),
+    check_ahead_inflight: num('check_ahead_inflight'),
     gate_threshold: num('gate_threshold'),
     slow_copy_sec: num('slow_copy_sec'),
     retry_late_sec: num('retry_late_sec'),
@@ -250,6 +263,7 @@ export function toYamataTuningDraft(settings: Partial<YamataTuningSettings>): Ya
   return {
     piece_inflight: String(merged.piece_inflight),
     stat_inflight: String(merged.stat_inflight),
+    check_ahead_inflight: String(merged.check_ahead_inflight),
     gate_threshold: String(merged.gate_threshold),
     slow_copy_sec: String(merged.slow_copy_sec),
     retry_late_sec: String(merged.retry_late_sec),

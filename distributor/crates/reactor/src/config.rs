@@ -97,7 +97,7 @@ const fn background_of(plan: usize) -> usize {
 }
 
 /// How many connections' worth of requests nobody waits for the providers asked first take at once.
-fn background_connections(providers: &[ProviderSpec]) -> usize {
+pub(crate) fn background_connections(providers: &[ProviderSpec]) -> usize {
     let first = providers.iter().map(priority).min();
     providers
         .iter()
@@ -174,6 +174,7 @@ fn within<T: Copy + PartialOrd + std::fmt::Display>(
 fn check_settings(s: &Settings) -> Result<(), String> {
     within("piece_inflight", s.piece_inflight, 1, 20)?;
     within("stat_inflight", s.stat_inflight, 1, 100)?;
+    within("check_ahead_inflight", s.check_ahead_inflight, 4, 1000)?;
     within("gate_threshold", s.gate_threshold, 300, 2000)?;
     within("slow_copy_sec", s.slow_copy_sec, 1.0, 10.0)?;
     within("gate_wait_sec", s.gate_wait_sec, 1.0, 10.0)?;

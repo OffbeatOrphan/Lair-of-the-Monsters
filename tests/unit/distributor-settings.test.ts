@@ -84,6 +84,7 @@ test('GET returns the exact defaults', async () => {
     assert.deepEqual(res.json.settings, {
       piece_inflight: 4,
       stat_inflight: 10,
+      check_ahead_inflight: 500,
       gate_threshold: 750,
       slow_copy_sec: 4.5,
       gate_wait_sec: 2,
@@ -100,6 +101,7 @@ test('PUT valid settings saves to configData, persists to disk and calls configu
     const updated = {
       piece_inflight: 8,
       stat_inflight: 20,
+      check_ahead_inflight: 200,
       gate_threshold: 600,
       slow_copy_sec: 5.5,
       gate_wait_sec: 3,
@@ -136,6 +138,7 @@ test('PUT accepts both ends of every range', async () => {
     const lowBounds = {
       piece_inflight: 1,
       stat_inflight: 1,
+      check_ahead_inflight: 4,
       gate_threshold: 300,
       slow_copy_sec: 1,
       gate_wait_sec: 1,
@@ -151,6 +154,7 @@ test('PUT accepts both ends of every range', async () => {
     const highBounds = {
       piece_inflight: 20,
       stat_inflight: 100,
+      check_ahead_inflight: 1000,
       gate_threshold: 2000,
       slow_copy_sec: 10,
       gate_wait_sec: 10,
@@ -178,6 +182,9 @@ test('PUT rejects every out-of-range, cross-field, type, and unknown-key violati
     ['piece_inflight non-integer', { piece_inflight: 4.5 }],
     ['stat_inflight below 1', { stat_inflight: 0 }],
     ['stat_inflight above 100', { stat_inflight: 101 }],
+    ['check_ahead_inflight below 4', { check_ahead_inflight: 3 }],
+    ['check_ahead_inflight above 1000', { check_ahead_inflight: 1001 }],
+    ['check_ahead_inflight non-integer', { check_ahead_inflight: 4.5 }],
     ['gate_threshold below 300', { gate_threshold: 299 }],
     ['gate_threshold above 2000', { gate_threshold: 2001 }],
     ['the first step\'s number, which is gone', { send_threshold: 300 }],
@@ -279,7 +286,8 @@ test('going back to 0.9.5: it takes the settings this Version saved, with its ow
     const highest = { piece_inflight: 20, stat_inflight: 100, gate_threshold: 2000, slow_copy_sec: 10, gate_wait_sec: 10, retry_late_sec: 10, silent_provider_sec: 30, check_ahead: true, big_hole_pieces: 100 };
     for (const chosen of [lowest, highest, {}]) {
       configData.distributor = { settings: { send_threshold: 2000 } as Record<string, number> };
-      assert.equal((await call('PUT', '', chosen)).status, 200);
+      // It does not know the check before a press: what is saved of that harms nothing there.
+      assert.equal((await call('PUT', '', { ...chosen, check_ahead_inflight: 40 })).status, 200);
       const disk = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')).distributor.settings;
       const { effective } = v095.parseDistributorSettings({}, disk);
       assert.deepEqual(effective, { ...v095.DISTRIBUTOR_SETTINGS_DEFAULTS, ...chosen });
@@ -305,7 +313,7 @@ test('the numbers, their order and their defaults are those of the Yamata Reacto
   const line = fs.readFileSync(contract, 'utf8').split('\n').find(l => l.startsWith('- `settings`: '));
   assert.ok(line, `${contract} lists the settings`);
   const listed = [...line.matchAll(/`(\w+)` (true|false|\d+(?:\.\d+)?)(?=[,.])/g)].map(([, key, value]) => [key, JSON.parse(value)]);
-  assert.equal(listed.length, 9);
+  assert.equal(listed.length, 10);
   assert.deepEqual(listed, Object.entries(DISTRIBUTOR_SETTINGS_DEFAULTS));
   assert.deepEqual(listed.map(([key]) => key), [...DISTRIBUTOR_SETTINGS_KEYS]);
 });

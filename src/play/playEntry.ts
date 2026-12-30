@@ -28,6 +28,7 @@ import type { RegenerationCandidate, ReleaseSource, StreamData } from './types.j
 import type { PlayConfig } from '../types.js';
 import { formatBytes } from '../parsers/metadataParsers.js';
 import { hasBigHole, preparedAgain } from './playingFile.js';
+import { beginPieceCheck, endPieceChecks } from './pieceCheck.js';
 import { Walk, WALK_MAX_GRABS, NZB_WAIT_MS, huntReleaseKey, type WalkDecision, type WalkEvent } from './walk.js';
 import { isGemini } from './gemini.js';
 import { biomeOf, inHuntOrder } from './biomeHunt.js';
@@ -120,6 +121,7 @@ function loadSessionsFromDisk(): void {
         cleanupTimers.set(entry.sessionKey, setTimeout(() => {
           sessionPromises.delete(entry.sessionKey);
           cleanupTimers.delete(entry.sessionKey);
+          endPieceChecks(key => key === entry.sessionKey);
           saveSessionsToDisk();
         }, ms));
       }
@@ -190,6 +192,7 @@ export function clearResolvedSessions(): void {
     sessionPromises.delete(sessionKey);
     cleared++;
   }
+  endPieceChecks(key => !sessionPromises.has(key));
   forgetShowings(key => !activeSessions.has(key));
   if (cleared > 0) {
     console.log(`🧹 Cleared ${cleared} resolved Play entry session(s)`);
@@ -207,6 +210,7 @@ export function cancelAllPlayEntryWalks(): void {
     run.all.abort();
   }
   activeSessions.clear();
+  endPieceChecks(() => true);
   forgetShowings();
   for (const [, timer] of cleanupTimers) {
     clearTimeout(timer);
@@ -237,6 +241,7 @@ const presses = new Map<string, AbortController>();
  * session stays). Another profile's Walks go on: a list on one screen never slows another's.
  */
 export function listAsked(manifestKey: string, sessionKey: string): void {
+  endPieceChecks(key => key !== sessionKey && sessionOfProfile(key, manifestKey));
   for (const [key, run] of activeSessions) {
     if (key === sessionKey || !sessionOfProfile(key, manifestKey)) continue;
     const played = sessionPromises.get(key)?.resolvedData !== undefined;
@@ -283,6 +288,7 @@ export function dropSession(sessionKey: string): void {
   if (timer) clearTimeout(timer);
   cleanupTimers.delete(sessionKey);
   sessionPromises.delete(sessionKey);
+  endPieceChecks(key => key === sessionKey);
   saveSessionsToDisk();
 }
 
@@ -290,6 +296,7 @@ export function dropSession(sessionKey: string): void {
  *  forgotten, so nothing is served from them under the old key. */
 export function endProfileSessions(manifestKey: string): void {
   for (const [key, run] of activeSessions) if (sessionOfProfile(key, manifestKey)) run.all.abort();
+  endPieceChecks(key => sessionOfProfile(key, manifestKey));
   for (const key of [...sessionPromises.keys()]) {
     if (!sessionOfProfile(key, manifestKey)) continue;
     sessionPromises.get(key)?.reject(new Error('Play entry cancelled'));
@@ -313,6 +320,12 @@ function noHuntFor(play: PlayContext): boolean {
   return true;
 }
 
+/** Has every piece of the session's video checked: it is the one that would play. */
+function checkPieces(sessionKey: string, { resolvedData, hunt }: DeferredStream): void {
+  if (!resolvedData?.videoPath || hasBigHole(resolvedData.videoPath)) return;
+  beginPieceCheck(sessionKey, resolvedData.videoPath, { title: resolvedData.sourceTitle ?? '', indexer: hunt?.source.indexerName });
+}
+
 /**
  * Ambush: a title's stream list was asked for, so the Play entry's check and prepare begin now in the
  * background (listAsked has stopped the one before). A title whose Play entry already runs or is done keeps that
@@ -320,7 +333,10 @@ function noHuntFor(play: PlayContext): boolean {
  * its new ones join the Walk when they come. `looks`: those that had come at each look just after the list.
  */
 export function headStart(play: PlayContext, candidates: RegenerationCandidate[], settings: PlayConfig, more?: Promise<RegenerationCandidate[]>, looks?: Promise<RegenerationCandidate[]>[]): void {
-  if ((candidates.length === 0 && !more) || sessionPromises.has(play.sessionKey)) return;
+  const has = sessionPromises.get(play.sessionKey);
+  // Its video is still the one that would play: the check of its pieces, ended by another title's list, goes on.
+  if (has?.resolvedData) checkPieces(play.sessionKey, has);
+  if ((candidates.length === 0 && !more) || has) return;
   if (noHuntFor(play)) return;
   console.log(`▶️ Play entry [${play.sessionKey}] Ambush: checking its Sources before a press${more ? ' (more to come from a slower indexer)' : ''}`);
   const showing = showingOf(play.sessionKey);
@@ -763,6 +779,7 @@ export async function playEntryFromCandidates(
             console.log(`${tag} ✅ Resolved in ${seconds()}s — ${named(c.title)} [${played(d.index).indexerName}]`);
             sessionResolve(runOf(d.index).video!, c.title);
           }
+          checkPieces(sessionKey, deferred);
           return;
         }
         case 'backup': {
@@ -937,6 +954,7 @@ export async function playEntryFromCandidates(
       const timer = setTimeout(() => {
         sessionPromises.delete(sessionKey);
         cleanupTimers.delete(sessionKey);
+        endPieceChecks(key => key === sessionKey);
         saveSessionsToDisk();
       }, SESSION_TTL_MS);
       cleanupTimers.set(sessionKey, timer);

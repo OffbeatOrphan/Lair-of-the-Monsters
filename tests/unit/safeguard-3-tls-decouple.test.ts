@@ -54,7 +54,7 @@ test('status/connections.ts forwards verifyTlsCertificates to backend.loginTest 
   const fakeBackend = {
     ...createKaijuBackend({ getProviders: () => [] }),
     status: async () => ({ ok: true, httpStatus: 200, message: 'Yamata Reactor is ready' }),
-    reactorHealth: async () => ({ configured: true, open: 0, busy: 0, plan: 10, playing: 0, loginError: '' }),
+    reactorHealth: async () => ({ configured: true, open: 0, busy: 0, plan: 10, playback: 10, playing: 0, loginError: '' }),
     loginTest: async (p: Record<string, unknown>) => {
       seenLogins.push(p);
       return { ok: true, message: '' };

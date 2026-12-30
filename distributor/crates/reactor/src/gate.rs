@@ -1,6 +1,7 @@
 //! The gate: how many pieces are found before a film is let out.
 
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use axum::http::StatusCode;
@@ -91,6 +92,8 @@ pub struct Gate<'a> {
     pub who: &'a WhoWaits,
     /// Whether something goes before work nobody waits for: a Prepare a viewer waits for, or a film that plays.
     pub goes_before: &'a (dyn Fn() -> bool + Send + Sync),
+    /// The pieces it asked for. An open gate found every one of them.
+    pub asked: Mutex<Vec<String>>,
 }
 
 struct Counted<'a> {
@@ -133,6 +136,10 @@ impl Gate<'_> {
     /// Asked again on another connection when the answer is late, counted from when it was sent: a request nobody waits for
     /// may stand in line long before that. The first yes or 430 wins.
     async fn ask(&self, id: &str) -> Result<(), Error> {
+        self.asked
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(id.to_owned());
         let sent = Demand::read_ahead();
         let first = self.usenet.prepare_stat(self.who, id, &sent);
         if self.who.lane() == Lane::ReadAhead {

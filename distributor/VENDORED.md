@@ -95,7 +95,7 @@ What differs from upstream, all of it:
     on a line with many late articles opened one more for each, until the plan was full.
     What is let go of may be refused for a while when it is opened again, and that pauses nobody (`State::let_go`), nor
     does `Pool::replace_dead` bring it back (`Proofs::want_at_most`).
-  - `src/client.rs`: `Client::playback_most` returns playback's cap for the first healthy level (half its plan, 12 to 50). `Client::let_go_of_spare` closes connections without work down to a number, and `Client::let_go_of_spare_for_playback` trims each provider to its playback share. The reactor calls them after
+  - `src/client.rs`: `Client::playback_most` returns playback's cap for the first healthy level (half its plan, 12 to 50), and `Client::open_and_idle` how many connections are open there and how many of them have no work. `Client::let_go_of_spare` closes connections without work down to a number, and `Client::let_go_of_spare_for_playback` trims each provider to its playback share. The reactor calls them after
     the last Prepare. `Client::prewarm` splits what it is asked for over the providers of a level without opening more in
     total (`trim::shares`); it rounded up for each. `provider_stream_body_ramping` and the new `film_stat` mark a request
     as a film's, as `provider_hedge_with` does, `provider_stream_body` does not. `swap` splits playback's limit (`trim::playback_limit`: half the level's plan, 12 to 50) over the providers of each level.

@@ -30,6 +30,7 @@ export const PLAYING_FILE = path.join(path.dirname(CONFIG_FILE), 'playing');
 export interface DistributorSettings {
   piece_inflight?: number;
   stat_inflight?: number;
+  check_ahead_inflight?: number;
   gate_threshold?: number;
   slow_copy_sec?: number;
   gate_wait_sec?: number;

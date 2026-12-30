@@ -18,7 +18,7 @@ use cbc::cipher::{BlockModeEncrypt, KeyIvInit};
 use infinidysk_archive::crypt::{Kdf, Key};
 use reactor::gate::pick_sample;
 use serde_json::{Value, json};
-use stream_world::{Answer, Fault, Provider, read, same, video};
+use stream_world::{Answer, Fault, Provider, read, same, until, video};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::UnixStream;
 
@@ -206,13 +206,14 @@ impl Program {
         row.expect("it plays").clone()
     }
 
-    /// The step lines about the parts.
-    fn archive_lines(&self) -> Vec<Value> {
+    /// The step lines of this step, whole ones only: the program may be writing the next.
+    fn lines(&self, step: &str) -> Vec<Value> {
         let log = std::fs::read_to_string(self.dir.path().join("log")).expect("a log");
-        log.lines()
+        log.split_inclusive('\n')
+            .filter(|l| l.ends_with('\n'))
             .filter_map(|l| l.strip_prefix("[KAIJU-STEP] "))
             .map(|l| serde_json::from_str::<Value>(l).expect("JSON"))
-            .filter(|l| l["step"] == "archive")
+            .filter(|l| l["step"] == step)
             .collect()
     }
 }
@@ -898,7 +899,7 @@ async fn a_mislaid_part_that_only_the_films_length_is_read_from_has_them_all_rea
         let took = |step: &str| said["timings"][step].as_u64().expect("a time");
         assert!(took("durationMs") < LATE, "{key}: {said}");
         assert!(took("archiveMs") >= 2 * LATE, "{key}: {said}");
-        let line = p.archive_lines().pop().expect("a line");
+        let line = p.lines("archive").pop().expect("a line");
         assert_eq!(line["ms"], took("archiveMs"), "{key}: {line}");
         assert_eq!(line["opened"], files.len(), "{key}: {line}");
         let id = said["fileId"].as_str().expect("an id");
@@ -951,6 +952,49 @@ async fn a_part_that_is_gone_is_found_before_the_film_plays() {
     }
 }
 
+/// The check of every piece before a press asks by name, so it needs no part opened.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_parts_nobody_opened_are_checked_piece_by_piece() {
+    const EACH: usize = 3000;
+    let p = Program::start().await;
+    let config = json!({
+        "providers": [{"id": "a", "host": "127.0.0.1", "port": p.port, "tls": false, "connections": 100}],
+        "settings": {"check_ahead": true, "gate_threshold": 300},
+    });
+    assert_eq!(p.ask("POST", "/v1/config", "", &config).await.status, 200);
+    for (done, kind) in KINDS.into_iter().enumerate() {
+        let key = format!("{kind:?}");
+        let (_, files, _) = kind.of(10);
+        let pieces = |part: usize| files[part].1.len().div_ceil(EACH);
+        let before = |part: usize| (0..part).map(pieces).sum::<usize>();
+        let all: Vec<usize> = (0..before(files.len())).collect();
+        let gate = pick_sample(&all, 300);
+        // One in the middle of a part nobody opens, and not among the gate's.
+        let gone = (5..pieces(4) - 5)
+            .find(|i| !gate.contains(&(before(4) + i)))
+            .expect("one of them");
+        let asked = p.request(&key, &files, EACH);
+        let name = format!("{}{gone}@x", article(&key, 4));
+        p.provider.fault(&name, Fault::Gone);
+        let made = p.prepare(&asked).await;
+        assert_eq!(made.status, 200, "{key}: {}", made.json());
+        assert!(!p.downloaded(&key, files.len()).contains(&4), "{key}");
+        let check = format!(
+            "/v1/check/{}",
+            made.json()["fileId"].as_str().expect("an id")
+        );
+        assert_eq!(p.ask("POST", &check, "", &json!({})).await.status, 204);
+
+        until("the check is done", || p.lines("forewatch").len() > done).await;
+        let found = p.ask("DELETE", &check, "", &Value::Null).await.json();
+        assert_eq!(
+            (&found["missing"], &found["left"]),
+            (&json!(1), &json!(0)),
+            "{key}: {found}"
+        );
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn the_log_says_how_many_parts_were_opened_and_how_many_worked_out() {
     let p = Program::start().await;
@@ -960,7 +1004,7 @@ async fn the_log_says_how_many_parts_were_opened_and_how_many_worked_out() {
     p.opens("every", &Kind::Rar5.post(&film, &sizes).0, PIECE)
         .await;
     let said: Vec<_> = p
-        .archive_lines()
+        .lines("archive")
         .iter()
         .map(|l| {
             (

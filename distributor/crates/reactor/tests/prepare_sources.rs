@@ -1303,3 +1303,46 @@ fn equal_unnamed_volumes_prepare_from_eight_characters_and_not_seven() {
         }
     }
 }
+
+#[test]
+fn the_check_of_every_piece_writes_one_line_that_says_where_the_missing_ones_are() {
+    let held = Held::default();
+    let nzb = post(&held, "loose", &[("Film.2024.mkv".into(), film(PART * 40))]);
+    let first = Program::start(provider(&held), &json!({}));
+    assert_eq!(first.prepare(&nzb, json!({})).0, 200);
+    // Started again it does not know what the gate found, and since then pieces went.
+    let p = Program::on(first.stop(), provider(&held), &json!({}));
+    for gone in [5, 6, 7, 30] {
+        let id = format!("loose-0-{gone}@x");
+        held.lock().expect("no panic").remove(&id).expect("posted");
+    }
+    let id = p.prepare(&nzb, json!({})).1["fileId"]
+        .as_str()
+        .expect("a file")
+        .to_owned();
+    let path = format!("/v1/check/{id}");
+    let release = json!({"release": {"title": "Film.2024.{{secret}}", "indexer": "Indexer"}});
+    assert_eq!(p.ask("POST", &path, &release).0, 204);
+    let lines = || {
+        let log = p.log();
+        let lines = log.lines().filter_map(|l| l.strip_prefix("[KAIJU-STEP] "));
+        let lines = lines.map(|l| serde_json::from_str::<Value>(l).expect("JSON"));
+        lines
+            .filter(|l| l["step"] == "forewatch")
+            .collect::<Vec<_>>()
+    };
+    let until = std::time::Instant::now() + Duration::from_secs(15);
+    while lines().is_empty() && std::time::Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(p.ask("DELETE", &path, &json!({})).0, 200);
+    let lines = lines();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    let line = &lines[0];
+    let want = json!({"step": "forewatch", "source": "Indexer", "title": "Film.2024.{{***}}", "ok": false,
+                      "copy": id, "kind": "plain", "of": 40, "parts": "40", "missing": 4, "at": "5-7 30",
+                      "before_press": 4, "pressed": false, "left": 0, "gate": 0, "ended": "done"});
+    for (name, value) in want.as_object().expect("an object") {
+        assert_eq!(&line[name], value, "{name}: {line}");
+    }
+}

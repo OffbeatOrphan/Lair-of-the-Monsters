@@ -2,6 +2,7 @@
 
 pub mod catalog;
 pub mod check_ahead;
+pub mod checks;
 pub mod config;
 pub mod duration;
 pub mod gate;

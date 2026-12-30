@@ -26,7 +26,7 @@ use infinidysk_nntp::{Body, Demand};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use tokio::runtime::Handle;
-use tokio::sync::OnceCell;
+use tokio::sync::{OnceCell, watch};
 use tokio_util::sync::CancellationToken;
 
 use crate::duration::{self, Said};
@@ -36,7 +36,7 @@ use crate::nzb::{self, Nzb, NzbFile};
 use crate::state::{AppState, Dirs};
 use crate::types::{
     ApiError, ArchiveKind, CatalogFile, Config, Lane, MAX_PREPARE_BODY_BYTES, NzbHole,
-    PrepareRequest, Prepared, Timings, read_json, without_secrets,
+    PrepareRequest, Prepared, Release, Timings, read_json, without_secrets,
 };
 use crate::who_waits::{Pressed, WhoWaits};
 use crate::worked_out::{self, Sizes, Unopened, WorkedOut};
@@ -62,7 +62,7 @@ const HELD_ARTICLES: usize = 8;
 const DISC_MARK: usize = (32 << 10) + 1;
 
 /// So many connections stay open after a Prepare: enough for the film's start, which most often comes next.
-const SPARE: usize = 12;
+pub(crate) const SPARE: usize = 12;
 /// A Prepare that comes this soon after the last one finds all of its connections open.
 const PAUSE: Duration = Duration::from_secs(1);
 
@@ -72,6 +72,8 @@ pub struct Prepares {
     jobs: Mutex<Jobs>,
     pressed: Pressed,
     gates: gate::Running,
+    /// From the start of a Prepare until [`PAUSE`] after the last one. Only changed while `jobs` is held.
+    busy: watch::Sender<bool>,
     /// The keys of the posts whose parts did not lie where that was worked out: every part of them is read.
     unlike: Mutex<HashSet<String>>,
 }
@@ -128,6 +130,14 @@ impl Drop for Job<'_> {
     }
 }
 
+/// Gives back what a check ahead opened for itself, as after a Prepare. While one is under way, its end sees to it.
+pub(crate) fn give_back(app: &AppState) {
+    let jobs = app.prepares.jobs();
+    if let (true, Ok(runtime)) = (jobs.under_way.is_empty(), Handle::try_current()) {
+        runtime.spawn(let_go_of_spare(app.clone(), jobs.begun));
+    }
+}
+
 /// Gives back the connections the Prepares opened for themselves, once the last one is over and no other began since.
 async fn let_go_of_spare(app: AppState, begun: u64) {
     loop {
@@ -140,7 +150,8 @@ async fn let_go_of_spare(app: AppState, begun: u64) {
         if jobs.begun != begun {
             return; // that one sees to it
         }
-        let over = if app.streams.is_playing() {
+        app.prepares.busy.send_replace(false);
+        let over = if app.streams.is_playing() || app.checks.is_asking() {
             app.usenet.client().let_go_of_spare_for_playback()
         } else {
             app.usenet.client().let_go_of_spare(SPARE)
@@ -162,6 +173,11 @@ impl Prepares {
     /// A new config was taken: the next job reads it from the state.
     #[allow(clippy::unused_async, reason = "the shared state awaits it")]
     pub async fn configure(&self, _config: &Config) {}
+
+    /// Whether what nobody waits for has to give way to a Prepare, now and at each change.
+    pub(crate) fn under_way(&self) -> watch::Receiver<bool> {
+        self.busy.subscribe()
+    }
 
     fn jobs(&self) -> MutexGuard<'_, Jobs> {
         self.jobs.lock().unwrap_or_else(PoisonError::into_inner)
@@ -224,6 +240,7 @@ impl<'a> Job<'a> {
         };
         jobs.under_way.insert(id.clone(), asker);
         jobs.begun += 1;
+        app.prepares.busy.send_replace(true);
         drop(jobs);
         let job = Self {
             app,
@@ -2011,8 +2028,12 @@ fn iso(at: SystemTime) -> String {
 
 /// One step line, as `src/utils/stepTiming.ts` writes them, on stderr with the rest of the log.
 fn step(step: &str, asked: &PrepareRequest, ms: u64, ok: bool, more: serde_json::Value) {
-    let source = asked.release.indexer.as_deref().map(without_secrets);
-    let title = without_secrets(&asked.release.title);
+    step_of(step, &asked.release, ms, ok, more);
+}
+
+pub(crate) fn step_of(step: &str, of: &Release, ms: u64, ok: bool, more: serde_json::Value) {
+    let source = of.indexer.as_deref().map(without_secrets);
+    let title = without_secrets(&of.title);
     let mut line = json!({
         "step": step, "source": source, "ms": ms, "ok": ok,
         "t": iso(SystemTime::now()), "title": title,
@@ -2134,6 +2155,7 @@ async fn prepare(
         config,
         who,
         goes_before: &|| app.prepares.pressed.any() || app.streams.is_playing(),
+        asked: Mutex::default(),
     };
     // A post with a file for each episode: `target` is the asked one's alone.
     let episodes = match asked.episodes {
@@ -2244,6 +2266,11 @@ async fn prepare(
             worked_out,
         },
     );
+    let there = gate
+        .asked
+        .into_inner()
+        .unwrap_or_else(PoisonError::into_inner);
+    app.checks.found_by_gate(&file, &there, &asked.release);
     if let Err(why) = blocking(move || catalog.keep(file)).await? {
         tracing::warn!(
             "a prepared file is not on disk, a restart forgets it: {}",

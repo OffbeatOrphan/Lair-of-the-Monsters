@@ -92,6 +92,7 @@ pub struct ProviderSpec {
 pub struct Settings {
     pub piece_inflight: usize,
     pub stat_inflight: usize,
+    pub check_ahead_inflight: usize,
     pub gate_threshold: usize,
     pub slow_copy_sec: f64,
     pub gate_wait_sec: f64,
@@ -106,6 +107,7 @@ impl Default for Settings {
         Self {
             piece_inflight: 4,
             stat_inflight: 10,
+            check_ahead_inflight: 500,
             gate_threshold: 750,
             slow_copy_sec: 4.5,
             gate_wait_sec: 2.0,
@@ -207,6 +209,8 @@ pub struct Health {
 #[derive(Debug, Serialize)]
 pub struct PoolHealth {
     pub plan: usize,
+    /// On so many of them the check of every piece before a press asks: half the plan, as playback.
+    pub playback: usize,
     pub open: usize,
     pub busy: usize,
     #[serde(skip_serializing_if = "Option::is_none")]

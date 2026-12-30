@@ -24,6 +24,7 @@ GATE_THRESHOLD = 750  # distributor/CONTRACT.md: gate_threshold
 DISTRIBUTOR_SETTINGS = (
     ('piece_inflight', 'Body requests per connection', 4),
     ('stat_inflight', 'Stat requests per connection', 10),
+    ('check_ahead_inflight', 'Check ahead before you press play', 500),
     ('gate_threshold', 'Gate threshold (pieces)', GATE_THRESHOLD),
     ('slow_copy_sec', 'Slow copy timeout (seconds)', 4.5),
     ('gate_wait_sec', 'Gate wait timeout (seconds)', 2),

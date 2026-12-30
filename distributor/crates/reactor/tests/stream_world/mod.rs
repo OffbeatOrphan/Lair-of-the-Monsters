@@ -170,6 +170,8 @@ impl Provider {
         let shared = Arc::clone(self);
         thread::spawn(move || {
             for stream in listener.incoming().flatten() {
+                // Else an answer waits 40 ms for the word that the one before it came, and the line seems twice as long.
+                let _ = stream.set_nodelay(true);
                 let provider = Arc::clone(&shared);
                 let number = provider.logins.fetch_add(1, SeqCst) + 1;
                 let let_in = lock(&provider.door)

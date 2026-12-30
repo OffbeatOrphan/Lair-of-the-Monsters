@@ -100,7 +100,7 @@ async function startReactorStandIn() {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({
           configured: true,
-          pool: { plan: 30, open: 4, busy: 1 },
+          pool: { plan: 30, playback: 15, open: 4, busy: 1 },
           providers: [{ id: 'p1', plan: 30, open: 4, busy: 1, priority: 0, login_error: '' }],
           playing: true,
           copies: 2,
@@ -608,6 +608,7 @@ test('GET /v1/prepared, HEAD stillPrepared, GET probe, DELETE cancel, health, li
   const health = await b.health();
   assert.equal(health?.configured, true);
   assert.equal(health?.pool.open, 4);
+  assert.equal((await b.reactorHealth())?.playback, 15);
   assert.equal(health?.providers[0].id, 'p1');
   const status = await b.status();
   assert.equal(status.ok, true);
