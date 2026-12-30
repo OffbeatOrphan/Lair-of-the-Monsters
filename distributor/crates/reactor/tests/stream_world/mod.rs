@@ -35,6 +35,8 @@ pub enum Fault {
     Gone,
     /// Gone too, but that is said only while [`Provider::hold`] is off.
     GoneHeld,
+    /// It is there, and that is said only while [`Provider::hold`] is off.
+    Held,
     /// Its checksum is wrong.
     Corrupt,
     /// It is answered this late.
@@ -423,7 +425,7 @@ impl Provider {
             if let Fault::Late(late) = fault {
                 thread::sleep(late);
             }
-            if fault == Fault::GoneHeld {
+            if matches!(fault, Fault::GoneHeld | Fault::Held) {
                 let held = self.let_go.wait_while(lock(&self.held), |held| *held);
                 drop(held.unwrap_or_else(PoisonError::into_inner));
             }
@@ -456,10 +458,14 @@ impl Provider {
         None
     }
 
-    /// Whether the answers for [`Fault::GoneHeld`] wait.
+    /// Whether the answers for [`Fault::GoneHeld`] and [`Fault::Held`] wait.
     pub fn hold(&self, on: bool) {
         *lock(&self.held) = on;
         self.let_go.notify_all();
+    }
+
+    pub fn holds(&self) -> bool {
+        *lock(&self.held)
     }
 
     pub fn fault(&self, id: &str, fault: Fault) {

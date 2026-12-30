@@ -1,6 +1,8 @@
 //! `/v1/prepare` on the real program, from the socket to a stand-in provider and the catalog on disk. Each archive is made
 //! here, and what the catalog keeps is put together again from the articles: the same bytes as the video.
 
+mod stream_world;
+
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -475,6 +477,11 @@ fn rar4_set(film: &[u8]) -> Files {
 
 /// A set encrypted with "word": RAR5 with AES-256, RAR4 with AES-128.
 fn locked_set(film: &[u8], old: bool) -> Files {
+    locked_as("Film.2024.mkv", film, old)
+}
+
+/// The same, with the video under this name.
+fn locked_as(name: &str, film: &[u8], old: bool) -> Files {
     if old {
         let salt = [5; 8];
         let made = Kdf::Rar4 { salt: Some(salt) }
@@ -483,7 +490,7 @@ fn locked_set(film: &[u8], old: bool) -> Files {
         let data = encrypted(film, &made.key, made.iv.expect("RAR4 makes it"));
         return named(
             &["f.rar", "f.r00", "f.r01"],
-            volumes(&data, film.len(), |c| rar4(c, Some(salt))),
+            volumes(&data, film.len(), |c| rar4(Cut { name, ..c }, Some(salt))),
         );
     }
     let (salt, iv) = ([3; 16], [9; 16]);
@@ -497,7 +504,8 @@ fn locked_set(film: &[u8], old: bool) -> Files {
     let data = encrypted(film, &made.key, iv);
     let record = [&[1, 0, 0, 4][..], &salt, &iv].concat();
     let record = [vint(record.len()), record].concat();
-    named(&RAR5, volumes(&data, film.len(), |c| rar5(c, &record)))
+    let set = volumes(&data, film.len(), |c| rar5(Cut { name, ..c }, &record));
+    named(&RAR5, set)
 }
 
 // ---- the tests
@@ -608,6 +616,61 @@ fn every_kind_of_post_gives_the_videos_own_bytes_and_says_its_kind() {
     };
     replayed(&p, "at once");
     replayed(&Program::on(p.stop(), port, &json!({})), "after a restart");
+}
+
+/// The video's name says nothing, so its first 256 KB are looked at to tell what it is; and they lie in nine articles, one
+/// more than a volume keeps.
+#[test]
+fn the_videos_start_is_fetched_once() {
+    const PIECE: usize = 30_000;
+    const BARE: &str = "d41d8cd98f00b204e9800998ecf8427e";
+    let provider = Arc::<stream_world::Provider>::default();
+    let port = provider.start();
+    let p = Program::start(port, &json!({}));
+    // An article that is late on a busy computer is not asked for again.
+    let config = json!({
+        "providers": [{"id": "a", "host": "127.0.0.1", "port": port, "tls": false, "connections": 8}],
+        "settings": {"slow_copy_sec": 10.0, "retry_late_sec": 10.0},
+    });
+    assert_eq!(p.ask("POST", "/v1/config", &config).0, 200);
+    let film = film(PIECE * 30);
+    let whole = seven(BARE, &film);
+    let split = whole.chunks(PIECE * 11).map(<[u8]>::to_vec).collect();
+    let rar5s = volumes(&film, film.len(), |c| rar5(Cut { name: BARE, ..c }, &[]));
+    let rar4s = volumes(&film, film.len(), |c| rar4(Cut { name: BARE, ..c }, None));
+    let sets = [
+        ("loose", named(&[BARE], vec![film.clone()])),
+        ("rar5", named(&RAR5, rar5s)),
+        ("rar4", named(&["f.rar", "f.r00", "f.r01"], rar4s)),
+        ("7z", named(&["f.7z"], vec![whole])),
+        (
+            "7zsplit",
+            named(&["f.7z.001", "f.7z.002", "f.7z.003"], split),
+        ),
+        ("locked5", locked_as(BARE, &film, false)),
+        ("locked4", locked_as(BARE, &film, true)),
+    ];
+    for (key, files) in sets {
+        let mut nzb = "<nzb>".to_owned();
+        for (f, (name, data)) in files.iter().enumerate() {
+            write!(nzb, "<file subject='\"{name}\" yEnc (1/1)'><segments>").expect("a string");
+            let posted = provider.post(&format!("{key}-{f}-"), data, PIECE);
+            for (i, piece) in posted.items.iter().enumerate() {
+                let (bytes, number, id) = (piece.size + 30, i + 1, &piece.id);
+                write!(
+                    nzb,
+                    "<segment bytes='{bytes}' number='{number}'>{id}</segment>"
+                )
+                .expect("a string");
+            }
+            nzb.push_str("</segments></file>");
+        }
+        nzb.push_str("</nzb>");
+        let (status, said) = p.prepare(&nzb, json!({"key": key, "password": "word"}));
+        assert_eq!(status, 200, "{key}: {said}");
+        let fetched = (0..9).map(|i| provider.asks("BODY", &format!("{key}-0-{i}@x")));
+        assert_eq!(fetched.collect::<Vec<_>>(), [1; 9], "{key}");
+    }
 }
 
 /// Around each edge between two volumes, where the next byte is in another file: a part that starts one byte before it, on
