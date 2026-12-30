@@ -22,6 +22,7 @@ import {
   forewatchLine,
   isYamataReactorBackend,
   parseTuningReply,
+  playbackConnections,
   settingsToRestore,
   sanitizeUserFacingReactorText,
   redraftYamataTuning,
@@ -100,6 +101,20 @@ test('the line under the Forewatch number says what is reached, from what is typ
   assert.equal(line('500', '10', 0), '');
   for (const bad of ['', '3', '1001', '4.5', 'x']) assert.equal(line(bad, '10', 50), '', bad);
   for (const bad of ['', '0', '101', '1.5']) assert.equal(line('500', bad, 50), '', bad);
+});
+
+test('the connections in that line are the ones the Reactor says playback has, and none is made up', () => {
+  const says = (reactor?: object) =>
+    playbackConnections({ ok: true, state: 'Running, built in', backend: 'kaiju', reactor: reactor as never });
+  assert.equal(playbackConnections(null), undefined, 'still looking');
+  assert.equal(says({ configured: true, open: 0, plan: 100, playback: 50 }), 50);
+  assert.equal(says({ configured: true, open: 0, plan: 4, playback: 4 }), 4);
+  assert.equal(says(undefined), null, 'not running');
+  assert.equal(says({ configured: true, open: 0, plan: 100 }), null, 'an older Reactor');
+  assert.equal(says({ configured: true, open: 0, plan: 100, playback: 0 }), null, 'an older Reactor, through the server');
+  // It says 50 while no provider can be asked.
+  assert.equal(says({ configured: false, open: 0, plan: 0, playback: 50 }), null);
+  assert.equal(says({ configured: true, open: 0, plan: 20, playback: 50 }), null);
 });
 
 test('with Forewatch off its numbers are not asked for or saved, and what was typed is kept for when it is on again', () => {
@@ -241,6 +256,7 @@ test('GET /api/usenet/reactor names the Reactor and its health, and the rail tur
   await withRoutes({ ...REACTOR, ok: true, message: 'ready', reactor: { configured: true, open: 8, busy: 2, plan: 20, playback: 12, playing: 1, loginError: '' } }, async call => {
     const engine = await call('GET', '/api/usenet/reactor');
     assert.equal(isYamataReactorBackend(engine), true);
+    assert.equal(playbackConnections(engine), 12);
     const rail = deriveYamataReactorRailView({ engine });
     assert.deepEqual([rail.tone, rail.state], ['ok', 'Running, built in']);
     assert.deepEqual(rail.metrics, [{ label: 'Connections', value: '8 / 20 (2 busy)' }, { label: 'Playing', value: '1' }]);

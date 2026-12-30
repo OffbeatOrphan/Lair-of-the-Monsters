@@ -7,6 +7,7 @@ import { resetYamataTuning, saveYamataTuning } from './yamataReactorApi';
 import {
   YAMATA_TUNING_GROUPS,
   forewatchLine,
+  longestForewatchLine,
   redraftYamataTuning,
   settingsToRestore,
   toYamataTuningDraft,
@@ -189,10 +190,14 @@ export function YamataReactorTuningForm({ load, connections, onUpdated }: Tuning
                 spec.key === 'check_ahead_inflight' ? (
                   <div key={spec.key} className="flex min-w-0 flex-col gap-1.5">
                     {renderField(spec)}
-                    {/* Room for its longest words, so that nothing moves as they change. */}
+                    {/* Its longest words lie unseen in the same place, so nothing moves as the line changes, at any width. */}
                     {connections !== null && (
-                      <p aria-live="polite" className="m-0 min-h-[3lh] text-[13px] text-text">
-                        {forewatchLine(currentDraft, connections)}
+                      <p
+                        aria-live="polite"
+                        data-longest={longestForewatchLine(connections)}
+                        className="m-0 grid text-[13px] text-text after:invisible after:col-start-1 after:row-start-1 after:content-[attr(data-longest)]"
+                      >
+                        <span className="col-start-1 row-start-1">{forewatchLine(currentDraft, connections)}</span>
                       </p>
                     )}
                   </div>

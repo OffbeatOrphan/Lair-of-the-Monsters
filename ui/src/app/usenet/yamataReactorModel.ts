@@ -311,11 +311,13 @@ export function validateYamataTuningDraft(draft: YamataTuningDraft): {
 
 /**
  * How many connections playback has, as the Reactor says it; the page never works it out. Undefined while the look is
- * under way; null when it does not say (an older Reactor, or none running).
+ * under way; null when it does not say (an older Reactor, or none running), and when it says the 50 it gives while no
+ * provider can be asked: there is none, or the plan is smaller.
  */
 export function playbackConnections(engine: UsenetEngineStatus | null): number | null | undefined {
   if (engine === null) return undefined;
-  return engine.reactor?.configured && engine.reactor.playback ? engine.reactor.playback : null;
+  const { configured, playback, plan } = engine.reactor ?? {};
+  return configured && playback && playback <= (plan ?? 0) ? playback : null;
 }
 
 /**
@@ -339,6 +341,12 @@ export function forewatchLine(draft: YamataTuningDraft, connections: number | nu
   if (needed <= perConnection.max) return `${short}. Set ${perConnection.label} to ${needed}.`;
   if (each === perConnection.max) return `${short}, the most your connections can carry.`;
   return `${short}. The most is ${count(connections * perConnection.max)}, with ${perConnection.label} set to ${perConnection.max}.`;
+}
+
+/** The longest the line gets with these connections: the page keeps room for it, so that nothing moves as you type. */
+export function longestForewatchLine(connections: number | null | undefined): string {
+  const typed = Array.from({ length: 100 }, (_, i) => ({ ...toYamataTuningDraft({}), check_ahead_inflight: '1000', stat_inflight: String(i + 1) }));
+  return typed.map((draft) => forewatchLine(draft, connections ?? 50)).reduce((a, b) => (b.length > a.length ? b : a));
 }
 
 function reactorMetricsOf(reactor?: YamataReactorHealthView): YamataReactorMetric[] {

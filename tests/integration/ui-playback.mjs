@@ -311,12 +311,6 @@ try {
   await check('Forewatch: the line follows both numbers as they are typed, nothing moves, and Off keeps what was typed', async () => {
     for (const width of [1440, 390]) {
       const { ctx, page } = await open({ width });
-      // The connections playback has, as the Yamata Reactor would say them.
-      await page.route('**/api/usenet/reactor', async (route) => {
-        const json = await (await route.fetch()).json();
-        return route.fulfill({ json: { ...json, reactor: { ...json.reactor, playback: 50 } } });
-      });
-      await page.reload();
       const form = tuningForm(page);
       await form.waitFor();
       const onOff = form.getByRole('switch', { name: 'Forewatch' });
@@ -331,6 +325,19 @@ try {
       };
       const at = async () => (await form.getByRole('heading', { name: 'Egress', exact: true }).boundingBox()).y + (await page.evaluate(() => window.scrollY));
 
+      // The number the Yamata Reactor itself says for this provider's plan of 20 connections.
+      await checks.fill('10');
+      await atOnce.fill('500');
+      await says("500 won't be reached: 12 connections × 10 each make 120. Set Piece checks per connection to 42.");
+
+      // A plan of 100.
+      await page.route('**/api/usenet/reactor', async (route) => {
+        const json = await (await route.fetch()).json();
+        return route.fulfill({ json: { ...json, reactor: { ...json.reactor, plan: 100, playback: 50 } } });
+      });
+      await page.reload();
+      await form.waitFor();
+      if ((await onOff.getAttribute('aria-checked')) === 'false') await onOff.click();
       await checks.fill('10');
       await atOnce.fill('500');
       await says('Up to 500 at once: 50 connections × 10 each.');
