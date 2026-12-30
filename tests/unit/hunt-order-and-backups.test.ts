@@ -7,8 +7,8 @@ import { after, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
+import net, { type AddressInfo } from 'node:net';
 import path from 'node:path';
-import type { AddressInfo } from 'node:net';
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import express from 'express';
 import { redirectConfigDir } from './redirect-config.ts';
@@ -75,9 +75,9 @@ const interceptor = axios.interceptors.request.use((cfg: InternalAxiosRequestCon
 });
 
 interface Offered { title: string; size: number; /** Found by this search only: an odd name by the title's ID, a maybe by its name (an ID find the loose rule fits is sure). */ by?: 'id' | 'name' }
-interface IndexerSays { backup?: boolean; /** Its search answers wait for `release()`. */ held?: boolean; /** How it answers the grab of an NZB, when not with the NZB. */ grab?: (title: string) => number | undefined; /** These releases' NZBs wait for `releaseNzbs()`. */ heldNzbs?: string[]; /** The first grab gets no answer at all, or one that stops halfway. */ firstGrab?: 'silent' | 'stops' }
+interface IndexerSays { backup?: boolean; /** Its search answers wait for `release()`. */ held?: boolean; /** How it answers the grab of an NZB, when not with the NZB. */ grab?: (title: string) => number | undefined; /** These releases' NZBs wait for `releaseNzbs()`. */ heldNzbs?: string[]; /** The first grab gets no answer at all, or one that stops halfway. */ firstGrab?: 'silent' | 'stops'; /** Its feed names this address for every NZB, in place of its own. */ linksTo?: string }
 /** An indexer that has `offered`. `grabbed`: the releases whose NZB it was asked for, in order. */
-async function makeIndexer(name: string, offered: Offered[], { backup = false, held = false, grab = () => undefined, heldNzbs = [], firstGrab }: IndexerSays = {}) {
+async function makeIndexer(name: string, offered: Offered[], { backup = false, held = false, grab = () => undefined, heldNzbs = [], firstGrab, linksTo }: IndexerSays = {}) {
   const grabbed: string[] = [], waiting: (() => void)[] = [], waitingNzbs: (() => void)[] = [];
   let asked = 0, holds = held, holdsNzbs = true;
   const base = await listen((req, res) => {
@@ -93,7 +93,7 @@ async function makeIndexer(name: string, offered: Offered[], { backup = false, h
     }
     asked++;
     const shown = offered.filter(r => !r.by || (r.by === 'id') === url.searchParams.has('imdbid'));
-    const items = shown.map(r => `<item><title>${r.title}</title><guid>${name}-${r.title}</guid><link>${base}/nzb/${encodeURIComponent(r.title)}.nzb</link>`
+    const items = shown.map(r => `<item><title>${r.title}</title><guid>${name}-${r.title}</guid><link>${linksTo ?? base}/nzb/${encodeURIComponent(r.title)}.nzb</link>`
       + `<pubDate>Mon, 01 Jan 2024 00:00:00 +0000</pubDate><newznab:attr name="size" value="${r.size * GB}"/></item>`).join('');
     const send = () => {
       res.writeHead(200, { 'Content-Type': 'text/xml;charset=UTF-8' });
@@ -760,5 +760,43 @@ for (const [hunt, press] of [['Pulse Hunt', 0], ['a clicked entry', 1]] as const
       assert.equal(await plays(entries[press].url), first ? r('AAAA') : r('CCCC'), firstGrab);
       assert.equal(main.grabbed.length, first ? 2 : 1, firstGrab);
     }
+  });
+
+  test(`${hunt}: the host a feed names for its NZBs gets the grab and nothing else: only the indexers themselves are looked at`, async () => {
+    // It takes the connection and hangs up without an answer. `bare`: connections that asked for nothing.
+    let grabs = 0, bare = 0;
+    const host = net.createServer(socket => {
+      let asked = false;
+      socket.on('error', () => {}).once('data', () => { asked = true; grabs++; socket.destroy(); }).once('close', () => { if (!asked) bare++; });
+    });
+    await new Promise<void>(done => host.listen(0, '127.0.0.1', done));
+    try {
+      const { id, r } = film(`Named Host ${press}`);
+      const main = await makeIndexer('Main', [{ title: r('AAAA'), size: 20 }], { linksTo: `http://127.0.0.1:${(host.address() as AddressInfo).port}` });
+      const other = await makeIndexer('Other', [{ title: r('CCCC'), size: 5 }]);
+      const entries = await search(id, [main, other]);
+      assert.equal(await plays(entries[press].url), r('CCCC'));
+      assert.equal(grabs, 2, 'its indexer is there, so the grab was made once more');
+      assert.equal(bare, 0);
+    } finally {
+      host.close();
+    }
+  });
+
+  test(`${hunt}: a line that drops again right after a long outage is waited for in full`, async () => {
+    lineTimes.longestMs = 200;
+    const { id, r } = film(`Second Drop ${press}`);
+    const main = await makeIndexer('Main', [{ title: r('AAAA'), size: 20 }]);
+    const entries = await search(id, [main]);
+    await main.down();
+    assert.equal(await plays(entries[press].url), undefined, 'the first outage lasted too long');
+    lineTimes.longestMs = usualLine.longestMs;
+    let seenDown = false;
+    const warn = mock.method(console, 'warn', (line: unknown) => { seenDown ||= String(line).includes('No switched-on indexer can be reached'); });
+    const played = plays(entries[press].url);
+    await until(() => seenDown, 'the line is seen down');
+    warn.mock.restore();
+    await main.up();
+    assert.equal(await played, r('AAAA'));
   });
 }

@@ -6,11 +6,13 @@ import { test, after, before, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
+import net from 'node:net';
 import axios from 'axios';
 import { configData, CONFIG_FILE } from '../../src/config/index.ts';
 import type dns from 'node:dns';
 import express from 'express';
-import { grabNzb } from '../../src/backends/nzbGrab.ts';
+import { grabNzb, walkGrab } from '../../src/backends/nzbGrab.ts';
+import { lineTimes } from '../../src/indexers/lineDown.ts';
 import { fetchFromIndexer } from '../../src/indexerFetch.ts';
 import { indexerIsLocal } from '../../src/indexers/indexerPlace.ts';
 import { indexerDns, isLocalIp } from '../../src/localAddress.ts';
@@ -505,4 +507,60 @@ test("the Status page's check of an indexer holds it to where it was added", asy
     await captureLogs(async () => { state = await checkIndexer({ name: 'Checked home', url: `http://127.0.0.1:${indexerPort}/to/${to}`, apiKey: 'k' }); });
     assert.deepEqual([state?.tone, state?.message, reached.length], ['ok', 'Answering', 1]);
   });
+});
+
+// The look at whether the line is down (src/indexers/lineDown.ts), through the Walk's grab. `net.connect` is only the
+// look's: a request makes its connections through its own agent.
+const usualLine = { ...lineTimes };
+/** A Walk's grab of an NZB nobody answers for, with every address the look connects to noted; `there`: the hosts that
+ *  take a connection. Resolves with the grab's failure and those addresses. */
+async function lookedAt(from: string, there: string[], { stop }: { stop?: AbortController } = {}) {
+  Object.assign(lineTimes, usualLine, { longestMs: 60, nextLookMs: 20 });
+  const looks: string[] = [];
+  const connect = net.connect;
+  const names = mock.method(indexerDns, 'lookup', ((_name: string, _options: unknown, done: (e: Error) => void) => done(Object.assign(new Error('no such name'), { code: 'ENOTFOUND' }))) as typeof dns.lookup);
+  const looking = mock.method(net, 'connect', ((to: { host: string; port: number; lookup?: unknown }) => {
+    looks.push(`${to.host}:${to.port}${to.lookup ? ' checked' : ''}`);
+    stop?.abort();
+    // One that never answers, as on a line that is down: nothing listens in its place.
+    return there.includes(to.host) ? connect({ host: '127.0.0.1', port: indexerPort }) : new net.Socket();
+  }) as typeof net.connect);
+  try {
+    let err: Error | undefined;
+    await captureLogs(async () => { await walkGrab(`http://nzbs.test/${++n}.nzb`, `Line ${n}`, '', from, stop?.signal).catch(e => { err = e; }); });
+    return { err, looks };
+  } finally {
+    names.mock.restore();
+    looking.mock.restore();
+    Object.assign(lineTimes, usualLine);
+  }
+}
+
+test('the look for a dropped line: an indexer on the internet is looked at by its own address, its name checked, and one at home that is there says nothing of that line', async () => {
+  lineTimes.connectMs = 20;
+  usualLine.connectMs = 20;
+  const { err, looks } = await lookedAt('Internet', ['127.0.0.1']);
+  assert.match(String(err?.message), /fetch failed/);
+  assert.ok(looks.length >= 2, `the line was waited for: ${looks.join(', ')}`);
+  assert.deepEqual([...new Set(looks)], ['indexer.test:80 checked']);
+});
+
+test('the look for a dropped line goes to no indexer that is switched off, and none is waited for then', async () => {
+  configData.indexers = configData.indexers.map(i => (i.name === 'Internet' ? { ...i, enabled: false } : i));
+  const { err, looks } = await lookedAt('Internet', []);
+  assert.match(String(err?.message), /fetch failed/);
+  assert.deepEqual(looks, []);
+});
+
+test('the look for a dropped line never connects to an address on the home network that an internet indexer has now', async () => {
+  configData.indexers = [{ name: 'Internet', url: `http://127.0.0.1:${localPort}/api`, apiKey: 'k', enabled: true, local: false },
+    { name: 'Odd', url: 'ftp://indexer.test/api', apiKey: 'k', enabled: true, local: false }] as UsenetIndexer[];
+  const { looks } = await lookedAt('Internet', []);
+  assert.deepEqual(looks, []);
+});
+
+test('a stop ends the look for a dropped line at once, a connection still being made too', async () => {
+  usualLine.connectMs = 60_000;
+  const { looks } = await lookedAt('Internet', [], { stop: new AbortController() });
+  assert.deepEqual(looks, ['indexer.test:80 checked'], 'one look, cut off');
 });

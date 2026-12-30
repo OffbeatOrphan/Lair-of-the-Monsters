@@ -165,7 +165,8 @@ export async function grabNzb(
  * its answers as grabNzb does: a Source failure (sourceFailure, isBadSource) for a link the indexer says is gone or
  * bad content, a plain error for an indexer that refuses or cannot be reached.
  * A grab the indexer gave no answer to is made once more when that was the line's fault (lineDown.ts): no switched-on
- * indexer could be reached and the line came back, or this one is there now. Else the failure is the indexer's own.
+ * indexer could be reached and the line came back, or this one is there now. Else the failure is the indexer's own, or
+ * a LineDownError: the line stayed away.
  * `stop` cuts the grab off.
  */
 export async function walkGrab(nzbUrl: string, title: string, logPrefix = '', indexerName?: string, stop?: AbortSignal): Promise<void> {
@@ -174,9 +175,9 @@ export async function walkGrab(nzbUrl: string, title: string, logPrefix = '', in
   try {
     const nzb = await grab().catch(async (err: unknown) => {
       if (!(err instanceof IndexerSilentError) || stop?.aborted) throw err;
-      const { there, waited } = await reachIndexer(nzbUrl, await namedIndexerIsLocal(indexerName), stop);
-      if (!there || stop?.aborted || (!waited && err.timedOut && err.began)) throw err;
-      return grab(err.timedOut && !waited ? grabTimes.againMs : undefined);
+      const now = await reachIndexer(indexerName, err.message, stop);
+      if (now === 'not' || (now === 'there' && err.timedOut && err.began)) throw err;
+      return grab(now === 'there' && err.timedOut ? grabTimes.againMs : undefined);
     });
     cacheNzbContent(nzbUrl, nzb);
   } catch (err) {
