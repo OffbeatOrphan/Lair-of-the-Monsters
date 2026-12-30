@@ -312,6 +312,18 @@ _Avoid_: skip (a skip happens inside a showing: a Source that fails its check, a
 A showing coming back on another Source after its **Prepare** failed (the played entry's own, or with Pulse Hunt a checked Source that the Yamata Reactor then refused), instead of ending. A Source skipped because its check failed was never handed over to play, so skipping it is no Regeneration. A showing that regenerated is counted as started, with its extra seconds in its title to video.
 _Avoid_: fallback, upstream's name for it, UF
 
+**Flatline**:
+A video that was playing stops before its last 5%, whatever the reason: the line, the Hub or a hole in the Source; the viewer closing it is none. It says what happened, never why, and is no verdict on the Source: only the Hub's own checks mark one dead. In Orochi Player it is what the player calls a video that breaks off: the viewer is told, the **Place** is kept, and the title does not count as **Watched**. At the Hub (Codename: Kaiju) it is the same event seen from the sending side, a video that breaks off while a Player still wants it; the name is for talk and tickets, as no code here uses it yet.
+_Avoid_: **Fail** (no video came, or one far too short to be the title), **Regeneration** (the showing comes back on another Source), **Escape** (the viewer leaves before the video arrives), dead (a verdict on a Source), crash, dropout
+
+**Watched**:
+The last 5% of a title was reached. In Orochi Player it ends the title's **Place** and lets a series go on to its next episode; a Fail or a Flatline never makes a title Watched. The Hub does not use it yet: it knows which videos it sent (**Play history**), not how far a viewer came.
+_Avoid_: finished, completed, seen, played (a title can be played and not Watched)
+
+**Place**:
+Where in a title the viewer stopped. In Orochi Player the title goes on from there the next time; a Fail or a Flatline never erases it. The Hub does not use it yet: it keeps no Place, and a **Player** saves its own.
+_Avoid_: position, progress, resume point, bookmark; "place" for a Source's rank in a list is the plain word, not this one
+
 **Showing context**:
 What a showing of a list is for: the title's type, season, episode, aired date and episodes in season, and Pulse Hunt's session for it. Made once when the list is built and kept with the list, so a Head start, a press of Pulse Hunt and a clicked list entry all look for the same episode; a daily show's episode is found by its aired date whichever of them plays it (#246). It says what is wanted, not how the caches remember it. In the code: the Play context (`playContext`).
 _Avoid_: Play context, play params, episode info, session data
