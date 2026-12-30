@@ -1308,13 +1308,11 @@ impl Drop for Request {
 struct Ticket {
     // Before `download`, so the count drops before the slots go to the next waiter.
     held: Option<Held>,
-    // Before `download` too: the next waiter picks a connection at once, and would still find this one full. It would
-    // stand behind another one's questions, for a whole way there and back.
-    load: Load,
     _stream_busy: Option<Load>,
     shared_download: Option<Permit>,
     /// None once its caller asks elsewhere: see [`Request::let_go`].
     download: Option<Permit>,
+    load: Load,
     _busy: Load,
     _early: Option<Load>,
 }
