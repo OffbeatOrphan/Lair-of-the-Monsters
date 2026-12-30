@@ -22,7 +22,7 @@ use infinidysk_core::crypt::Crypt;
 use infinidysk_core::{
     ByteRange, FileMeta, FilePart, MultipartFile, NzbFile as WholeFile, Segment, Segments,
 };
-use infinidysk_nntp::{Body, Demand};
+use infinidysk_nntp::Body;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use tokio::runtime::Handle;
@@ -887,17 +887,6 @@ impl<'a> Volume<'a> {
         })
     }
 
-    /// Whether its article `at` is there, without a download.
-    async fn is_there(&self, at: usize) -> Result<(), ApiError> {
-        let article = self.file.segments.get(at).ok_or_else(|| self.hole(at))?;
-        let said = self
-            .app
-            .usenet
-            .prepare_stat(self.who, &article.id, &Demand::read_ahead())
-            .await;
-        said.map_err(|e| gate::refusal(&e))
-    }
-
     /// Forgets the articles it keeps.
     fn let_go(&self) {
         self.held
@@ -1124,6 +1113,9 @@ struct Search<'a> {
     keys: &'a Keys,
     release: &'a str,
     episode: Option<&'a Episode>,
+    gate: &'a Gate<'a>,
+    /// The pieces the gate asks for. None as long as it is not known which copy it checks.
+    by_gate: &'a HashSet<&'a str>,
     at_once: usize,
     random: bool,
     /// Whether a set in its normal order is opened in a few places only.
@@ -1264,21 +1256,24 @@ impl Search<'_> {
     }
 
     /// Asks for articles of the volumes that are not opened, each a volume and its article there: the first ones, and
-    /// those that hold a RAR4 volume's end. So one that is gone is found before the film plays. Once the Gate asks for
-    /// these itself, this can go, with [`Volume::is_there`] and the calls of it.
+    /// those that hold a RAR4 volume's end. So one that is gone is found before the film plays. Left out are those the
+    /// gate asks for itself, once it is known which copy it checks: most often all the first ones, but not in a set of
+    /// more volumes than it asks for pieces.
     async fn are_there(
         &self,
         volumes: &[Volume<'_>],
         articles: Vec<(usize, usize)>,
     ) -> Result<(), ApiError> {
-        let mut asked = Vec::with_capacity(articles.len());
+        let mut ids = Vec::with_capacity(articles.len());
         for (i, at) in articles {
-            asked.push(volumes[i].is_there(at));
+            let volume = &volumes[i];
+            let article = volume.file.segments.get(at);
+            let id = article.ok_or_else(|| volume.hole(at))?.id.as_str();
+            if !self.by_gate.contains(id) {
+                ids.push(id);
+            }
         }
-        stream::iter(asked)
-            .buffer_unordered(self.at_once)
-            .try_collect()
-            .await
+        self.gate.check_also(&ids).await
     }
 
     /// Notes what was worked out for the volumes that are not opened.
@@ -2112,10 +2107,20 @@ async fn prepare(
         made: tokio::sync::Mutex::default(),
         stop: Arc::default(),
     };
+    let gate = Gate {
+        usenet: &app.usenet,
+        running: &app.prepares.gates,
+        config,
+        who,
+        goes_before: &|| app.prepares.pressed.any() || app.streams.is_playing(),
+        asked: Mutex::default(),
+    };
     let search = Search {
         keys: &keys,
         release: &asked.release.title,
         episode: episode.as_ref(),
+        gate: &gate,
+        by_gate: &HashSet::new(),
         at_once: gate::at_once(config),
         random: false,
         few: !app.prepares.unlike().contains(&asked.key),
@@ -2123,10 +2128,6 @@ async fn prepare(
     };
     let (target, volumes, mut ready) = search.settle(app, who, targets).await?;
     let settle_ms = ms(since);
-    let search = Search {
-        random: target.random,
-        ..search
-    };
     let mut seen = HashSet::new();
     let mut pieces: Vec<&str> = Vec::new();
     let mut parts = Vec::with_capacity(target.files.len());
@@ -2139,6 +2140,18 @@ async fn prepare(
     if pieces.is_empty() {
         return Err(bad("bad_nzb", "the NZB lists no article of the video"));
     }
+    // A post with a file for each episode: `target` is the asked one's alone.
+    let episodes = match asked.episodes {
+        Some(count) if !target.of_pack => count.get(),
+        _ => 1,
+    };
+    let by_gate = gate::aim(&parts, config.settings.gate_threshold, episodes);
+    let by_gate: HashSet<&str> = by_gate.into_iter().map(|at| pieces[at]).collect();
+    let search = Search {
+        random: target.random,
+        by_gate: &by_gate,
+        ..search
+    };
     let hash = Sha256::digest(format!("{}\n{}", asked.key, pieces[0]));
     let mut file_id = [0; 16];
     file_id.copy_from_slice(&hash[..16]);
@@ -2151,19 +2164,6 @@ async fn prepare(
     let since = Instant::now();
     app.live.update(&file_id, |row| row.total = pieces.len());
     let _row = Row(app, &file_id);
-    let gate = Gate {
-        usenet: &app.usenet,
-        running: &app.prepares.gates,
-        config,
-        who,
-        goes_before: &|| app.prepares.pressed.any() || app.streams.is_playing(),
-        asked: Mutex::default(),
-    };
-    // A post with a file for each episode: `target` is the asked one's alone.
-    let episodes = match asked.episodes {
-        Some(count) if !target.of_pack => count.get(),
-        _ => 1,
-    };
     let gated = async {
         let mut yes = 0;
         let said = gate

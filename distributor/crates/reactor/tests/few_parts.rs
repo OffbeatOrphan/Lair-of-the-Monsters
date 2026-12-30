@@ -1099,6 +1099,53 @@ async fn a_rar4_part_whose_end_is_gone_is_found_before_the_film_plays() {
     }
 }
 
+/// With more parts than pieces to ask for, the gate leaves the first piece of some parts out: these are asked for beside it.
+#[tokio::test(flavor = "multi_thread")]
+async fn of_more_parts_than_the_gate_has_pieces_each_is_asked_for_once() {
+    const PARTS: usize = 400;
+    const EACH: usize = 3000;
+    let p = Program::start().await;
+    for kind in KINDS {
+        let film = matroska(SMALL * PARTS - SMALL / 2, true);
+        let files = kind.post(&film, &|_| SMALL).0;
+        let ends = matches!(kind, Kind::Rar4 | Kind::Rar4Unnumbered);
+        let (each, gate) = (SMALL / EACH, gates(&files, EACH));
+        let left_out = |piece: usize| {
+            let part = (200..PARTS - 1).find(|part| !gate.contains(&(part * each + piece)));
+            part.expect("one of them")
+        };
+
+        let key = format!("{kind:?}");
+        let mut asked = p.request(&key, &files, EACH);
+        // So a late answer is not asked for again.
+        asked["lane"] = json!("readAhead");
+        let made = p.prepare(&asked).await;
+        assert_eq!(made.status, 200, "{key}: {}", made.json());
+        let opened = p.downloaded(&key, files.len());
+        assert!(!opened.contains(&left_out(0)), "{key}: {opened:?}");
+        for part in (0..files.len()).filter(|part| !opened.contains(part)) {
+            for piece in std::iter::once(0).chain(ends.then_some(each - 1)) {
+                let id = format!("{}{piece}@x", article(&key, part));
+                assert_eq!(p.provider.asks("STAT", &id), 1, "{id}");
+            }
+        }
+
+        for piece in std::iter::once(0).chain(ends.then_some(each - 1)) {
+            let key = format!("{kind:?}Without{piece}");
+            let asked = p.request(&key, &files, EACH);
+            let gone = format!("{}{piece}@x", article(&key, left_out(piece)));
+            p.provider.fault(&gone, Fault::Gone);
+            let said = p.prepare(&asked).await;
+            assert_eq!(
+                said.reason(),
+                (422, "missing_articles".to_owned(), true),
+                "{key}"
+            );
+            assert_eq!(p.provider.asks("BODY", &gone), 0, "{key}: a question alone");
+        }
+    }
+}
+
 /// Where in the film the bytes of `piece`, an article of `part`, are.
 fn film_bytes(
     files: &Files,

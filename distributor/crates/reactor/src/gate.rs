@@ -136,7 +136,7 @@ pub struct Gate<'a> {
     pub who: &'a WhoWaits,
     /// Whether something goes before work nobody waits for: a Prepare a viewer waits for, or a film that plays.
     pub goes_before: &'a (dyn Fn() -> bool + Send + Sync),
-    /// The pieces it asked for. An open gate found every one of them.
+    /// The pieces [`Self::check`] asks for. An open gate found every one of them.
     pub asked: Mutex<Vec<String>>,
 }
 
@@ -180,10 +180,6 @@ impl Gate<'_> {
     /// Asked again on another connection when the answer is late, counted from when it was sent: a request nobody waits for
     /// may stand in line long before that. The first yes or 430 wins.
     async fn ask(&self, id: &str) -> Result<(), Error> {
-        self.asked
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .push(id.to_owned());
         let sent = Demand::read_ahead();
         let first = self.usenet.prepare_stat(self.who, id, &sent);
         if self.who.lane() == Lane::ReadAhead {
@@ -247,31 +243,48 @@ impl Gate<'_> {
         pieces: &[&str],
         parts: &[Range<usize>],
         episodes: usize,
-        mut found: impl FnMut(usize),
+        found: impl FnMut(usize),
     ) -> Result<(), ApiError> {
-        let set = &self.config.settings;
+        let aimed = aim(parts, self.config.settings.gate_threshold, episodes);
+        let ids: Vec<&str> = aimed.into_iter().map(|at| pieces[at]).collect();
+        *self.asked.lock().unwrap_or_else(PoisonError::into_inner) =
+            ids.iter().map(|id| (*id).to_owned()).collect();
+        tokio::select! {
+            biased;
+            said = self.ask_each(&ids, found) => said,
+            () = self.time_is_up() => Err(ApiError::new(
+                StatusCode::GATEWAY_TIMEOUT, "slow", "its pieces were not found in time",
+            )),
+        }
+    }
+
+    /// Asks whether these pieces are there too, which [`Self::check`] does not ask for. They count as a gate of their own,
+    /// so that all questions together stay within what the connections carry.
+    pub async fn check_also(&self, ids: &[&str]) -> Result<(), ApiError> {
+        if ids.is_empty() {
+            return Ok(());
+        }
+        self.ask_each(ids, |_| {}).await
+    }
+
+    async fn ask_each(&self, ids: &[&str], mut found: impl FnMut(usize)) -> Result<(), ApiError> {
         let mut counted = Counted::new(self.running);
         counted.sharing(self.who.lane()); // the others make room from now on
         let share = questions_at_once(self.config);
-        let mut next = aim(parts, set.gate_threshold, episodes).into_iter();
+        let mut next = ids.iter();
         let mut asked = FuturesUnordered::new();
         let mut yes = 0;
-        let slow = self.time_is_up();
-        tokio::pin!(slow);
         loop {
             // Looked at for each question: Gates that begin together would else ask for more than their share.
             while asked.len() < (share / counted.sharing(self.who.lane())).max(1) {
-                let Some(at) = next.next() else { break };
-                asked.push(self.ask(pieces[at]));
+                let Some(id) = next.next() else { break };
+                asked.push(self.ask(id));
             }
             let said = tokio::select! {
                 biased;
                 said = asked.next() => said,
                 // A press: it may ask for more at once.
                 _ = self.who.raised(), if !counted.waited_for => continue,
-                () = &mut slow => return Err(ApiError::new(
-                    StatusCode::GATEWAY_TIMEOUT, "slow", "its pieces were not found in time",
-                )),
             };
             match said {
                 None => return Ok(()),
