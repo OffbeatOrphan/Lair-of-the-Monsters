@@ -347,7 +347,7 @@ The wait in a check between a title's list arriving and its showing, standing fo
 _Avoid_: think time, settle (the settle was the pause after a play, retired with `--settle`)
 
 **CPU probe**:
-A short fixed piece of single-thread work (about 1 s on Brain plugged in) that a check's preflight times before the check starts, the same work every check, so a check whose CPU was slower says so. It judges nothing; the check keeps it in `meta.json` (`machine`), and no check is held against an earlier one's (ADR 0010). Format in `tools/brain/docs/formats.md`.
+A short fixed piece of single-thread work (about 1 s on the ThinkPad plugged in) that a check's preflight times before the check starts, the same work every check, so a check whose CPU was slower says so. It judges nothing; the check keeps it in `meta.json` (`machine`), and no check is held against an earlier one's (ADR 0010). Format in `tools/brain/docs/formats.md`.
 _Avoid_: benchmark (it measures the machine, not Codename: Kaiju)
 
 **Top pick**:

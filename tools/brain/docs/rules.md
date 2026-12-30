@@ -29,9 +29,9 @@ Codename: Kaiju's provider plan of 100 (`expected-settings.json`) is the Yamata 
 
 ### The Dell and the ThinkPad
 
-The owner's two laptops are named the Dell, where sessions and agents run, and the ThinkPad, the house server where the everyday Codename: Kaiju runs; anything that says where something runs names one of them and never says "the laptop".
+The owner's two laptops are named the Dell, where sessions and agents run, and the ThinkPad, the house server where the everyday Codename: Kaiju runs; anything that says where something runs names one of them, and never says "the laptop" or "Brain".
 
-- **Why:** both machines are laptops, so "the laptop" does not say which one (owner, 2026-12-09, #718).
+- **Why:** both computers have gone by "Brain", which is also the name of the Brain tools, so it does not say which one (owner, 2026-12-30); both are laptops, so "the laptop" does not either (owner, 2026-12-09, #718). Records from before keep the old name: there it is most often the ThinkPad, so check before relying on it.
 - **Enforced by:** by hand.
 
 ### Real-use checks run on the ThinkPad
