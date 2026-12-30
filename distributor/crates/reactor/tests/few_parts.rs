@@ -230,6 +230,11 @@ fn matroska(len: usize, says: bool) -> Vec<u8> {
 
 /// An MP4 film that says its length at its end.
 fn mp4(len: usize) -> Vec<u8> {
+    mp4_that_says_at(len, len - 36)
+}
+
+/// An MP4 film that says its length from byte `at` on.
+fn mp4_that_says_at(len: usize, at: usize) -> Vec<u8> {
     let boxed = |name: &[u8], content: &[u8]| {
         let size = u32::try_from(content.len() + 8).expect("small");
         [&size.to_be_bytes(), name, content].concat()
@@ -241,9 +246,13 @@ fn mp4(len: usize) -> Vec<u8> {
     ]
     .concat();
     let moov = boxed(b"moov", &boxed(b"mvhd", &mvhd));
-    let start = boxed(b"ftyp", b"isom");
-    let content = video(len - moov.len() - start.len() - 8);
-    [start, boxed(b"mdat", &content), moov].concat()
+    let mut film = boxed(b"ftyp", b"isom");
+    film.extend(boxed(b"mdat", &video(at - film.len() - 8)));
+    film.extend(moov);
+    if film.len() < len {
+        film.extend(boxed(b"mdat", &video(len - film.len() - 8)));
+    }
+    film
 }
 
 // ---- the archives
@@ -794,6 +803,39 @@ async fn a_prepare_that_reads_a_mislaid_part_itself_reads_them_all() {
         let (id, opened) = p.opens(&what, &files, 6000).await;
         assert_eq!(opened, all(files.len()), "{what}");
         p.plays_around(&what, &id, &film, edges.into_iter()).await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_mislaid_part_that_only_the_films_length_is_read_from_has_them_all_read() {
+    const LATE: u64 = 700;
+    let p = Program::start().await;
+    let film = mp4_that_says_at(VOLUME * 9 + VOLUME / 2, VOLUME * 5 + 1000);
+    // Pieces of a film are held against its own boxes before that.
+    for kind in [Kind::Rar4, Kind::Rar4Unnumbered, Kind::Rar5, Kind::Seven] {
+        let key = format!("{kind:?}");
+        let made = p
+            .prepare(&p.request(&key, &kind.post(&film, &alike).0, PIECE))
+            .await;
+        assert_eq!(made.json()["durationSec"], 5400.0, "{key}");
+
+        let key = format!("{key}Mislaid");
+        let (files, edges) = kind.post(&film, &two_unlike(5));
+        let asked = p.request(&key, &files, PIECE);
+        // Asked for once with the others, and downloaded only when every part is.
+        let late = Fault::Late(Duration::from_millis(LATE));
+        p.provider.fault(&format!("{}0@x", article(&key, 8)), late);
+        let said = p.prepare(&asked).await.json();
+        assert_eq!(said["durationSec"], Value::Null, "{key}: {said}");
+        assert_eq!(p.downloaded(&key, files.len()), all(files.len()), "{key}");
+        let took = |step: &str| said["timings"][step].as_u64().expect("a time");
+        assert!(took("durationMs") < LATE, "{key}: {said}");
+        assert!(took("archiveMs") >= 2 * LATE, "{key}: {said}");
+        let line = p.archive_lines().pop().expect("a line");
+        assert_eq!(line["ms"], took("archiveMs"), "{key}: {line}");
+        assert_eq!(line["opened"], files.len(), "{key}: {line}");
+        let id = said["fileId"].as_str().expect("an id");
+        p.plays_around(&key, id, &film, edges.into_iter()).await;
     }
 }
 
