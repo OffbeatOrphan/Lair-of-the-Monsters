@@ -1,0 +1,413 @@
+//! The provider's connections are for whoever needs them: a Prepare lets go of those it opened for itself.
+
+mod stream_world;
+
+use std::fmt::Write as _;
+use std::time::{Duration, Instant};
+
+use base64::Engine as _;
+use reactor::catalog::FileLookup as _;
+use serde_json::{Value, json};
+use stream_world::{Answer, Fault, World, same, until, video};
+use tokio::io::AsyncReadExt as _;
+use tokio::task::JoinSet;
+
+/// Not smaller, for a Prepare reads the first 256 KB one piece after the other.
+const PIECE: usize = 8 * 1024;
+/// What stays open for the film's start.
+const SPARE: usize = 12;
+/// What playback opens by itself, all films together.
+const PLAYBACK_MOST: usize = 25;
+
+async fn world(plan: usize) -> World {
+    world_of(&[plan], false).await
+}
+
+/// Several providers with these plans, on one level. All are the one stand-in, which counts the connections of all.
+async fn world_of(plans: &[usize], check_ahead: bool) -> World {
+    let world = World::new().await;
+    let providers: Vec<_> = plans
+        .iter()
+        .enumerate()
+        .map(|(i, plan)| {
+            json!({"id": format!("p{i}"), "host": "127.0.0.1", "port": world.port(), "tls": false, "username": "u",
+                   "password": "p", "connections": plan})
+        })
+        .collect();
+    world
+        .configure(json!({ "providers": providers, "settings": {"check_ahead": check_ahead} }))
+        .await;
+    world
+}
+
+/// Posts a film of `pieces`, each answered `late` so that a Prepare opens many connections: its bytes, and what a Prepare
+/// of it asks for.
+fn posted(world: &World, name: &str, pieces: usize, late: Duration) -> (Vec<u8>, Value) {
+    let mut film = video(pieces * PIECE);
+    film[..4].copy_from_slice(&[0x1a, 0x45, 0xdf, 0xa3]); // Matroska's first bytes
+    let posted = world.provider.post(name, &film, PIECE);
+    let mut nzb = format!("<nzb><file subject='\"{name}.2024.mkv\" yEnc (1/{pieces})'><segments>");
+    for (i, piece) in posted.items.iter().enumerate() {
+        world.provider.fault(&piece.id, Fault::Late(late));
+        let (bytes, number, id) = (piece.size + 30, i + 1, &piece.id);
+        write!(
+            nzb,
+            "<segment bytes='{bytes}' number='{number}'>{id}</segment>"
+        )
+        .expect("text");
+    }
+    nzb += "</segments></file></nzb>";
+    let asked = json!({"jobId": name, "key": name, "lane": "blocking", "release": {"title": format!("{name}.2024")},
+                       "nzb": base64::engine::general_purpose::STANDARD.encode(nzb)});
+    (film, asked)
+}
+
+/// A small plan needs quicker answers to be done in time.
+fn late(plan: usize) -> Duration {
+    Duration::from_millis(plan.min(20) as u64)
+}
+
+async fn prepare(world: &World, asked: &Value) -> Answer {
+    let said = world.post("/v1/prepare", asked).await;
+    assert_eq!(said.status, 200, "{}", said.json());
+    said
+}
+
+/// No more than `most` are open soon, and it stays so.
+async fn goes_down_to(world: &World, most: usize) {
+    until("the spare connections are closed", || {
+        world.provider.open() <= most
+    })
+    .await;
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    assert!(world.provider.open() <= most, "{}", world.provider.open());
+}
+
+/// Runs `check` for each plan, all at the same time: each has its own world.
+async fn each_plan<F: Future<Output = ()> + Send + 'static>(check: impl Fn(usize) -> F) {
+    let mut plans = JoinSet::new();
+    for plan in [1, 4, 10, 20, 100] {
+        plans.spawn(check(plan));
+    }
+    while let Some(done) = plans.join_next().await {
+        done.expect("a plan's check");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn after_a_prepare_its_spare_connections_are_closed() {
+    each_plan(|plan| async move {
+        let world = world(plan).await;
+        let (film, asked) = posted(&world, "one", 600, late(plan));
+        let said = prepare(&world, &asked).await.json();
+        let provider = &world.provider;
+        assert_eq!(provider.peak(), plan, "a Prepare takes what it can");
+        goes_down_to(&world, plan.min(SPARE)).await;
+        assert_eq!(provider.open(), plan.min(SPARE), "plan {plan}");
+
+        // The film's start finds its connections open.
+        let logins = provider.logins();
+        let id = said["fileId"].as_str().expect("a file");
+        world.add((*world.app.catalog.file(id).expect("in the catalog")).clone());
+        let got = world.part(id, &format!("0-{}", 12 * PIECE - 1)).await;
+        assert_eq!(got.status, 206, "plan {plan}: {}", got.json());
+        same(&got.body, &film[..12 * PIECE], "the film's start");
+        assert_eq!(provider.logins(), logins, "plan {plan}: it had to log in");
+        assert!(provider.peak() <= plan, "plan {plan}: {}", provider.peak());
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn after_a_refused_prepare_too() {
+    each_plan(|plan| async move {
+        let world = world(plan).await;
+        let (_, asked) = posted(&world, "gone", 600, late(plan));
+        for piece in 300..600 {
+            world.provider.fault(&format!("gone{piece}@x"), Fault::Gone);
+        }
+        let said = world.post("/v1/prepare", &asked).await;
+        assert_ne!(said.status, 200, "plan {plan}");
+        let peak = world.provider.peak();
+        assert!(peak >= plan.min(SPARE + 1), "plan {plan}: only {peak}");
+        goes_down_to(&world, plan.min(SPARE)).await;
+        assert!(world.provider.peak() <= plan, "plan {plan}");
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn after_a_cancelled_prepare_too() {
+    each_plan(|plan| async move {
+        let world = world(plan).await;
+        // So late that its connections are still at work when the first look comes.
+        let (_, asked) = posted(&world, "one", 600, Duration::from_millis(600));
+        let cancel = async {
+            until("all are open", || world.provider.open() == plan).await;
+            tokio::time::sleep(Duration::from_millis(200)).await; // and most have logged in
+            world.ask("DELETE", "/v1/jobs/one", "", "").await
+        };
+        let (said, cancelled) = tokio::join!(world.post("/v1/prepare", &asked), cancel);
+        assert_eq!((said.status, cancelled.status), (409, 204), "plan {plan}");
+        goes_down_to(&world, plan.min(SPARE)).await;
+        assert!(world.provider.peak() <= plan, "plan {plan}");
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_prepare_soon_after_another_finds_the_connections_open() {
+    let world = world(100).await;
+    let mut logins = 0;
+    for n in 0..5 {
+        let (_, asked) = posted(&world, &format!("n{n}-"), 600, late(100));
+        prepare(&world, &asked).await;
+        if n == 0 {
+            logins = world.provider.logins();
+        }
+        tokio::time::sleep(Duration::from_millis(300)).await;
+    }
+    // A request that is given up while its connection logs in costs one, so a few are none too many.
+    let more = world.provider.logins() - logins;
+    assert!(more < 100 - SPARE, "{more} new logins: they were closed");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_prepare_that_begins_as_the_spare_ones_close_goes_well() {
+    let mut worlds = JoinSet::new();
+    for first in 0..5 {
+        worlds.spawn(async move {
+            let world = world(20).await;
+            for n in 0..3 {
+                let name = format!("n{n}-");
+                let (_, asked) = posted(&world, &name, 200, Duration::from_millis(5));
+                prepare(&world, &asked).await;
+                // Around the pause of one second, a little before to a little after.
+                tokio::time::sleep(Duration::from_millis(990 + 2 * (first * 3 + n))).await;
+            }
+            let peak = world.provider.peak();
+            assert!(peak <= 20, "{peak}");
+        });
+    }
+    while let Some(done) = worlds.join_next().await {
+        done.expect("a world's Prepares");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn several_providers_share_the_numbers() {
+    for (plans, all) in [
+        (&[50, 50][..], 100),
+        (&[1, 100], 101),
+        (&[3, 50, 7], 60),
+        (&[4, 4], 8),
+    ] {
+        let world = world_of(plans, false).await;
+        let (provider, client) = (&world.provider, world.app.usenet.client());
+        for ask in [1, 25, 200] {
+            client.prewarm(ask).await;
+            assert_eq!(provider.open(), all.min(ask), "{plans:?}: asked for {ask}");
+        }
+        for keep in [25, SPARE] {
+            assert_eq!(client.let_go_of_spare(keep), 0);
+            goes_down_to(&world, all.min(keep)).await;
+            assert_eq!(provider.open(), all.min(keep), "{plans:?}: kept {keep}");
+        }
+        assert_eq!(provider.peak(), all, "{plans:?}");
+    }
+}
+
+/// Bigger pieces, for a film opens connections ahead of need only from 8 MB on.
+const BIG: usize = 64 * 1024;
+
+/// A film of `pieces` big pieces, each answered `late`.
+fn big_film(world: &World, id: &str, pieces: usize, late: Duration) -> Vec<u8> {
+    let film = video(pieces * BIG);
+    world.film(id, &format!("{id}.mkv"), &film, BIG);
+    for i in 0..pieces {
+        let piece = format!("{id}-{i}@x");
+        world.provider.fault(&piece, Fault::Late(late));
+    }
+    film
+}
+
+/// A player that reads the film from `piece` on, 3 MB a second, until this is dropped.
+async fn player(world: &World, id: &str, piece: usize) -> JoinSet<()> {
+    let head = format!("Range: bytes={}-\r\n", piece * BIG);
+    let path = format!("/v1/stream/{id}");
+    let mut stream = world.open("GET", &path, &head, "").await;
+    let mut reading = JoinSet::new();
+    reading.spawn(async move {
+        let mut buf = vec![0; 1 << 16];
+        while !matches!(stream.read(&mut buf).await, Ok(0) | Err(_)) {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    });
+    reading
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn playback_by_itself_opens_no_more_than_25() {
+    let mut cases = JoinSet::new();
+    for (plan, check_ahead) in [(4, false), (20, false), (100, false), (100, true)] {
+        cases.spawn(async move {
+            let world = world_of(&[plan], check_ahead).await;
+            for id in ["a", "b"] {
+                big_film(&world, id, 400, Duration::from_millis(150));
+            }
+            let provider = &world.provider;
+            let first = player(&world, "a", 0).await;
+            tokio::time::sleep(Duration::from_secs(3)).await;
+            let alone = provider.peak();
+            let second = player(&world, "b", 0).await;
+            tokio::time::sleep(Duration::from_secs(3)).await;
+            let both = provider.peak();
+            println!("plan {plan}, check ahead {check_ahead}: {alone} alone, {both} with another");
+            drop((first, second));
+            // On a busy machine a reader may come to wait for a piece, and that opens one more.
+            let most = plan.min(PLAYBACK_MOST);
+            let some = most..=plan.min(PLAYBACK_MOST + 2);
+            assert!(
+                some.contains(&alone) && some.contains(&both),
+                "plan {plan}, check ahead {check_ahead}"
+            );
+        });
+    }
+    while let Some(done) = cases.join_next().await {
+        done.expect("a plan's films");
+    }
+}
+
+/// How long a jump takes: four big pieces from `piece` on.
+async fn jump(world: &World, id: &str, film: &[u8], piece: usize) -> Duration {
+    jump_over(world, id, film, piece, 4).await
+}
+
+/// The same with this many pieces.
+async fn jump_over(world: &World, id: &str, film: &[u8], piece: usize, pieces: usize) -> Duration {
+    let (from, to) = (piece * BIG, (piece + pieces) * BIG);
+    let started = Instant::now();
+    let got = world.part(id, &format!("{from}-{}", to - 1)).await;
+    let took = started.elapsed();
+    assert_eq!(got.status, 206, "after {took:?}: {}", got.json());
+    same(&got.body, &film[from..to], "the jump");
+    took
+}
+
+/// A film that keeps all of playback's connections busy, for its first 300 pieces take two seconds each.
+async fn all_busy(plan: usize) -> (World, Vec<u8>, JoinSet<()>) {
+    let world = world(plan).await;
+    let film = big_film(&world, "a", 400, Duration::from_millis(20));
+    for piece in 0..300 {
+        let piece = format!("a-{piece}@x");
+        world
+            .provider
+            .fault(&piece, Fault::Late(Duration::from_secs(2)));
+    }
+    let reading = player(&world, "a", 0).await;
+    until("all are open", || world.provider.open() == PLAYBACK_MOST).await;
+    until("all are busy", || {
+        world.provider.asks("BODY", "a-") >= PLAYBACK_MOST
+    })
+    .await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    (world, film, reading)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_jump_does_not_wait_while_all_25_are_busy() {
+    let (world, film, _reading) = all_busy(100).await;
+    let took = jump(&world, "a", &film, 350).await;
+    println!("all busy: {took:?}, {} at most", world.provider.peak());
+    assert!(took < Duration::from_millis(1500), "{took:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_jump_does_not_freeze_when_all_25_died() {
+    let world = world(100).await;
+    let film = big_film(&world, "a", 400, Duration::from_millis(20));
+    jump(&world, "a", &film, 0).await;
+    world.app.usenet.client().prewarm(PLAYBACK_MOST).await;
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    world.provider.die();
+    let took = jump(&world, "a", &film, 350).await;
+    println!("all dead: {took:?}");
+    assert!(took < Duration::from_millis(2500), "{took:?}");
+}
+
+/// A jump that finds all 25 busy may open one more. How many come of ten in a row, each given up for the next?
+#[tokio::test(flavor = "multi_thread")]
+async fn ten_quick_jumps_open_one_more_each_at_most() {
+    let (world, _, _reading) = all_busy(100).await;
+    for n in 0..10 {
+        let reading = player(&world, "a", 300 + 10 * n).await;
+        tokio::time::sleep(Duration::from_millis(150)).await;
+        drop(reading);
+    }
+    let peak = world.provider.peak();
+    println!("ten quick jumps: {peak} at most");
+    assert!(peak <= PLAYBACK_MOST + 10, "{peak}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn connections_that_died_before_the_spare_ones_closed_do_not_all_come_back() {
+    let world = world(100).await;
+    let film = big_film(&world, "a", 400, Duration::from_millis(20));
+    jump(&world, "a", &film, 0).await; // the film is open from now on
+    world.app.usenet.client().prewarm(100).await;
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    world.provider.die_up_to(60);
+    jump(&world, "a", &film, 350).await;
+    let (_, asked) = posted(&world, "two", 600, late(100));
+    prepare(&world, &asked).await;
+    goes_down_to_alive(&world, PLAYBACK_MOST).await;
+}
+
+/// The dead ones are not counted: the provider sees them close later.
+async fn goes_down_to_alive(world: &World, most: usize) {
+    until("the spare connections are closed", || {
+        world.provider.alive() <= most
+    })
+    .await;
+    // Some were being opened then, and are closed at one of the next looks, a second apart. The dead are replaced every
+    // second while a film is open.
+    let mut alive = Vec::new();
+    for _ in 0..24 {
+        tokio::time::sleep(Duration::from_millis(250)).await;
+        alive.push(world.provider.alive());
+    }
+    println!("alive, every 250 ms: {alive:?}");
+    assert!(alive[12..].iter().all(|&n| n <= most), "{alive:?}");
+}
+
+/// The provider takes new connections but greets none, and twelve are open and healthy: a start and a jump go over those at
+/// once, also beside another player. With all greeted the first data takes 25 ms, and it does here. The rest is bound to
+/// stay below the 0.5 s after which a reader asks for a piece a second time, which hides that it waited.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_start_does_not_wait_for_connections_that_are_not_greeted() {
+    let world = world(100).await;
+    let film = big_film(&world, "a", 400, Duration::from_millis(20));
+    world.app.usenet.client().prewarm(SPARE).await;
+    world.provider.shut_doors(true);
+    let started = Instant::now();
+    let mut player = world.open("GET", "/v1/stream/a", "", "").await;
+    let mut got = vec![0; 4 * SPARE * BIG];
+    let start = player.read_exact(&mut got[..BIG]).await;
+    start.expect("its first data");
+    let first = started.elapsed();
+    player.read_exact(&mut got).await.expect("more of it");
+    let start = started.elapsed();
+    // One slow one may be the machine's.
+    let mut beside = Duration::MAX;
+    for piece in [250, 280, 310] {
+        beside = beside.min(jump_over(&world, "a", &film, piece, 2 * SPARE).await);
+    }
+    drop(player);
+    let alone = jump_over(&world, "a", &film, 350, 2 * SPARE).await;
+    println!(
+        "none greeted: first {first:?}, start {start:?}, jump beside it {beside:?}, alone {alone:?}"
+    );
+    assert!(first < Duration::from_millis(200), "{first:?}");
+    let most = Duration::from_millis(450);
+    assert!(start < most && beside < most && alone < most);
+}

@@ -122,6 +122,8 @@ pub struct Pool {
     io_runtime: Option<Arc<IoRuntime>>,
     /// Goes on while the machine sleeps, unlike every other clock here.
     wall: WallClock,
+    /// So many connections playback opens by itself (`trim.rs`).
+    pub(crate) playback_most: usize,
 }
 
 const fn effective_admission(limit: usize, pipeline_depth: usize) -> (usize, usize) {
@@ -301,6 +303,8 @@ pub(crate) struct State {
     recovery: Option<Recovery>,
     /// Which connections answered, and which died.
     pub(crate) proofs: Proofs,
+    /// Of those that died, no more are replaced than until so many are open: the rest was let go of (`trim.rs`).
+    pub(crate) replace_most: Option<usize>,
 }
 
 /// After a diagnostic closes sockets, the provider may still count them for a while.
@@ -762,6 +766,10 @@ fn attribution_owner(placement: &Attribution) -> Owner {
 }
 
 impl Worker {
+    pub(crate) fn is_open(&self) -> bool {
+        !self.tx.is_closed()
+    }
+
     /// Lends it to a lease, or with `None` gives it back to production.
     fn place(&mut self, lease: u64, placement: Attribution) {
         self.lease = lease;
@@ -942,6 +950,8 @@ pub(crate) struct Tag {
     pub(crate) ramping: bool,
     /// Charged for every transfer of this request, retries included.
     pub(crate) run: Option<Arc<RunBudget>>,
+    /// A film asks, which makes do with [`Pool::playback_most`] connections.
+    pub(crate) film: bool,
 }
 
 impl Tag {
@@ -961,6 +971,7 @@ impl Tag {
         demand: None,
         ramping: false,
         run: None,
+        film: false,
     };
 
     fn step(&self, step: Step) {
@@ -1438,6 +1449,8 @@ struct AdmissionBudget<'a> {
     demand: Option<&'a Demand>,
     /// A transport retry holding a recovery probe: blocking whatever `demand` says.
     probing: bool,
+    /// [`Tag::film`].
+    film: bool,
     remaining: Duration,
     /// Earliest instant the current provider/retry attempt may be billed from, so a
     /// promotion that happened while this attempt was already waiting uses its recorded
@@ -1453,6 +1466,7 @@ impl<'a> AdmissionBudget<'a> {
             stream,
             demand,
             probing: false,
+            film: false,
             remaining,
             floor: tokio::time::Instant::now(),
             started: None,
@@ -1555,6 +1569,7 @@ impl Pool {
             weight_large: false,
             io_runtime: None,
             wall: WallClock::default(),
+            playback_most: crate::trim::PLAYBACK_MOST,
         })
     }
 
@@ -1586,6 +1601,7 @@ impl Pool {
             weight_large: false,
             io_runtime: None,
             wall: WallClock::default(),
+            playback_most: crate::trim::PLAYBACK_MOST,
         })
     }
 
@@ -1763,7 +1779,7 @@ impl Pool {
     pub(crate) async fn replace_dead(&self) {
         let wanted = {
             let mut state = self.lock();
-            let wanted = state.wanted();
+            let wanted = state.wanted_after_trim();
             state.give_back(self.config.max_connections);
             wanted
         };
@@ -2569,6 +2585,7 @@ impl Pool {
         let stream = tag.workload == Workload::Stream;
         // Shared by retries; only blocking admission waits spend it, not transfers.
         let mut budget = AdmissionBudget::new(stream, tag.demand.as_ref(), self.stream_wait);
+        budget.film = tag.film;
         // Reserved once after the first permit and kept across transport retries.
         let mut attempt = None;
         let mut stall_attempt: Option<StallAttempt> = None;
@@ -2990,6 +3007,7 @@ impl Pool {
                     stream: true,
                     demand: None,
                     probing: false,
+                    film: false,
                     remaining: deadline.saturating_duration_since(now),
                     floor: now,
                     started: Some((now, 0)),
@@ -3063,7 +3081,8 @@ impl Pool {
                     .count();
                 let hold_headroom =
                     !stream && State::hold_background_headroom(limit, idle_count, room);
-                let spare = room > 0 && !hold_headroom && held.is_none() && dial;
+                let makes_do = budget.film && self.makes_do(&state, deadline.is_some());
+                let spare = room > 0 && !hold_headroom && held.is_none() && dial && !makes_do;
                 let live = !state.workers.is_empty();
                 let dead_count = state.dead_still_count();
                 let n = state.workers.len();
@@ -3101,6 +3120,8 @@ impl Pool {
                     .iter()
                     .enumerate()
                     .filter(|(_, worker)| !hold_headroom || worker.load.load(Ordering::Relaxed) > 0)
+                    // Ahead of need it waits in line rather than behind an article that is slow to come (`trim.rs`).
+                    .filter(|(_, w)| !makes_do || deadline.is_some() || !w.is_silent(pick_now))
                     .min_by_key(|&(i, w)| {
                         let load = w.load.load(Ordering::Relaxed);
                         let avoided = avoid_connection == Some(w.link.id);
@@ -3144,6 +3165,8 @@ impl Pool {
                             && !((spare || state.connecting > 0) && w.link.is_doubted())
                             && avoid_connection != Some(w.link.id))
                             || (!is_fresh && (impatient || (!spare && state.connecting == 0)))
+                            // A reader waits, and has to make do: not for a connection that may never be greeted.
+                            || (makes_do && deadline.is_some() && !w.is_silent(pick_now))
                             || (is_fresh
                                 && fallback_armed
                                 && fresh_fallback_candidate(w, n, avoid_connection, stall_age)
@@ -4167,7 +4190,7 @@ impl Pool {
         })
     }
 
-    fn lock(&self) -> MutexGuard<'_, State> {
+    pub(crate) fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }

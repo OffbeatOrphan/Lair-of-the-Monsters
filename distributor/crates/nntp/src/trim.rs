@@ -1,0 +1,107 @@
+//! Codename: Kaiju's own file (VENDORED.md): how many connections stay open, and who may open more. A provider's plan is
+//! one pot for all, so what a Prepare opened for itself and no longer needs is given back.
+
+use std::collections::BTreeSet;
+use std::sync::atomic::Ordering;
+use std::time::Duration;
+
+use crate::client::Provider;
+use crate::pool::{Pool, State, Worker};
+
+/// So many connections playback opens by itself, all films together: enough for any film's speed, and it leaves the rest of
+/// a big plan to whoever comes next.
+pub const PLAYBACK_MOST: usize = 25;
+
+/// A busy connection that brought nothing for this long is slow. What is asked for ahead of need, and has to make do with the
+/// connections there are, is not put behind it: a reader may come to it first, and would wait for all that is before it.
+const SILENT: Duration = Duration::from_millis(200);
+
+/// Splits `most` over providers with these plans, by their size, with never more in total. Each gets one while there are
+/// enough, and none gets more than its plan.
+pub(crate) fn shares(plans: &[usize], most: usize) -> Vec<usize> {
+    let total: usize = plans.iter().sum();
+    let most = most.min(total);
+    let each = usize::from(most >= plans.len());
+    let (rest, weights) = (most - each * plans.len(), total - each * plans.len());
+    let mut before = 0;
+    plans
+        .iter()
+        .map(|plan| {
+            // Rounding each sum, not each share, loses nothing and adds nothing.
+            let upto = |sum: usize| (rest * sum).checked_div(weights).unwrap_or(0);
+            let from = upto(before);
+            before += plan - each;
+            each + upto(before) - from
+        })
+        .collect()
+}
+
+/// Sets how many connections playback opens at each provider: [`PLAYBACK_MOST`] for all of one priority level together.
+pub(crate) fn share_playback(providers: &mut [Provider]) {
+    let levels: BTreeSet<_> = providers.iter().map(|p| p.priority).collect();
+    for level in levels {
+        let of_level = || providers.iter().filter(|p| p.priority == level);
+        let plans: Vec<_> = of_level().map(|p| p.pool.max_connections()).collect();
+        let level = providers.iter_mut().filter(|p| p.priority == level);
+        for (provider, most) in level.zip(shares(&plans, PLAYBACK_MOST)) {
+            provider.pool.playback_most = most.max(1);
+        }
+    }
+}
+
+impl Worker {
+    pub(crate) fn is_silent(&self, now: u64) -> bool {
+        self.link.is_suspected_stalled_at(now, SILENT)
+    }
+}
+
+impl State {
+    /// How many connections there should be, while some that died are not replaced, without those let go of since.
+    pub(crate) fn wanted_after_trim(&mut self) -> usize {
+        let wanted = self.wanted();
+        if wanted == 0 {
+            self.replace_most = None;
+        }
+        self.replace_most.map_or(wanted, |most| wanted.min(most))
+    }
+}
+
+impl Pool {
+    /// Whether a film's request has to make do with the connections there are. One a reader waits for never has to, but
+    /// at a start: while most are still being opened, one of those is there as soon as another would be.
+    pub(crate) fn makes_do(&self, state: &State, waited_for: bool) -> bool {
+        let live = state.live();
+        let starting = || {
+            state.connecting >= live.max(1) && !state.workers.iter().any(|w| w.link.is_doubted())
+        };
+        live + state.connecting >= self.playback_most && (!waited_for || starting())
+    }
+
+    /// Closes connections without work until `keep` are open, those in doubt first; says how many are still too many.
+    /// Work is given out under the same lock, so none of these can get any. Each says goodbye by itself, and its place
+    /// counts as taken until that is over.
+    pub(crate) fn let_go_of_spare(&self, keep: usize) -> usize {
+        let mut state = self.lock();
+        if state.proofs.lacks() {
+            state.replace_most = Some(keep);
+        }
+        let mut over = (state.live() + state.connecting).saturating_sub(keep);
+        for doubted in [true, false] {
+            let mut at = state.workers.len();
+            // From the end, for work goes to the first one that has none.
+            while over > 0 && at > 0 {
+                at -= 1;
+                let worker = &state.workers[at];
+                if worker.is_open()
+                    && worker.link.is_doubted() == doubted
+                    && worker.load.load(Ordering::Relaxed) == 0
+                {
+                    drop(state.workers.remove(at));
+                    over -= 1;
+                }
+            }
+        }
+        drop(state);
+        over
+    }
+}

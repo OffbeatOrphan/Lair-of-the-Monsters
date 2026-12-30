@@ -368,6 +368,8 @@ impl Client {
         // no old pool can reserve a slot under its old limit after `next` is visible.
         // Drop both locks before `self.retired` and `refresh_checks` so awakened requests
         // can snapshot `next` immediately.
+        let mut providers: Vec<_> = providers.into_iter().collect();
+        crate::trim::share_playback(&mut providers);
         let (next, previous) = {
             let mut known = self.known.lock().unwrap_or_else(PoisonError::into_inner);
             let next = providers
@@ -883,13 +885,31 @@ impl Client {
             .filter(|e| e.provider.priority == level)
             .map(|e| &e.provider.pool)
             .collect();
-        let total: usize = pools.iter().map(|p| p.max_connections()).sum();
-        join_all(
-            pools
-                .iter()
-                .map(|p| p.prewarm((connections * p.max_connections()).div_ceil(total.max(1)))),
-        )
-        .await;
+        let plans: Vec<_> = pools.iter().map(|p| p.max_connections()).collect();
+        let shares = crate::trim::shares(&plans, connections);
+        join_all(pools.iter().zip(shares).map(|(p, n)| p.prewarm(n))).await;
+    }
+
+    /// Closes connections without work until `keep` are open on each priority level, for all its providers together.
+    /// Says how many are still too many, for they have work or are being opened. Codename: Kaiju's own (`trim.rs`).
+    pub fn let_go_of_spare(&self, keep: usize) -> usize {
+        let providers = self.snapshot();
+        let mut over = 0;
+        let levels: std::collections::BTreeSet<_> =
+            providers.iter().map(|e| e.provider.priority).collect();
+        for level in levels {
+            let pools = || {
+                let of_level = providers.iter().filter(|e| e.provider.priority == level);
+                of_level.map(|e| &e.provider.pool)
+            };
+            let plans: Vec<_> = pools().map(Pool::max_connections).collect();
+            let shares = crate::trim::shares(&plans, keep);
+            over += pools()
+                .zip(shares)
+                .map(|(pool, keep)| pool.let_go_of_spare(keep))
+                .sum::<usize>();
+        }
+        over
     }
 
     /// Opens new connections in the place of those that died, before anything is asked of them.
@@ -1199,12 +1219,20 @@ impl Client {
         expect: Option<Expect>,
         demand: &Demand,
     ) -> Result<Body, Error> {
-        self.provider_stream_body_ramping(message_id, probe, progress, expect, demand, false)
-            .await
+        let tag = Tag {
+            workload: Workload::Stream,
+            probe: probe.cloned(),
+            progress: progress.cloned(),
+            expect,
+            demand: Some(demand.clone()),
+            ..Tag::UNTRACKED
+        };
+        self.provider_body_tagged(message_id, tag).await
     }
 
     /// Like [`Self::provider_stream_body`], marking open-ended read-ahead still in its
-    /// initial ramp so provider pools cap per-connection wire depth until promoted.
+    /// initial ramp so provider pools cap per-connection wire depth until promoted. Only a film asks this way, so it makes
+    /// do with the connections playback may open (`trim.rs`).
     pub async fn provider_stream_body_ramping(
         &self,
         message_id: &str,
@@ -1221,6 +1249,7 @@ impl Client {
             expect,
             demand: Some(demand.clone()),
             ramping,
+            film: true,
             ..Tag::UNTRACKED
         };
         self.provider_body_tagged(message_id, tag).await
@@ -1439,6 +1468,26 @@ impl Client {
         workload: Workload,
         probe: Option<&Probe>,
     ) -> Result<(), Error> {
+        let tag = Tag {
+            workload,
+            probe: probe.cloned(),
+            ..Tag::UNTRACKED
+        };
+        self.stat_tagged(message_id, tag).await
+    }
+
+    /// [`stat`](Self::stat) ahead of a film, which makes do with the connections playback may open (`trim.rs`).
+    pub async fn film_stat(&self, message_id: &str, workload: Workload) -> Result<(), Error> {
+        let tag = Tag {
+            workload,
+            film: true,
+            ..Tag::UNTRACKED
+        };
+        self.stat_tagged(message_id, tag).await
+    }
+
+    async fn stat_tagged(&self, message_id: &str, tag: Tag) -> Result<(), Error> {
+        let workload = tag.workload;
         match self.repaired(message_id, None).await {
             Ok(Some(_)) => return Ok(()),
             Err(Error::DamagedRepair(_)) if workload == Workload::Health => {}
@@ -1446,14 +1495,15 @@ impl Client {
             // must not stand in for the repair that could not be read.
             Err(Error::RepairUnavailable) => {
                 return self
-                    .provider_stat(message_id, workload, probe)
+                    .request(Command::Stat, message_id, tag)
                     .await
+                    .map(drop)
                     .map_err(|_| Error::RepairUnavailable);
             }
             Err(error) => return Err(error),
             Ok(None) => {}
         }
-        self.provider_stat(message_id, workload, probe).await
+        self.request(Command::Stat, message_id, tag).await.map(drop)
     }
 
     /// Provider availability only, for diagnostics that must not count local repairs.

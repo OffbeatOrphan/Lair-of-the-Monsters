@@ -80,6 +80,19 @@ What differs from upstream, all of it:
     `worker_with_budget`, the last two with a new argument `rescue` from `fetch_inner`; the admission's limit is still the
     whole plan. `Pool::replace_dead` and `State::has_new` are new, and what `proof.rs` needs is `pub(crate)`.
   - `src/client.rs`: `Client::replace_dead`. The reactor calls it every second while a film is open.
+- `crates/nntp/`: how many connections stay open. A provider's plan is one pot for all, and upstream keeps what one job
+  opened until it has had no work for its idle time. All of the change:
+  - `src/trim.rs` is ours. `src/lib.rs`: `mod trim;`, and `PLAYBACK_MOST` is public.
+  - `src/pool.rs`: `Worker::is_open`; `Pool::lock` is `pub(crate)`. `Tag` and `AdmissionBudget` have a field `film`, and
+    `Pool` has `playback_most`: at that many connections `worker_with_budget` opens none for a film's request that no
+    reader waits for (`Pool::makes_do`). It shares one that delivers, or waits in line when all are silent.
+    A reader that has to make do at a start shares one at once.
+    `State` has `replace_most`: `Pool::replace_dead` does not bring back what was let go of.
+  - `src/client.rs`: `Client::let_go_of_spare` closes connections without work down to a number. The reactor calls it after
+    the last Prepare. `Client::prewarm` splits what it is asked for over the providers of a level without opening more in
+    total (`trim::shares`); it rounded up for each. `provider_stream_body_ramping` and the new `film_stat` mark a request
+    as a film's, `provider_stream_body` does not. `swap` splits playback's 25 over the providers of each level.
+- `crates/stream/src/lib.rs`: `start_prewarm` opens at most `PLAYBACK_MOST` ahead of need.
 - `vendor/simd-yenc/`: its `Cargo.lock`, `fuzz/`, `CHANGELOG.md` and `rust-toolchain.toml` are left out.
 - The workspace's own `Cargo.toml` is ours. Its `Cargo.lock` began as upstream's, so shared packages have the versions upstream tests.
 
