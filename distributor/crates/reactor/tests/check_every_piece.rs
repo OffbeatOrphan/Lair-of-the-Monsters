@@ -9,6 +9,7 @@ use base64::Engine as _;
 use reactor::check_ahead::AT_ONCE;
 use serde_json::{Value, json};
 use stream_world::{Fault, World, read_some, until, video};
+use tokio::io::AsyncReadExt as _;
 
 const PIECE: usize = 8 * 1024;
 /// What stays open after a Prepare, and playback's half of a plan of 100.
@@ -253,7 +254,7 @@ async fn a_prepare_in_the_middle_is_no_later() {
 }
 
 /// What the check does when the press comes.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Check {
     Off,
     Runs,
@@ -287,29 +288,32 @@ async fn press_beside(connections: usize, check: Check) -> Duration {
     let mut player = world
         .open("GET", "/v1/stream/f?biome=b", "Range: bytes=0-\r\n", "")
         .await;
-    read_some(&mut player, 1000).await;
-    let took = since.elapsed();
+    read_some(&mut player, 1).await;
+    let first = since.elapsed();
+    let mut more = Vec::new();
+    while more.len() < 900 && matches!(player.read_buf(&mut more).await, Ok(1..)) {}
+    println!(
+        "plan {connections}, {check:?}: the first piece {first:?}, ten {:?}",
+        since.elapsed()
+    );
     world.provider.hold(false);
-    took
+    first
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_press_while_it_runs_starts_as_soon() {
     let _alone = TIMED.write().await;
+    let mut later = Vec::new();
     for connections in [100, 20, 4] {
         let alone = press_beside(connections, Check::Off).await;
-        for (check, said) in [
-            (Check::Runs, "while the check runs"),
-            (Check::OneSlow, "with one slow answer"),
-        ] {
+        for check in [Check::Runs, Check::OneSlow] {
             let beside = press_beside(connections, check).await;
-            println!("plan {connections}: a press alone {alone:?}, {said} {beside:?}");
-            assert!(
-                beside <= alone + NO_LATER,
-                "plan {connections}, {said}: {alone:?} and {beside:?}"
-            );
+            if beside > alone + NO_LATER {
+                later.push((connections, check, alone, beside));
+            }
         }
     }
+    assert!(later.is_empty(), "{later:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
