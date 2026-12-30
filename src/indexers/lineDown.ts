@@ -1,5 +1,5 @@
 /**
- * Whether the line is down, or one indexer alone (#1387). An NZB grab that got no answer says neither: during a short
+ * Whether the line is down, or one indexer alone. An NZB grab that got no answer says neither: during a short
  * drop every indexer fails the same way, and a Walk that crossed each one off would end seconds before the line is back.
  *
  * So the switched-on indexers are looked at: a bare connection to each, with nothing asked, which counts against no

@@ -1,5 +1,5 @@
 /**
- * Holding a player's request open while its film can't be sent for a moment (#1387): the one place that says which
+ * Holding a player's request open while its film can't be sent for a moment: the one place that says which
  * request is held, how long, and when the video is asked for again. The doorway (src/routes/play.ts) does the sending.
  *
  * - Only a viewer who was already sent bytes of the video is held. One error answer ends a film that plays, and so does

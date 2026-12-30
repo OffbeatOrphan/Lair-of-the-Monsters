@@ -1,4 +1,4 @@
-// A film that breaks while it plays, because the line or the provider is away for a moment (#1387): the player's
+// A film that breaks while it plays, because the line or the provider is away for a moment: the player's
 // request on /play/v is held open and goes on with the same file at the same byte. No error, no other copy, while it
 // can still come back; past the longest hold the player goes to Regeneration as ever. A video asked for the first time
 // is never held. Through the routes as server.ts mounts them, against a stand-in Reactor on a real Unix socket.
@@ -202,7 +202,7 @@ test('a film that stood still for longer than the longest hold, as in a pause, i
   reactor.how.breakAfter = 7;
   const player = ask(film, 'bytes=10-');
   await until(() => player.body.length === 7, 'the first bytes');
-  await new Promise(r => setTimeout(r, 200));
+  await new Promise(r => setTimeout(r, 200)); // sleep-ok: the pause itself, longer than the longest hold
   reactor.how.says = 'away';
   reactor.asked[0].cut();
   await until(() => triesOf(film) >= 3 || player.state !== 'open', 'it is held');
@@ -302,7 +302,7 @@ test('a player that leaves ends its hold: the Reactor is asked no more', async (
   held.leave();
   await until(() => !videoBeingSent(), 'the hold ends');
   const then = triesOf(film);
-  await new Promise(r => setTimeout(r, 60));
+  await new Promise(r => setTimeout(r, 60)); // sleep-ok: six tries' time in which nothing may be asked
   assert.equal(triesOf(film), then);
   assert.equal(isVideoPathBroken(film), false, 'the video is not at fault');
 });

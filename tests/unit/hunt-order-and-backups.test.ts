@@ -1,6 +1,6 @@
 // Which Source a hunt tries next, and when it asks the backup indexers: a list from the shared cache, a Release whose
 // indexer refused or took its link down until another indexer brings a copy, the unsure odd names after every other
-// maybe, and a dropped line, which crosses no indexer off (#1387). The app's own search, list, play route and hunt run; the indexers, the title services and the Yamata Reactor
+// maybe, and a dropped line, which crosses no indexer off. The app's own search, list, play route and hunt run; the indexers, the title services and the Yamata Reactor
 // are stand-ins. The release names are made up.
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/hunt-order-and-backups.test.ts
 import { after, beforeEach, mock, test } from 'node:test';
@@ -705,7 +705,7 @@ for (const clicked of [false, true]) {
   });
 }
 
-// A dropped line (#1387). Both hunts: Pulse Hunt's Walk and a clicked entry's walk down the list.
+// A dropped line. Both hunts: Pulse Hunt's Walk and a clicked entry's walk down the list.
 for (const [hunt, press] of [['Pulse Hunt', 0], ['a clicked entry', 1]] as const) {
   test(`${hunt}: the line drops for a moment, so no indexer can be reached: none is crossed off, and the first Source plays once it is back`, async () => {
     const { id, r } = film(`Dropped Line ${press}`);
@@ -713,8 +713,11 @@ for (const [hunt, press] of [['Pulse Hunt', 0], ['a clicked entry', 1]] as const
     const other = await makeIndexer('Other', [{ title: r('CCCC'), size: 5 }]);
     const entries = await search(id, [main, other]);
     await Promise.all([main.down(), other.down()]);
+    let seenDown = false;
+    const warn = mock.method(console, 'warn', (line: unknown) => { seenDown ||= String(line).includes('No switched-on indexer can be reached'); });
     const played = plays(entries[press].url);
-    await new Promise(done => setTimeout(done, 300));
+    await until(() => seenDown, 'the line is seen down');
+    warn.mock.restore();
     await Promise.all([main.up(), other.up()]);
     assert.equal(await played, r('AAAA'));
     assert.deepEqual(main.grabbed, [r('AAAA')]);
