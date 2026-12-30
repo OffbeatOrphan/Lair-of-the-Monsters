@@ -303,6 +303,8 @@ pub(crate) struct State {
     recovery: Option<Recovery>,
     /// Which connections answered, and which died.
     pub(crate) proofs: Proofs,
+    /// Of those that died, no more are replaced than until so many are open: the rest was let go of (`trim.rs`).
+    pub(crate) replace_most: Option<usize>,
 }
 
 /// After a diagnostic closes sockets, the provider may still count them for a while.
@@ -1748,7 +1750,7 @@ impl Pool {
     /// Opens connections until there are as many as before some died, within the limit. Asked again and again: one time
     /// may not be enough.
     pub(crate) async fn replace_dead(&self) {
-        let wanted = self.lock().wanted();
+        let wanted = self.lock().wanted_after_trim();
         if wanted > 0 {
             self.prewarm(wanted).await;
         }

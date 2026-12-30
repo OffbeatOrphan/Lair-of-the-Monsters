@@ -278,9 +278,14 @@ async fn playback_by_itself_opens_no_more_than_25() {
     }
 }
 
-/// How long the player of a film at rest takes for a jump: four big pieces from `piece` on.
+/// How long a jump takes: four big pieces from `piece` on.
 async fn jump(world: &World, id: &str, film: &[u8], piece: usize) -> Duration {
-    let (from, to) = (piece * BIG, (piece + 4) * BIG);
+    jump_over(world, id, film, piece, 4).await
+}
+
+/// The same with this many pieces.
+async fn jump_over(world: &World, id: &str, film: &[u8], piece: usize, pieces: usize) -> Duration {
+    let (from, to) = (piece * BIG, (piece + pieces) * BIG);
     let started = Instant::now();
     let got = world.part(id, &format!("{from}-{}", to - 1)).await;
     let took = started.elapsed();
@@ -342,4 +347,32 @@ async fn ten_quick_jumps_open_one_more_each_at_most() {
     let peak = world.provider.peak();
     println!("ten quick jumps: {peak} at most");
     assert!(peak <= PLAYBACK_MOST + 10, "{peak}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn connections_that_died_before_the_spare_ones_closed_do_not_all_come_back() {
+    let world = world(100).await;
+    let film = big_film(&world, "a", 400, Duration::from_millis(20));
+    jump(&world, "a", &film, 0).await; // the film is open from now on
+    world.app.usenet.client().prewarm(100).await;
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    world.provider.die_up_to(60);
+    jump(&world, "a", &film, 350).await;
+    let (_, asked) = posted(&world, "two", 600, late(100));
+    prepare(&world, &asked).await;
+    goes_down_to_alive(&world, PLAYBACK_MOST).await;
+}
+
+/// The dead ones are not counted: the provider sees them close later.
+async fn goes_down_to_alive(world: &World, most: usize) {
+    until("the spare connections are closed", || {
+        world.provider.alive() <= most
+    })
+    .await;
+    // The dead are replaced every second while a film is open.
+    for _ in 0..12 {
+        tokio::time::sleep(Duration::from_millis(250)).await;
+        let alive = world.provider.alive();
+        assert!(alive <= most, "{alive} are open again");
+    }
 }
