@@ -569,6 +569,11 @@ struct Film {
     /// What stands in for a missing piece.
     filler: Filler,
     watched: Mutex<Watched>,
+    /// The film's number of each part's first piece.
+    firsts: Vec<usize>,
+    /// The holes in each part that has not agreed yet. When it lies elsewhere they may be none, for its pieces were not
+    /// the ones looked for: they are told only once it agrees.
+    untold: Mutex<HashMap<usize, Vec<usize>>>,
     /// A stream began or ended.
     changed: Notify,
 }
@@ -584,9 +589,10 @@ type Found = tokio::sync::mpsc::UnboundedReceiver<usize>;
 impl Film {
     fn open(file: &CatalogFile) -> Option<(Self, Found)> {
         let map = Map::new(&file.meta)?;
-        let (mut ids, mut missing) = (Vec::new(), Vec::new());
+        let (mut ids, mut missing, mut firsts) = (Vec::new(), Vec::new(), Vec::new());
         for list in file.meta.segment_lists() {
             let first = ids.len();
+            firsts.push(first);
             let known = list.missing.iter().chain(&list.corrupt);
             missing.extend(known.filter_map(|&i| Some(first + usize::try_from(i).ok()?)));
             ids.extend(list.items.iter().map(|piece| piece.id.clone()));
@@ -598,11 +604,20 @@ impl Film {
             media::is_gap_tolerant(&file.prepared.name),
         );
         let (pieces, found) = Pieces::new(ids, missing);
+        let unread = Unread::new(file.worked_out.clone());
         let film = Self {
             id: file.prepared.file_id.clone(),
             prepared: file.prepared.clone(),
             meta: file.meta.clone(),
-            unread: Unread::new(file.worked_out.clone()),
+            untold: Mutex::new(
+                unread
+                    .parts
+                    .keys()
+                    .map(|&part| (part, Vec::new()))
+                    .collect(),
+            ),
+            unread,
+            firsts,
             map,
             pieces: Arc::new(pieces),
             gaps: Arc::new(gaps),
@@ -616,9 +631,30 @@ impl Film {
         Some((film, found))
     }
 
+    /// Playing found `piece` missing or damaged, or not as long as it was worked out to be.
+    fn hole(&self, piece: usize) {
+        let part = self.firsts.partition_point(|&first| first <= piece) - 1;
+        if let Some(holes) = lock(&self.untold).get_mut(&part) {
+            holes.push(piece);
+        } else {
+            self.pieces.hole(piece);
+        }
+    }
+
+    /// Whether `part` lies where it was worked out to. When it does, the holes found in it are told.
+    async fn is_where_told(&self, app: &AppState, now: bool, part: usize) -> io::Result<()> {
+        self.agrees(app, now, part).await?;
+        // Told before another reader of the part finds none left to tell.
+        let mut untold = lock(&self.untold);
+        let holes = untold.remove(&part).into_iter().flatten();
+        holes.for_each(|i| self.pieces.hole(i));
+        drop(untold);
+        Ok(())
+    }
+
     /// Whether `part` lies where it was worked out to: asked of its own articles, once. When they do not say so, all the
     /// others are asked too ([`Self::settle`]).
-    async fn is_where_told(&self, app: &AppState, now: bool, part: usize) -> io::Result<()> {
+    async fn agrees(&self, app: &AppState, now: bool, part: usize) -> io::Result<()> {
         if let Some(settled) = self.unread.settled.get() {
             return settled.answer();
         }
@@ -861,7 +897,7 @@ impl Reader {
             .max()
             .unwrap_or(0);
         let pieces = usize::try_from(READ_AHEAD_BYTES / largest.max(1)).unwrap_or(usize::MAX);
-        let told = Arc::clone(&film.pieces);
+        let told = Arc::clone(film);
         let mut segments = SegmentReader::new(
             Arc::clone(app.usenet.client()),
             Arc::clone(&map.layout),
