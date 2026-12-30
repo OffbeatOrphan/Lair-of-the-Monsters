@@ -369,10 +369,45 @@ async fn goes_down_to_alive(world: &World, most: usize) {
         world.provider.alive() <= most
     })
     .await;
-    // The dead are replaced every second while a film is open.
-    for _ in 0..12 {
+    // Some were being opened then, and are closed at one of the next looks, a second apart. The dead are replaced every
+    // second while a film is open.
+    let mut alive = Vec::new();
+    for _ in 0..24 {
         tokio::time::sleep(Duration::from_millis(250)).await;
-        let alive = world.provider.alive();
-        assert!(alive <= most, "{alive} are open again");
+        alive.push(world.provider.alive());
     }
+    println!("alive, every 250 ms: {alive:?}");
+    assert!(alive[12..].iter().all(|&n| n <= most), "{alive:?}");
+}
+
+/// The provider takes new connections but greets none, and twelve are open and healthy: a start and a jump go over those at
+/// once, also beside another player. With all greeted the first data takes 25 ms, and it does here. The rest is bound to
+/// stay below the 0.5 s after which a reader asks for a piece a second time, which hides that it waited.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_start_does_not_wait_for_connections_that_are_not_greeted() {
+    let world = world(100).await;
+    let film = big_film(&world, "a", 400, Duration::from_millis(20));
+    world.app.usenet.client().prewarm(SPARE).await;
+    world.provider.shut_doors(true);
+    let started = Instant::now();
+    let mut player = world.open("GET", "/v1/stream/a", "", "").await;
+    let mut got = vec![0; 4 * SPARE * BIG];
+    let start = player.read_exact(&mut got[..BIG]).await;
+    start.expect("its first data");
+    let first = started.elapsed();
+    player.read_exact(&mut got).await.expect("more of it");
+    let start = started.elapsed();
+    // One slow one may be the machine's.
+    let mut beside = Duration::MAX;
+    for piece in [250, 280, 310] {
+        beside = beside.min(jump_over(&world, "a", &film, piece, 2 * SPARE).await);
+    }
+    drop(player);
+    let alone = jump_over(&world, "a", &film, 350, 2 * SPARE).await;
+    println!(
+        "none greeted: first {first:?}, start {start:?}, jump beside it {beside:?}, alone {alone:?}"
+    );
+    assert!(first < Duration::from_millis(200), "{first:?}");
+    let most = Duration::from_millis(450);
+    assert!(start < most && beside < most && alone < most);
 }

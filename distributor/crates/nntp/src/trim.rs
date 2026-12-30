@@ -101,6 +101,7 @@ impl Pool {
                 }
             }
         }
+        drop(state);
         over
     }
 }

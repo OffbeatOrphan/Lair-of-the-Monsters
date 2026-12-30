@@ -3128,6 +3128,8 @@ impl Pool {
                             && !((spare || state.connecting > 0) && w.link.is_doubted())
                             && avoid_connection != Some(w.link.id))
                             || (!is_fresh && (impatient || (!spare && state.connecting == 0)))
+                            // A reader waits, and has to make do: not for a connection that may never be greeted.
+                            || (makes_do && deadline.is_some() && !w.is_silent(pick_now))
                             || (is_fresh
                                 && fallback_armed
                                 && fresh_fallback_candidate(w, n, avoid_connection, stall_age)

@@ -75,6 +75,7 @@ What differs from upstream, all of it:
   - `src/pool.rs`: `Worker::is_open`; `Pool::lock` is `pub(crate)`. `Tag` and `AdmissionBudget` have a field `film`, and
     `Pool` has `playback_most`: at that many connections `worker_with_budget` opens none for a film's request that no
     reader waits for (`Pool::makes_do`). It shares one that delivers, or waits in line when all are silent.
+    A reader that has to make do at a start shares one at once.
     `State` has `replace_most`: `Pool::replace_dead` does not bring back what was let go of.
   - `src/client.rs`: `Client::let_go_of_spare` closes connections without work down to a number. The reactor calls it after
     the last Prepare. `Client::prewarm` splits what it is asked for over the providers of a level without opening more in
