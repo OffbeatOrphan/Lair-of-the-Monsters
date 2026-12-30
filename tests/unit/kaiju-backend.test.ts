@@ -379,7 +379,7 @@ test('POST /v1/prepare sends full contract payload (episodes, nzbHoles, episode,
 
   // goesLast hook triggers GoesLastError when durationSec is rejected
   await assert.rejects(
-    () => captureLogs(() => b.prepare(source, { goesLast: len => len === 2700 })),
+    () => captureLogs(() => b.prepare(source, { lane: 'blocking', goesLast: len => len === 2700 })),
     (err: unknown) => err instanceof GoesLastError && err.length === 2700 && !isSourceFailure(err),
   );
 });
@@ -401,7 +401,7 @@ test('POST /v1/prepare maps refusals accurately: nzb_hole (sourceOnly/episodeOnl
     }));
   });
   await assert.rejects(
-    () => captureLogs(() => b.prepare(baseSource)),
+    () => captureLogs(() => b.prepare(baseSource, { lane: 'blocking' })),
     (err: any) => {
       assert.equal(isSourceFailure(err), true);
       assert.equal(isSourceOnlyFailure(err), true);
@@ -425,7 +425,7 @@ test('POST /v1/prepare maps refusals accurately: nzb_hole (sourceOnly/episodeOnl
     }));
   });
   await assert.rejects(
-    () => captureLogs(() => b.prepare(baseSource)),
+    () => captureLogs(() => b.prepare(baseSource, { lane: 'blocking' })),
     (err: any) => isSourceFailure(err) && !isSourceOnlyFailure(err) && !err.isEpisodeSpecific && err.reason === 'missing_articles',
   );
 
@@ -441,7 +441,7 @@ test('POST /v1/prepare maps refusals accurately: nzb_hole (sourceOnly/episodeOnl
     }));
   });
   await assert.rejects(
-    () => captureLogs(() => b.prepare(baseSource)),
+    () => captureLogs(() => b.prepare(baseSource, { lane: 'blocking' })),
     (err: unknown) => err instanceof ReactorBusyError && !isSourceFailure(err),
   );
 
@@ -457,7 +457,7 @@ test('POST /v1/prepare maps refusals accurately: nzb_hole (sourceOnly/episodeOnl
     }));
   });
   await assert.rejects(
-    () => captureLogs(() => b.prepare(baseSource)),
+    () => captureLogs(() => b.prepare(baseSource, { lane: 'blocking' })),
     (err: unknown) => err instanceof PrepareCancelledError && !isSourceFailure(err),
   );
 
@@ -478,7 +478,7 @@ test('POST /v1/prepare maps refusals accurately: nzb_hole (sourceOnly/episodeOnl
   });
   const ac = new AbortController();
   let jobId = '';
-  const pending = captureLogs(() => b.prepare(baseSource, {
+  const pending = captureLogs(() => b.prepare(baseSource, { lane: 'blocking',
     stop: ac.signal,
     onJob: id => {
       jobId = id;
@@ -772,7 +772,7 @@ test('the Reactor\'s connection dropping is a failure in its own words, never a 
   const source = { nzbUrl: nzbServer.url('dropped'), title: 'Dropped.2026', indexerName: 'MockIndexer' };
   for (const handler of [drop, cutShort]) {
     standIn.setHandler('POST /v1/prepare', handler);
-    await captureLogs(() => assert.rejects(b.prepare(source), saysReactor));
+    await captureLogs(() => assert.rejects(b.prepare(source, { lane: 'blocking' }), saysReactor));
   }
 });
 
@@ -794,7 +794,7 @@ test('POST /v1/prepare sends release.indexer only when indexerName is text', asy
     const b = makeBackend();
     const source = { nzbUrl: nzbServer.url('odd-idx'), title: 'Odd.Indexer.2026', indexerName: 123 as unknown as string };
     let prepared: Awaited<ReturnType<typeof b.prepare>> | undefined;
-    await captureLogs(async () => { prepared = await b.prepare(source); });
+    await captureLogs(async () => { prepared = await b.prepare(source, { lane: 'blocking' }); });
     assert.equal(prepared?.videoPath, 'fid-odd');
     const call = standIn.calls.find(c => c.method === 'POST' && c.url === '/v1/prepare');
     assert.ok(call, 'POST /v1/prepare was sent');

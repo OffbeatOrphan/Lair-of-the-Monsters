@@ -243,7 +243,7 @@ test('a hole in one indexer\'s NZB marks that Source alone: the Release still pl
   assert.ok(recall(gone).dead, 'missing articles are the Release\'s');
 
   // A play's check marks it first. Refused at the hand-off instead, the mark is getOrCreateStream's own, and as far.
-  setPrepareFn(source => backend.prepare(source));
+  setPrepareFn(source => backend.prepare(source, { lane: 'blocking' }));
   const late = await prepared('Late.Hole.2024', badSource('nzb_hole', { sourceOnly: true, hole: { file: 'a.r03' } }));
   assert.equal(recall(late).dead, undefined);
   const lateGone = await prepared('Late.Gone.2024', badSource('missing_articles'));
