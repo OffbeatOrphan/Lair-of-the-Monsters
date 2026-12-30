@@ -32,7 +32,11 @@ impl Post {
         let world = World::new().await;
         let provider = json!({"id": "one", "host": "127.0.0.1", "port": world.port(), "tls": false, "username": "u",
                               "password": "p", "connections": connections});
-        let settings = json!({"check_ahead": false, "gate_threshold": gate});
+        let mut settings = json!({"check_ahead": false, "gate_threshold": gate});
+        if connections == 1 {
+            // One question at a time so pipelining never reorders answers on the single connection.
+            settings["stat_inflight"] = 1.into();
+        }
         world
             .configure(json!({"providers": [provider], "settings": settings}))
             .await;

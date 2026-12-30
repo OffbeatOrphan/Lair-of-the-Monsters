@@ -251,8 +251,10 @@ async fn prepare_beside(plan: usize, pieces: usize, check: bool, lane: &str) -> 
     if check {
         begin(&world, "f").await;
     } else {
-        // As many connections are open then: only the check itself differs.
-        let open = world.app.usenet.client().playback_most();
+        // As many connections are open as the check itself opens: only the check differs.
+        let health = world.ask("GET", "/v1/health", "", "").await.json();
+        let open = usize::try_from(health["pool"]["playback"].as_u64().expect("playback"))
+            .expect("a count");
         world.app.usenet.client().prewarm(open).await;
     }
     tokio::time::sleep(Duration::from_millis(1500)).await;
