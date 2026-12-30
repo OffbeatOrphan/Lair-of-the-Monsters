@@ -56,13 +56,11 @@ impl Worker {
 }
 
 impl State {
-    /// How many connections there should be, while some that died are not replaced, without those let go of since.
-    pub(crate) fn wanted_after_trim(&mut self) -> usize {
-        let wanted = self.wanted();
-        if wanted == 0 {
-            self.replace_most = None;
-        }
-        self.replace_most.map_or(wanted, |most| wanted.min(most))
+    /// Lets go of worker `at`, which has no work: it says goodbye by itself, and its place counts as taken until that is
+    /// over. The provider may count it a while longer: its refusal then pauses nobody.
+    pub(crate) fn let_go(&mut self, at: usize) {
+        drop(self.workers.remove(at));
+        self.begin_recovery(1, crate::sim::Instant::now());
     }
 }
 
@@ -78,30 +76,28 @@ impl Pool {
     }
 
     /// Closes connections without work until `keep` are open, those in doubt first; says how many are still too many.
-    /// Work is given out under the same lock, so none of these can get any. Each says goodbye by itself, and its place
-    /// counts as taken until that is over.
+    /// One being opened is one too many as well, but may never be greeted: none that is logged in is closed for it.
+    /// Work is given out under the same lock, so none of these can get any.
     pub(crate) fn let_go_of_spare(&self, keep: usize) -> usize {
         let mut state = self.lock();
-        if state.proofs.lacks() {
-            state.replace_most = Some(keep);
-        }
-        let mut over = (state.live() + state.connecting).saturating_sub(keep);
+        // Of those that died, no more are replaced than would be kept.
+        state.proofs.want_at_most(keep);
+        let mut spare = state.live().saturating_sub(keep);
         for doubted in [true, false] {
             let mut at = state.workers.len();
             // From the end, for work goes to the first one that has none.
-            while over > 0 && at > 0 {
+            while spare > 0 && at > 0 {
                 at -= 1;
                 let worker = &state.workers[at];
                 if worker.is_open()
                     && worker.link.is_doubted() == doubted
                     && worker.load.load(Ordering::Relaxed) == 0
                 {
-                    drop(state.workers.remove(at));
-                    over -= 1;
+                    state.let_go(at);
+                    spare -= 1;
                 }
             }
         }
-        drop(state);
-        over
+        (state.live() + state.connecting).saturating_sub(keep)
     }
 }

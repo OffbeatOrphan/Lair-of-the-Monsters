@@ -58,7 +58,8 @@ What differs from upstream, all of it:
   a proxy, where there is one. With no other way out it is waited for 0.5 s (longer for a far provider, at most 2 s), and
   is closed then if no other one that was there before hears anything either. Else it is closed after 2 s. A tenth of the
   plan, at most 5, stays free (`free_places` in `proof.rs`): only what was asked of a silent or dead connection may open a
-  new one there, and it is closed again after 5 s without work. All of the change:
+  new one there, one for each silent one that still has its place. If those were only late, as many are closed again after
+  5 s without work. All of the change:
   - `src/proof.rs` is ours. `src/lib.rs`: `mod proof;`.
   - `src/connection.rs`: `Connection::ask_proof`, `read_proof`, `proof_wait`, `answered_in`, `round_trip` and `login_step`
     (which `authenticate` uses), and its fields `connect` and `answer`; `pay` is
@@ -67,7 +68,8 @@ What differs from upstream, all of it:
   - `src/transport.rs`: `TrackedTcp::confirm_at_once`, or a provider may hold back what follows its answer for 40 ms.
     It needs the feature `all` of `socket2` (`Cargo.toml`).
   - `src/pool.rs`: `run_loop` asks (`Idle::Check`, `WorkerRun::idle_until`) and closes a dead one with `bury`; a check does
-    not make the idle time longer. `Request::let_go` sends its caller elsewhere. `State` has a field `proofs`.
+    not make the idle time longer. `Request::let_go` sends its caller elsewhere, and gives
+    its download permits back (`Ticket`'s fields `held`, `shared_download` and `download`), or silent connections hold them. `State` has a field `proofs`.
     `wait_fresh_ready`, `has_fresh_fallback`, `fresh_fallback_candidate`, `stream_ready` and `try_early_body` pass over a
     doubted connection, and `worker_with_budget` does while a new one can be made or is being made. While the provider
     still counts the dead ones and none is left (`State::dead_still_count`, `State::next_try`), `blocked` says no, and `worker_with_budget` and
@@ -75,7 +77,7 @@ What differs from upstream, all of it:
     `RECOVERY_STEPS` begins at 0.1 s, not 0.25 s.
     A login that hangs, as one does that was under way when the line died, holds others back for eight times the way there
     and back (0.5 to 2 s), not until it times out (`Recovery::probe_until`), and once a request then tries another one
-    beside its own (`State::hurried_login`).
+    beside its own (`State::hurried_login`), also for a login in a free place; one that was refused does not count.
     `State::may_open` (`proof.rs`) says how many may be open in `prewarm_inner`, `stream_ready`, `wait_fresh_ready` and
     `worker_with_budget`, the last two with a new argument `rescue` from `fetch_inner`; the admission's limit is still the
     whole plan. `Pool::replace_dead` and `State::has_new` are new, and what `proof.rs` needs is `pub(crate)`.
@@ -87,7 +89,8 @@ What differs from upstream, all of it:
     `Pool` has `playback_most`: at that many connections `worker_with_budget` opens none for a film's request that no
     reader waits for (`Pool::makes_do`). It shares one that delivers, or waits in line when all are silent.
     A reader that has to make do at a start shares one at once.
-    `State` has `replace_most`: `Pool::replace_dead` does not bring back what was let go of.
+    What is let go of may be refused for a while when it is opened again, and that pauses nobody (`State::let_go`), nor
+    does `Pool::replace_dead` bring it back (`Proofs::want_at_most`).
   - `src/client.rs`: `Client::let_go_of_spare` closes connections without work down to a number. The reactor calls it after
     the last Prepare. `Client::prewarm` splits what it is asked for over the providers of a level without opening more in
     total (`trim::shares`); it rounded up for each. `provider_stream_body_ramping` and the new `film_stat` mark a request

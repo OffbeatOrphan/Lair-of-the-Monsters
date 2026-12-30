@@ -303,8 +303,6 @@ pub(crate) struct State {
     recovery: Option<Recovery>,
     /// Which connections answered, and which died.
     pub(crate) proofs: Proofs,
-    /// Of those that died, no more are replaced than until so many are open: the rest was let go of (`trim.rs`).
-    pub(crate) replace_most: Option<usize>,
 }
 
 /// After a diagnostic closes sockets, the provider may still count them for a while.
@@ -1129,9 +1127,14 @@ impl Request {
         }
     }
 
-    /// Its caller asks elsewhere. The reply, if it comes, is drained.
+    /// Its caller asks elsewhere, and needs the permit there. The reply, if it comes, is drained.
     pub(crate) fn let_go(&mut self) {
         self.reply = None;
+        if let Some(ticket) = &mut self.ticket {
+            drop(ticket.held.take());
+            drop(ticket.shared_download.take());
+            drop(ticket.download.take());
+        }
     }
 
     /// Who the bytes of its reply count for, and whether they pay the download limit.
@@ -1292,11 +1295,12 @@ impl Drop for Request {
 
 /// Held for exactly the life of one request; dropping it is the completion.
 struct Ticket {
-    // Before `_download`, so the count drops before the slots go to the next waiter.
-    _held: Option<Held>,
+    // Before `download`, so the count drops before the slots go to the next waiter.
+    held: Option<Held>,
     _stream_busy: Option<Load>,
-    _shared_download: Option<Permit>,
-    _download: Permit,
+    shared_download: Option<Permit>,
+    /// None once its caller asks elsewhere: see [`Request::let_go`].
+    download: Option<Permit>,
     _load: Load,
     _busy: Load,
     _early: Option<Load>,
@@ -1779,7 +1783,7 @@ impl Pool {
     pub(crate) async fn replace_dead(&self) {
         let wanted = {
             let mut state = self.lock();
-            let wanted = state.wanted_after_trim();
+            let wanted = state.wanted();
             state.give_back(self.config.max_connections);
             wanted
         };
@@ -2355,10 +2359,10 @@ impl Pool {
         };
         let connection = worker.link.id;
         let ticket = Ticket {
-            _held: Held::count(Some(probe), tag.provider, &download, shared.as_ref()),
+            held: Held::count(Some(probe), tag.provider, &download, shared.as_ref()),
             _stream_busy: Some(Load::acquire(&self.stream_busy)),
-            _shared_download: shared,
-            _download: download,
+            shared_download: shared,
+            download: Some(download),
             _load: Load::watched(&worker.load, &self.changed),
             _busy: Load::acquire(&self.busy),
             _early: Some(Load::acquire(&state.early)),
@@ -2824,10 +2828,10 @@ impl Pool {
             });
             let ticket = Ticket {
                 _early: None,
-                _held: held,
+                held,
                 _stream_busy: stream_busy,
-                _shared_download: shared_download,
-                _download: download,
+                shared_download,
+                download: Some(download),
                 _load: load,
                 _busy: Load::acquire(&self.busy),
             };
@@ -3276,23 +3280,27 @@ impl Pool {
                 // A fresh hedge whose live sockets are all avoided or stalled does not
                 // hold its place through a hung handshake of its own. A cold pool still
                 // waits, so a hung provider is blamed for it.
-                let rescue = is_fresh && live && !usable_live;
-                let patient = stream && (usable_live || rescue);
+                let stranded = is_fresh && live && !usable_live;
+                let patient = stream && (usable_live || stranded);
                 // Always keep the endpoint's own timeout on the handshake itself so a
                 // superseded reader deadline can never expire a healthy cold connect and
                 // trip the provider's circuit breaker.
                 let mut open = Box::pin(self.open(slot, None));
                 // Connections died: this login may hang for the same reason, and once another one is tried.
                 let patience = self.lock().hurried_login(rescue);
-                if let Some(patience) = patience.filter(|_| !std::mem::replace(&mut tired, true)) {
+                if let Some(patience) = patience.filter(|_| !tired) {
                     match tokio::time::timeout(patience, &mut open).await {
                         Ok(opened) => {
                             if let Some((tx, load, id)) = opened? {
                                 return Ok(WorkerStep::Worker((tx, load, 0, id)));
                             }
                         }
-                        // Joins the pool idle if it ever connects.
-                        Err(_) => drop(tokio::spawn(open)),
+                        // Joins the pool idle if it ever connects. Only one that hung counts: a refused one
+                        // says nothing about the next.
+                        Err(_) => {
+                            tired = true;
+                            drop(tokio::spawn(open));
+                        }
                     }
                     continue;
                 }
@@ -3328,9 +3336,9 @@ impl Pool {
                     } else {
                         // Joins the pool idle if it ever connects.
                         tokio::spawn(open);
-                        // A rescue fails over unless a live socket recovered during the
-                        // wait; then it selects again and takes that socket.
-                        if rescue && !self.has_fresh_fallback(avoid_connection, stall_age) {
+                        // A stranded hedge fails over unless a live socket recovered during
+                        // the wait; then it selects again and takes that socket.
+                        if stranded && !self.has_fresh_fallback(avoid_connection, stall_age) {
                             return Err(Failure::Request(Error::Unavailable));
                         }
                         impatient = true;
@@ -4158,10 +4166,10 @@ impl Pool {
     ) -> Result<(), bool> {
         let (download, shared_download) = permits;
         let ticket = Ticket {
-            _held: None,
+            held: None,
             _stream_busy: None,
-            _shared_download: shared_download,
-            _download: download,
+            shared_download,
+            download: Some(download),
             _load: Load::watched(&member.load, &self.changed),
             _busy: Load::acquire(&self.busy),
             _early: None,
