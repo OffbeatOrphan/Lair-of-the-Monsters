@@ -17,7 +17,7 @@ use crate::connection::{ConnectionStats, Link, Phase, Timing, validate_message_i
 use crate::downloads::{self, Demand, Downloads, Lane, Permit};
 use crate::io_runtime::{IoRuntime, ShardContext, ShardLease};
 use crate::proof::{CHECK_EVERY, Proofs, UNPROVEN, prove};
-use crate::room::{Room, Taken};
+use crate::room::{Line, Room, Taken};
 use crate::sim::Instant;
 use crate::stall::{PROMPT_REPLY, SLOW_STALL, StallAttempt, StallGuard, StallOutcome};
 use crate::stats::{PauseKind, Paused, Stats, Workload, outcome};
@@ -748,8 +748,8 @@ pub(crate) enum Failure {
 pub(crate) struct Worker {
     tx: mpsc::Sender<Request>,
     pub(crate) load: Arc<AtomicUsize>,
-    /// The places taken on it, by those its `load` counts (`room.rs`).
-    taken: Arc<AtomicUsize>,
+    /// What is asked of it, by those its `load` counts (`room.rs`).
+    line: Arc<Line>,
     task: tokio::task::AbortHandle,
     pub(crate) link: Arc<Link>,
     /// The diagnostic lease that owns it while in [`State::lent`]; 0 in production.
@@ -1142,6 +1142,9 @@ impl Request {
             drop(ticket.held.take());
             drop(ticket.shared_download.take());
             drop(ticket.download.take());
+            if let Some(taken) = &mut ticket.load.2 {
+                taken.end_turn();
+            }
         }
     }
 
@@ -1309,7 +1312,7 @@ struct Ticket {
     shared_download: Option<Permit>,
     /// None once its caller asks elsewhere: see [`Request::let_go`].
     download: Option<Permit>,
-    _load: Load,
+    load: Load,
     _busy: Load,
     _early: Option<Load>,
 }
@@ -1377,12 +1380,12 @@ impl Load {
     }
 
     /// A connection's load; its release wakes requests waiting for an idle one.
-    fn watched(load: &Arc<AtomicUsize>, taken: &Arc<AtomicUsize>, changed: &Arc<Notify>) -> Self {
+    fn watched(load: &Arc<AtomicUsize>, line: &Arc<Line>, changed: &Arc<Notify>) -> Self {
         load.fetch_add(1, Ordering::Relaxed);
         Self(
             Arc::clone(load),
             Some(Arc::clone(changed)),
-            Some(Taken::on(taken)),
+            Some(Taken::on(line)),
         )
     }
 
@@ -2386,14 +2389,14 @@ impl Pool {
             Some(self.downloads.try_spare(weight, shared_headroom)?)
         };
         let connection = worker.link.id;
-        let mut load = Load::watched(&worker.load, &worker.taken, &self.changed);
+        let mut load = Load::watched(&worker.load, &worker.line, &self.changed);
         load.take(self.room.cost(Command::Body));
         let ticket = Ticket {
             held: Held::count(Some(probe), tag.provider, &download, shared.as_ref()),
             _stream_busy: Some(Load::acquire(&self.stream_busy)),
             shared_download: shared,
             download: Some(download),
-            _load: load,
+            load,
             _busy: Load::acquire(&self.busy),
             _early: Some(Load::acquire(&state.early)),
         };
@@ -2870,7 +2873,7 @@ impl Pool {
                 _stream_busy: stream_busy,
                 shared_download,
                 download: Some(download),
-                _load: load,
+                load,
                 _busy: Load::acquire(&self.busy),
             };
             let request = Request {
@@ -3188,7 +3191,7 @@ impl Pool {
                         // work spreads once reserved sockets fill up.
                         let indebted = owes_diagnostic(w);
                         // By places: a connection with 4 downloads is busier than one with 5 questions.
-                        let taken = w.taken.load(Ordering::Relaxed).max(load);
+                        let taken = w.line.taken.load(Ordering::Relaxed).max(load);
                         let debt = if indebted {
                             self.room.cost(Command::Body)
                         } else {
@@ -3236,7 +3239,7 @@ impl Pool {
                         if owes_diagnostic(w) {
                             w.link.want();
                         }
-                        let mut load = Load::watched(&w.load, &w.taken, &self.changed);
+                        let mut load = Load::watched(&w.load, &w.line, &self.changed);
                         load.take(budget.cost);
                         let chosen = (w.tx.clone(), load, ahead, w.link.id);
                         if ahead > 0 {
@@ -4102,7 +4105,7 @@ impl Pool {
             .map(|w| Member {
                 tx: w.tx.clone(),
                 load: Arc::clone(&w.load),
-                taken: Arc::clone(&w.taken),
+                line: Arc::clone(&w.line),
                 id: w.link.id,
                 link: Arc::clone(&w.link),
             })
@@ -4219,14 +4222,14 @@ impl Pool {
         diag: Diag,
     ) -> Result<(), bool> {
         let (download, shared_download) = permits;
-        let mut load = Load::watched(&member.load, &member.taken, &self.changed);
+        let mut load = Load::watched(&member.load, &member.line, &self.changed);
         load.take(self.room.cost(command));
         let ticket = Ticket {
             held: None,
             _stream_busy: None,
             shared_download,
             download: Some(download),
-            _load: load,
+            load,
             _busy: Load::acquire(&self.busy),
             _early: None,
         };
@@ -4264,7 +4267,7 @@ impl Pool {
 pub(crate) struct Member {
     tx: mpsc::Sender<Request>,
     load: Arc<AtomicUsize>,
-    taken: Arc<AtomicUsize>,
+    line: Arc<Line>,
     pub(crate) id: u32,
     pub(crate) link: Arc<Link>,
 }
@@ -4442,6 +4445,11 @@ impl<T> Drop for AbortOnDrop<T> {
 async fn dispatch(tx: &mpsc::Sender<Request>, mut request: Request) -> Option<Reply> {
     let (reply, response) = oneshot::channel();
     request.reply = Some(reply);
+    if request.command == Command::Stat
+        && let Some(taken) = request.ticket.as_mut().and_then(|t| t.load.2.as_mut())
+    {
+        taken.wait_turn().await;
+    }
     tx.send(request).await.ok()?;
     response.await.ok()
 }
@@ -4518,8 +4526,8 @@ impl Slot {
         }
         let (tx, rx) = mpsc::channel(self.room.most());
         let load = Arc::new(AtomicUsize::new(0));
-        let taken = Arc::new(AtomicUsize::new(0));
-        let acquired = Load::watched(&load, &taken, &self.changed);
+        let line = Line::new(self.room);
+        let acquired = Load::watched(&load, &line, &self.changed);
         let link = Arc::clone(conn.link());
         self.wall.stamp(&link.heard);
         let id = link.id;
@@ -4564,7 +4572,7 @@ impl Slot {
         let worker = Worker {
             tx: tx.clone(),
             load,
-            taken,
+            line,
             task: task.abort_handle(),
             link,
             lease: lease.unwrap_or(0),

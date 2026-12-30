@@ -67,6 +67,23 @@ pub struct Running {
     waited_for: AtomicUsize,
 }
 
+/// The same pieces, each once, in an order in which any few that follow each other lie spread over the whole post: steps
+/// of about 0.618 of its length, round and round. So a part that is missing, as the end of an upload that broke off, is
+/// come upon early.
+fn spread<T: Clone>(pieces: &[T]) -> Vec<T> {
+    let n = pieces.len();
+    let mut step = (n * 618 / 1000).max(1);
+    // Without a common divisor the steps reach every piece.
+    while common_divisor(step, n) > 1 {
+        step += 1;
+    }
+    (0..n).map(|i| pieces[i * step % n].clone()).collect()
+}
+
+fn common_divisor(a: usize, b: usize) -> usize {
+    if b == 0 { a } else { common_divisor(b, a % b) }
+}
+
 pub struct Gate<'a> {
     pub usenet: &'a Usenet,
     pub running: &'a Running,
@@ -170,7 +187,8 @@ impl Gate<'_> {
         tokio::time::sleep_until(since.max(began) + time).await;
     }
 
-    /// Asks for `gate_threshold` of the pieces for each episode the post holds, all in one run: no answer is waited for
+    /// Asks for `gate_threshold` of the pieces for each episode the post holds, all in one run, in an order spread over the
+    /// post: no answer is waited for
     /// before the next piece is asked for. `found` hears of each piece with the count so far. A copy whose pieces are not
     /// all found within `slow_copy_sec` is given up ([`Self::time_is_up`]).
     pub async fn check(
@@ -181,8 +199,9 @@ impl Gate<'_> {
     ) -> Result<(), ApiError> {
         let set = &self.config.settings;
         let mut counted = Counted::new(self.running);
+        let sample = pick_sample(pieces, set.gate_threshold.saturating_mul(episodes));
+        let mut next = spread(&sample).into_iter();
         let share = questions_at_once(self.config);
-        let mut next = pick_sample(pieces, set.gate_threshold.saturating_mul(episodes)).into_iter();
         let mut asked = FuturesUnordered::new();
         let mut yes = 0;
         let slow = self.time_is_up();
@@ -218,6 +237,21 @@ impl Gate<'_> {
                     return Err(refusal(&why));
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::spread;
+
+    #[test]
+    fn a_spread_order_has_every_piece_once() {
+        for n in [0, 1, 2, 3, 4, 10, 618, 750, 1000, 7500] {
+            let pieces: Vec<usize> = (0..n).collect();
+            let mut order = spread(&pieces);
+            order.sort_unstable();
+            assert_eq!(order, pieces, "{n}");
         }
     }
 }

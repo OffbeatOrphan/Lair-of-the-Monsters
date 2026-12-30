@@ -96,6 +96,8 @@ export async function standInReactor(answer: (asked: PrepareAsked) => PrepareAns
   await new Promise<void>(done => server.listen(socketPath, done));
   return {
     socketPath, prepares, cancelled, raised, clears, login, away,
+    /** This prepared file is there no more. */
+    forget(path: string) { for (const [key, p] of catalog) if (path.includes(String(p.fileId))) catalog.delete(key); },
     /** Whether the app listens for notices now. */
     heard: () => open.size > 0,
     notice: (n: { type: 'hole' | 'big_hole'; copy: string; missing: number; at: number; of: number }) => { for (const res of open) res.write(`${JSON.stringify(n)}\n`); },
@@ -104,8 +106,8 @@ export async function standInReactor(answer: (asked: PrepareAsked) => PrepareAns
 }
 
 /** Wait for what another event brings. */
-export async function until(done: () => boolean, what: string): Promise<void> {
-  const end = Date.now() + 5000;
+export async function until(done: () => boolean, what: string, limitMs = 5000): Promise<void> {
+  const end = Date.now() + limitMs;
   while (!done()) {
     if (Date.now() > end) throw new Error(`never happened: ${what}`);
     await new Promise(r => setImmediate(r)); // not a timer: a test may hold those
