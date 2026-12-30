@@ -199,6 +199,7 @@ impl Gate<'_> {
     ) -> Result<(), ApiError> {
         let set = &self.config.settings;
         let mut counted = Counted::new(self.running);
+        counted.sharing(self.who.lane()); // the others make room from now on
         let sample = pick_sample(pieces, set.gate_threshold.saturating_mul(episodes));
         let mut next = spread(&sample).into_iter();
         let share = questions_at_once(self.config);
@@ -207,8 +208,8 @@ impl Gate<'_> {
         let slow = self.time_is_up();
         tokio::pin!(slow);
         loop {
-            let most = (share / counted.sharing(self.who.lane())).max(1);
-            while asked.len() < most {
+            // Looked at for each question: Gates that begin together would else ask for more than their share.
+            while asked.len() < (share / counted.sharing(self.who.lane())).max(1) {
                 let Some(id) = next.next() else { break };
                 asked.push(self.ask(id));
             }
