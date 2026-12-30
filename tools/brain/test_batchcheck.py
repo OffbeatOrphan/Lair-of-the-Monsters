@@ -580,7 +580,7 @@ class TitleTest(Case):
         self.assertEqual(self.go(batch), 0, self.out)
         self.assertEqual([p['refused'] for p in self.played], [None, None])
         self.assertEqual(self.played[1]['argv'][3:], ['drill', '--title', 'tt5180504', '--episode', 'S01E01', '--full',
-                                                      '--rebuild-image', brainrun.EVERYDAY_FLAG])
+                                                      '--rebuild-image'])
         self.assertEqual(self.waiting(), [])
 
     def test_the_title_goes_with_its_change(self):

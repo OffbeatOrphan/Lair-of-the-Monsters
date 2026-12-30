@@ -13,7 +13,7 @@
            fix, --fix runs the safe ones and the preflight again, #303)
     any of the three with --version 0.1.0 (or 0.1.0-test.1) in place of --rebuild-image: on that Version's image, downloaded
            by its fingerprint from its GitHub Release's Version file, never built here (#558, ADR 0018)
-    a quick check runs beside the everyday KaijuFlow and never stops it (#1442). A full check and a Drill-down, and their preflight,
+    a quick check and a Drill-down run beside the everyday KaijuFlow and never stop it (#1442). A full check and its preflight
            take --stop-everyday-kaijuflow, by the owner's standing go: while the everyday KaijuFlow
            runs, the preflight refuses; with it, the check's preflight stops it before its load
            reading and its searches, and the check starts it again when it ends, however it ends (#560, ADR 0018); --fix
@@ -1531,8 +1531,8 @@ def altmount_version_problem(number, v, io):
 
 
 def everyday_problems(cfg, io, seen=None, stop=None):
-    """(#560, ADR 0018) Only a quick check runs beside the everyday KaijuFlow (#1442, `beside_everyday`: about a minute, and idle
-    connections are given back): `seen` gets its containers as 'everyday_beside', and nothing is stopped; a batch's copy still
+    """(#560, ADR 0018) Only a quick check and a Drill-down run beside the everyday KaijuFlow (#1442, `beside_everyday`: they are
+    short, and idle connections are given back): `seen` gets its containers as 'everyday_beside', and nothing is stopped; a batch's copy still
     uses up its go. No other check does: both share the Usenet
     provider's connections and the indexers' allowance. While any of its containers runs the preflight refuses, unless
     the check was told to stop it (`stop_everyday`, the flag, by the owner's standing go; never one of --fix's fixes): then
@@ -1830,7 +1830,7 @@ def preflight_command(cfg, io):
             print(f"{everyday_text(seen['everyday'])} is running: a check with {EVERYDAY_FLAG} stops it, and starts it again "
                   'when the check ends; this preflight stopped nothing.')
         if seen.get('everyday_beside'):
-            print(f"{everyday_text(seen['everyday_beside'])} is running: a quick check runs beside it and never stops it.")
+            print(f"{everyday_text(seen['everyday_beside'])} is running: a quick check and a Drill-down run beside it and never stop it.")
     return 1 if problems else 0
 
 
@@ -2164,7 +2164,7 @@ def play_check(cfg, io, kind, steps):
              'settings': {}, 'commit': None,
              'head': None, 'dirty': None, 'altmount': None, 'start_load': round(seen['load'], 2) if 'load' in seen else None,
              'machine': seen.get('machine'), 'tvdb': seen.get('tvdb'), 'stage': 'the draw', 'playing': None, 'viewer': [], 'replaced': [],
-             'everyday_beside': seen.get('everyday_beside'),  # the everyday containers that ran when a quick check started (#1442)
+             'everyday_beside': seen.get('everyday_beside'),  # the everyday containers that ran when a quick check or a Drill-down started (#1442)
              'version': seen.get('version')}  # the Version the preflight judged the test image by (#558)
     logbuf, handle, failure, restore_signals = {}, None, None, lambda: None
     prev_head_start, head_start_changed = None, False
@@ -3060,7 +3060,7 @@ def write_check_ending(cfg, io, check, started, logbuf, live=None, names_cache=N
         meta['version'] = check['version']
     if check.get('everyday_stopped'):  # #560: the everyday KaijuFlow's containers the check stopped (and starts again)
         meta['everyday_stopped'] = check['everyday_stopped']
-    if check.get('everyday_beside'):  # #1442: a quick check ran beside these
+    if check.get('everyday_beside'):  # #1442: a quick check or a Drill-down ran beside these
         meta['everyday_beside'] = check['everyday_beside']
     _write(os.path.join(run_dir, 'meta.json'), json.dumps(meta, indent=1, sort_keys=True))
     br.append_index_row(os.path.join(cfg['runs_root'], 'INDEX.md'), {
@@ -3215,7 +3215,7 @@ def build_parser():
                     "its fingerprint and made the test image, never built here; refused when the test copy's AltMount is not "
                     "the Version's")
     ap.add_argument('--stop-everyday-kaijuflow', dest='stop_everyday', action='store_true',
-                    help="check --full, drill and preflight, by the owner's standing go (a quick check runs beside it and takes no such flag, #1442): the check stops the everyday Codename: Kaiju "
+                    help="check --full and preflight, by the owner's standing go (a quick check and a Drill-down run beside it and take no such flag, #1442): the check stops the everyday Codename: Kaiju "
                     'when it runs, writes so in its folder, and starts it again when the check '
                     "ends, however it ends (#560, ADR 0018); never one of --fix's fixes. The preflight alone stops nothing")
     return ap
@@ -3268,9 +3268,9 @@ def main(argv):
             ap.error('--rebuild-image builds the test image from a commit, and --version downloads a Version\'s image, '
                      'never built here: use one of them')
     if a.stop_everyday and a.cmd in ('usage', 'stop'):
-        ap.error(f'{EVERYDAY_FLAG} goes with a check, a drill-down or the preflight: {a.cmd} never stops the everyday Codename: Kaiju')
-    if a.stop_everyday and a.cmd == 'check' and a.quick:
-        ap.error(f'{EVERYDAY_FLAG} is not for a quick check: a quick check runs beside the everyday Codename: Kaiju and never stops it. '
+        ap.error(f'{EVERYDAY_FLAG} goes with a full check or the preflight: {a.cmd} never stops the everyday Codename: Kaiju')
+    if a.stop_everyday and (a.cmd == 'drill' or a.cmd == 'check' and a.quick):
+        ap.error(f'{EVERYDAY_FLAG} is for a full check: a quick check and a Drill-down run beside the everyday Codename: Kaiju and never stop it. '
                  'Leave the flag out')
     if a.cmd == 'stop':
         if not a.by_owner:
@@ -3284,7 +3284,7 @@ def main(argv):
                key_file=a.key_file, standin_port=testbed.STANDIN_PORT, cases=a.cases, tickets_dry_run=a.tickets_dry_run,
                casebook=a.casebook, ledger=a.ledger or os.path.join(a.runs_root, 'titles-played.json'), fix=a.fix,
                standing_go=a.standing_go, full_check=a.cmd in ('preflight', 'check') and a.full, version=a.version,
-               stop_everyday=a.stop_everyday, beside_everyday=a.cmd in ('preflight', 'check') and not a.full and not a.stop_everyday,
+               stop_everyday=a.stop_everyday, beside_everyday=(a.cmd == 'drill' or not a.full) and not a.stop_everyday,
                no_head_start=a.no_head_start)
     if a.cmd == 'usage':
         print('\n'.join(allowance.usage_lines(cfg)))

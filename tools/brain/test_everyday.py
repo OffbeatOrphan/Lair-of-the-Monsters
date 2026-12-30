@@ -4,7 +4,7 @@ Installer's (ADR 0016), shares the Usenet provider's connections and the indexer
 Through brainrun's preflight and check commands, with a stand-in for Docker (`docker ps|stop|start`) at the commands
 RealIO sends: the preflight refuses while any container of project `kaijuflow` runs, naming the flag that lets the
 check stop it; `--fix` never stops it; with the flag, the check stops it, writes so in its folder and starts again
-exactly what it stopped, however the check ends. A quick check runs beside it, with no flag, and never stops it (#1442). The development (`kaijuflow-dev`) and test (`kaijuflow-test`)
+exactly what it stopped, however the check ends. A quick check and a Drill-down run beside it, with no flag, and never stop it (#1442). The development (`kaijuflow-dev`) and test (`kaijuflow-test`)
 projects are never taken for it. The container names are made up.
     python3 -I -m unittest discover -s tools/brain -p 'test_everyday.py'
 """
@@ -396,7 +396,7 @@ class EverydayCheckTest(unittest.TestCase):
 
 
 class BesideTest(unittest.TestCase):
-    """A quick check beside the running everyday Codename: Kaiju (#1442): `beside_everyday`, what main gives a quick check."""
+    """A quick check beside the running everyday Codename: Kaiju (#1442): `beside_everyday`, what main gives a quick check and a Drill-down."""
 
     def setUp(self):
         self.cfg = dict(check_cfg(self), beside_everyday=True, test_dir=make_copies(self), batches=tempdir(self))
@@ -450,13 +450,13 @@ class BesideTest(unittest.TestCase):
         brainrun.batchgo.write(batch, cfg['batches'])
         code, text = run_command(cfg, world)
         self.assertEqual(code, 0, text)
-        self.assertIn('is running: a quick check runs beside it', text)
+        self.assertIn('is running: a quick check and a Drill-down run beside it', text)
         self.assertEqual(brainrun.batchgo.read(batch['commit'], cfg['batches']), batch)
         self.assertEqual(world.docker.verbs('stop', 'start'), [])
 
 
 class EverydayCommandTest(unittest.TestCase):
-    """The flag on the full check, the Drill-down and the preflight, never on a quick check, usage or stop."""
+    """The flag on the full check and the preflight, never on a quick check, a Drill-down, usage or stop."""
 
     def parsed(self, argv):
         seen = {}
@@ -470,20 +470,22 @@ class EverydayCommandTest(unittest.TestCase):
             brainrun.main([argv[0], '--test-dir', td, '--runs-root', root] + argv[1:])
         return seen
 
-    def test_a_quick_check_and_its_preflight_run_beside_the_everyday_one_and_nothing_else_does(self):
+    def test_a_quick_check_a_drill_down_and_their_preflight_run_beside_the_everyday_one_and_a_full_check_does_not(self):
         for argv, beside in ((['check', '--quick'], True), (['preflight'], True), (['preflight', FLAG], False), (['preflight', '--full'], False),
-                             (['check', '--full'], False), (['check', '--full', FLAG], False), (['drill', '--title', 'tt5180504'], False)):
+                             (['check', '--full'], False), (['check', '--full', FLAG], False), (['drill', '--title', 'tt5180504'], True), (['drill', '--title', 'tt5180504', '--full'], True)):
             with self.subTest(argv):
                 self.assertEqual(self.parsed(argv)['beside_everyday'], beside)
 
-    def test_a_quick_check_refuses_the_flag_so_an_old_command_stops_nothing(self):
-        err = io.StringIO()
-        with self.assertRaises(SystemExit), contextlib.redirect_stderr(err):
-            self.parsed(['check', '--quick', FLAG])
-        self.assertIn('a quick check runs beside the everyday Codename: Kaiju', err.getvalue())
+    def test_a_quick_check_and_a_drill_down_refuse_the_flag_so_an_old_command_stops_nothing(self):
+        for argv in (['check', '--quick'], ['drill', '--title', 'tt5180504'], ['drill', '--title', 'tt5180504', '--full']):
+            with self.subTest(argv):
+                err = io.StringIO()
+                with self.assertRaises(SystemExit), contextlib.redirect_stderr(err):
+                    self.parsed(argv + [FLAG])
+                self.assertIn('run beside the everyday Codename: Kaiju', err.getvalue())
 
-    def test_the_other_check_commands_and_the_preflight_take_the_flag(self):
-        for argv in (['check', '--full'], ['drill', '--title', 'tt5180504'], ['preflight']):
+    def test_the_full_check_and_the_preflight_take_the_flag(self):
+        for argv in (['check', '--full'], ['preflight']):
             with self.subTest(argv):
                 self.assertTrue(self.parsed(argv + [FLAG])['stop_everyday'])
                 self.assertFalse(self.parsed(argv)['stop_everyday'])

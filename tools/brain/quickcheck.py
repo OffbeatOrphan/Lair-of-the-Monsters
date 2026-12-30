@@ -1097,7 +1097,7 @@ def busy(load):
 
 
 def beside_line(names):
-    """That the everyday Codename: Kaiju's containers `names` ran beside a quick check (#1442): whoever reads its times is told."""
+    """That the everyday Codename: Kaiju's containers `names` ran beside a quick check or a Drill-down (#1442): whoever reads its times is told."""
     return (f"The everyday Codename: Kaiju ({', '.join(names)}) ran beside this check and shared the Usenet provider's connections "
             'with it: a film played there in that time can have made the check slower.')
 

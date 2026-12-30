@@ -1,6 +1,6 @@
 """The go for one batch of waiting changes (#667), the owner's standing one (#1180). batchcheck.py writes each batch it puts together to
 `~/kaijuflow-notes/batches/<the copy's commit>.json` and opens its go only while it runs the check; brainrun.py asks here
-(`use`) right before it stops the everyday Codename: Kaiju, or runs a quick check beside it (#1442), so a check of a batch's copy
+(`use`) right before it stops the everyday Codename: Kaiju, or plays beside it (#1442), so a check of a batch's copy
 never does so on any other word.
 
 A check played from a batch's copy keeps what it played in its folder (`batch.json`, `played`). A fix's title played there is
