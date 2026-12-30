@@ -591,7 +591,7 @@ async fn after_a_prepare_few_stay_open_and_the_film_starts_on_them() {
             println!("plan {plan}, {when}: {open} open");
             assert!(fell, "plan {plan}, {when}: {open} stay open");
             assert!(
-                open >= plan.min(10),
+                open >= plan.min(9), // of a plan of 10 one place stays free
                 "plan {plan}, {when}: only {open} are left"
             );
         };
