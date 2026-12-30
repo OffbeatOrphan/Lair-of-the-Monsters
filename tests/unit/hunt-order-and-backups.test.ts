@@ -117,7 +117,9 @@ async function makeIndexer(name: string, offered: Offered[], { backup = false, h
 const app = express();
 /** Play requests that came in: a request joins a prepare under way in the same turn it comes in. */
 let playsAsked = 0;
-app.use('/stremio/:manifestKey/play', (_req, _res, next) => { playsAsked++; next(); });
+/** Play requests not over yet: a clicked entry's hunt ends with its last one. */
+let playsOpen = 0;
+app.use('/stremio/:manifestKey/play', (_req, res, next) => { playsAsked++; playsOpen++; res.once('close', () => { playsOpen--; }); next(); });
 app.use('/stremio/:manifestKey/play', createPlayStreamRoutes({ handleStream }));
 const base = await listen(app);
 
@@ -818,6 +820,7 @@ for (const [hunt, press] of [['Pulse Hunt', 0], ['a clicked entry', 1]] as const
     const entries = await search(id, [main]);
     await main.down();
     assert.equal(await plays(entries[press].url), undefined, 'the first outage lasted too long');
+    await until(() => playsOpen === 0, 'the first press is over');
     lineTimes.longestMs = usualLine.longestMs;
     let seenDown = false;
     const warn = mock.method(console, 'warn', (line: unknown) => { seenDown ||= String(line).includes('No switched-on indexer can be reached'); });
