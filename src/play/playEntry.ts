@@ -285,6 +285,7 @@ export function dropSession(sessionKey: string): void {
   if (timer) clearTimeout(timer);
   cleanupTimers.delete(sessionKey);
   sessionPromises.delete(sessionKey);
+  endPieceChecks(key => key === sessionKey);
   saveSessionsToDisk();
 }
 
