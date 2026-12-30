@@ -3,11 +3,13 @@
 mod stream_world;
 
 use std::fmt::Write as _;
+use std::sync::Arc;
 use std::time::Duration;
 
 use base64::Engine as _;
+use infinidysk_nntp::{Endpoint, Pool, PoolConfig, TlsMode};
 use serde_json::{Value, json};
-use stream_world::{World, same, video};
+use stream_world::{Provider, World, same, video};
 
 const PIECE: usize = 8 * 1024;
 const PIECES: usize = 120;
@@ -129,4 +131,38 @@ async fn gates_at_once_share_the_questions_of_the_connections() {
             "{name} had {by_then} answers when the first was done"
         );
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_next_goes_to_the_connection_with_the_most_room_not_the_fewest_requests() {
+    let provider = Arc::<Provider>::default();
+    provider.far_away(Duration::from_millis(400));
+    let port = provider.start();
+    provider.post("one", &video(4 * PIECE), PIECE);
+    let minute = Duration::from_secs(60);
+    let endpoint = Endpoint::new("127.0.0.1", port, TlsMode::Plain, None, minute);
+    let limits = PoolConfig {
+        max_connections: 2,
+        pipeline_depth: 4,
+        idle_timeout: minute,
+        min_connections: 2,
+    };
+    let pool = Pool::with_own_downloads(endpoint.expect("an endpoint"), limits)
+        .and_then(|pool| pool.with_questions(10))
+        .expect("a pool");
+    pool.prewarm(2).await;
+    let questions = async {
+        while provider.most_waiting("BODY") == 0 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        tokio::join!(
+            pool.stat("one1@x"),
+            pool.stat("one2@x"),
+            pool.stat("one3@x"),
+        )
+    };
+    let (body, _) = tokio::join!(pool.body("one0@x"), questions);
+    body.expect("a piece");
+    // A download takes 5 places and a question 2: by requests the third question would go behind the download.
+    assert_eq!(provider.most_waiting("STAT"), 3);
 }
