@@ -237,12 +237,13 @@ async fn done_it_gives_its_connections_back_by_itself() {
     until("12 are left", || world.provider.open() == SPARE).await;
 }
 
-/// How long a Prepare takes beside a check, or without one.
-async fn prepare_beside(check: bool) -> Duration {
+/// How long a Prepare in `lane` takes beside a check, or without one.
+async fn prepare_beside(check: bool, lane: &str) -> Duration {
     let world = world(100).await;
     world.provider.far_away(Duration::from_millis(20));
     film(&world, "f", 30_000, Fault::None);
-    let asked = posted(&world, "one", 600);
+    let mut asked = posted(&world, "one", 600);
+    asked["lane"] = lane.into();
     if check {
         begin(&world, "f").await;
     } else {
@@ -276,9 +277,16 @@ async fn prepare_beside(check: bool) -> Duration {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_prepare_in_the_middle_is_no_later() {
     let _alone = TIMED.write().await;
-    let (alone, beside) = (prepare_beside(false).await, prepare_beside(true).await);
-    println!("a Prepare alone {alone:?}, in the middle of the check {beside:?}");
-    assert!(beside <= alone + NO_LATER, "{alone:?} and {beside:?}");
+    // A Head start's, and one a viewer waits for.
+    for lane in ["background", "blocking"] {
+        let alone = prepare_beside(false, lane).await;
+        let beside = prepare_beside(true, lane).await;
+        println!("{lane}: a Prepare alone {alone:?}, in the middle of the check {beside:?}");
+        assert!(
+            beside <= alone + NO_LATER,
+            "{lane}: {alone:?} and {beside:?}"
+        );
+    }
 }
 
 /// What the check does when the press comes.
