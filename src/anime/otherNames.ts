@@ -43,8 +43,10 @@ export interface OtherNames {
   /** The title has no main name to search by, so it is asked by every ID ingredient it has, at once. `other script`: its
    *  main name is in another script, and it is asked by no name at all. `no name`: its main name is empty, as no place
    *  gave one it can use in time, and the real names Codename: Kaiju already holds for it are still asked: Search
-   *  memory's, and an anime's own cour's (not for a `tvdb:` request, whose lookup ends before the anime lists). */
-  nameless?: 'other script' | 'no name';
+   *  memory's, and an anime's own cour's (not for a `tvdb:` request, whose lookup ends before the anime lists).
+   *  `no year`: a film with a TMDB number only that TMDB gives no year: any film of its name would pass for it, so it is
+   *  asked by no name at all. */
+  nameless?: 'other script' | 'no name' | 'no year';
 }
 
 /** A title with no other names, its names asked at once or not. */
