@@ -286,7 +286,7 @@ test('going back to 0.9.5: it takes the settings this Version saved, with its ow
     const highest = { piece_inflight: 20, stat_inflight: 100, gate_threshold: 2000, slow_copy_sec: 10, gate_wait_sec: 10, retry_late_sec: 10, silent_provider_sec: 30, check_ahead: true, big_hole_pieces: 100 };
     for (const chosen of [lowest, highest, {}]) {
       configData.distributor = { settings: { send_threshold: 2000 } as Record<string, number> };
-      // It does not know the check before a press (#1431): what is saved of that harms nothing there.
+      // It does not know the check before a press: what is saved of that harms nothing there.
       assert.equal((await call('PUT', '', { ...chosen, check_ahead_inflight: 40 })).status, 200);
       const disk = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')).distributor.settings;
       const { effective } = v095.parseDistributorSettings({}, disk);
