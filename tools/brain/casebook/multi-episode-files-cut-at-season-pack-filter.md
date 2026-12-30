@@ -62,6 +62,7 @@ Its Case log holds 2 other causes under the same fingerprint, each told apart by
 - looked like posted-under-native-name (`nothing to play | * | *`); its confirming test: ruled out: posted-under-native-name answered no (wanted yes) (Case log `nothing-to-play-indexer-page-1ee0d82c`).
 - 2026-12-18, 2026-12-18T113558Z-quick-check, Diepe Waters S03E138 (evidence/04-diepe-waters-s03e138): matched `nothing to play | indexer_page ok | the list held no Source: <app>'s search kept <n> Source* and its filters kept none*` (rules 3), but its confirming test said no: episode-cut-inside-multi-episode-files answered no (wanted yes). (Diagnosis, #283)
 - 2026-12-20, 2026-12-20T173255Z-quick-check, HANAKAPPA S01E62 (evidence/04-hanakappa-s01e62): matched `nothing to play | indexer_page ok | the list held no Source: <app>'s search kept <n> Source* and its filters kept none*` (rules 3), but its confirming test said no: episode-cut-inside-multi-episode-files answered no (wanted yes). (Diagnosis, #283)
+- 2026-12-30, 2026-12-30T183032Z-quick-check, Egoli: Place of Gold S07E320 (evidence/04-egoli-place-of-gold-s07e320): matched `nothing to play | indexer_page ok | the list held no Source: <app>'s search kept <n> Source* and its filters kept none*` (rules 3), but its confirming test said no: episode-cut-inside-multi-episode-files answered no (wanted yes). (Diagnosis, #283)
 
 ## Fix
 

@@ -54,6 +54,7 @@ Written up from Case log `nothing-to-play-indexer-page-1ee0d82c` (the notes repo
 - Neither indexer holds any release of the film yet (a Tencent-only web release eight days old), so there was nothing to find: the indexers' and Usenet's, not KaijuFlow's; the check picked a title with no Source.: refuted (A release of the film exists on DrunkenSlug (research 2), so 'nothing on the indexers yet' is wrong.; Case log `nothing-to-play-indexer-page-1ee0d82c`, hypothesis 1).
 - The Casebook lead recording-missing-requests: the Stand-in missed the requests (no recorded answer), so KaijuFlow saw nothing although the indexers had Sources.: refuted (All six requests went to the real indexers in RECORD mode and came back 200 with the indexer's own empty answer (total=0), kept in answers/.; Case log `nothing-to-play-indexer-page-1ee0d82c`, hypothesis 3).
 - The Casebook lead ghost-in-the-shell-no-sources: the search's year differs from the id's, so the name search asked the wrong year.: refuted (The id resolves to 2026 and KaijuFlow searched with 2026; and the id search (no year) was empty too.; Case log `nothing-to-play-indexer-page-1ee0d82c`, hypothesis 4).
+- 2026-12-30, 2026-12-30T183032Z-quick-check, Haunted Carnival (evidence/02-haunted-carnival): matched `nothing to play | * | the list held no Source: <app>'s search kept <n> Source* and its filters kept none*` (rules 3), but its confirming test said no: search-missed-yearless-release answered no (wanted yes). (Diagnosis, #283)
 
 ## Fix
 
