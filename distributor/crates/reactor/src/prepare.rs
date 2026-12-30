@@ -771,10 +771,10 @@ impl<'a> Volume<'a> {
         })
     }
 
-    /// Whether its first article is there, without a download.
-    async fn is_there(&self) -> Result<(), ApiError> {
-        let first = self.file.segments.first().ok_or_else(|| self.hole(0))?;
-        let said = self.app.usenet.stat(self.lane, &first.id).await;
+    /// Whether its article `at` is there, without a download.
+    async fn is_there(&self, at: usize) -> Result<(), ApiError> {
+        let article = self.file.segments.get(at).ok_or_else(|| self.hole(at))?;
+        let said = self.app.usenet.stat(self.lane, &article.id).await;
         said.map_err(|e| gate::refusal(&e))
     }
 
@@ -1118,6 +1118,18 @@ fn volume_gone(volumes: &[Volume<'_>], scan: &Scanned, place: usize) -> ApiError
     })
 }
 
+/// The first article of each of these volumes.
+fn firsts(places: &[usize]) -> Vec<(usize, usize)> {
+    places.iter().map(|&i| (i, 0)).collect()
+}
+
+/// The last article of each of these volumes that has more than one.
+fn lasts(volumes: &[Volume<'_>], places: &[usize]) -> Vec<(usize, usize)> {
+    let last = |i: usize| volumes[i].file.segments.len().saturating_sub(1);
+    let all = places.iter().map(|&i| (i, last(i)));
+    all.filter(|&(_, at)| at > 0).collect()
+}
+
 /// The volumes that are not among `few`.
 fn others(volumes: &[Volume<'_>], few: &[usize]) -> Vec<usize> {
     (0..volumes.len()).filter(|i| !few.contains(i)).collect()
@@ -1131,12 +1143,17 @@ impl Search<'_> {
             .then(|| worked_out::few(volumes.len(), format))
     }
 
-    /// Asks for the first article of each volume that is not opened, so that one that is gone is found before the film
-    /// plays. Once the Gate asks for these itself, this can go, with [`Volume::is_there`] and the two calls of it.
-    async fn are_there(&self, volumes: &[Volume<'_>], places: &[usize]) -> Result<(), ApiError> {
-        let mut asked = Vec::with_capacity(places.len());
-        for &i in places {
-            asked.push(volumes[i].is_there());
+    /// Asks for articles of the volumes that are not opened, each a volume and its article there: the first ones, and
+    /// those that hold a RAR4 volume's end. So one that is gone is found before the film plays. Once the Gate asks for
+    /// these itself, this can go, with [`Volume::is_there`] and the calls of it.
+    async fn are_there(
+        &self,
+        volumes: &[Volume<'_>],
+        articles: Vec<(usize, usize)>,
+    ) -> Result<(), ApiError> {
+        let mut asked = Vec::with_capacity(articles.len());
+        for (i, at) in articles {
+            asked.push(volumes[i].is_there(at));
         }
         stream::iter(asked)
             .buffer_unordered(self.at_once)
@@ -1171,7 +1188,7 @@ impl Search<'_> {
         let rest = others(volumes, &few);
         tokio::try_join!(
             self.open_these(volumes, &few),
-            self.are_there(volumes, &rest)
+            self.are_there(volumes, firsts(&rest))
         )?;
         let files: Vec<_> = volumes.iter().map(|v| v.file).collect();
         let known: Option<Vec<_>> = few
@@ -1204,8 +1221,10 @@ impl Search<'_> {
         let mut opened = Vec::with_capacity(places.len());
         for &i in places {
             let volume = &volumes[i];
-            // The first holds the start, the last a 7z's header; files with random names are looked at next.
-            let keep = self.random || i == 0 || i + 1 == volumes.len();
+            // The first holds the start, the last a 7z's header; files with random names are looked at next. Of a few,
+            // all: the start may run through them.
+            let few = places.len() < volumes.len();
+            let keep = self.random || few || i == 0 || i + 1 == volumes.len();
             opened.push(async move {
                 volume.open().await?;
                 if !keep {
@@ -1601,6 +1620,12 @@ impl Search<'_> {
             opened: false,
         });
         let scans = scans.collect();
+        // The last article was asked for with the first. Seldom the end begins in the one before it.
+        let two = all.parts.iter().filter(|part| part.ends.len() > 1);
+        let before: Vec<_> = two
+            .map(|part| (part.part, volumes[part.part].file.segments.len() - 2))
+            .collect();
+        self.are_there(volumes, before).await?;
         Self::place(volumes, all);
         Ok(Some(scans))
     }
@@ -1620,15 +1645,24 @@ impl Search<'_> {
         let mut rest = others(volumes, &[]);
         if let Some(few) = few {
             rest = others(volumes, &few);
-            (scans, ()) = tokio::try_join!(
+            let ends = async {
+                match format {
+                    Format::Rar4 => self.are_there(volumes, lasts(volumes, &rest)).await,
+                    _ => Ok(()),
+                }
+            };
+            let ended;
+            (scans, (), ended) = tokio::try_join!(
                 self.scan_these(volumes, &few, true),
-                self.are_there(volumes, &rest),
+                self.are_there(volumes, firsts(&rest)),
+                async { Ok(ends.await) },
             )?;
             if let Some(worked_out) = self.work_out(volumes, &scans, format).await? {
+                // Only now it is known that there is an end in them.
+                ended?;
                 scans.extend(worked_out);
                 rest.clear();
             }
-            few[1..].iter().for_each(|&i| volumes[i].let_go());
         }
         if !rest.is_empty() {
             scans.extend(self.scan_these(volumes, &rest, false).await?);
@@ -1749,6 +1783,18 @@ impl Search<'_> {
         })
     }
 
+    /// The same with every part read.
+    async fn seven_whole(&self, volumes: &[Volume<'_>]) -> Result<Found, ApiError> {
+        for volume in volumes {
+            volume.set_place(None);
+        }
+        let of_all = Self {
+            few: false,
+            ..*self
+        };
+        Box::pin(of_all.seven(volumes)).await
+    }
+
     async fn seven(&self, volumes: &[Volume<'_>]) -> Result<Found, ApiError> {
         self.open_pieces(volumes, Some(Format::SevenZip)).await?;
         let all = total(volumes)?;
@@ -1785,6 +1831,16 @@ impl Search<'_> {
                 sevenzip::Step::Done(entries) => break entries,
             }
         };
+        // Only the parts that the video lies in are held against what was worked out. One before it that is of another
+        // length would put the video elsewhere, unseen: so it has to be the only file, and to begin in the first part.
+        let first = volumes[0].laid(|l| l.size).unwrap_or(0);
+        let alone =
+            entries.len() == 1 && (entries[0].data.as_ref()).is_none_or(|data| data.start < first);
+        // A locked one is read whole as a locked RAR is.
+        let locked = opened || entries.iter().any(|e| e.encrypted);
+        if (!alone || locked) && volumes.iter().any(|v| v.place().is_some()) {
+            return self.seven_whole(volumes).await;
+        }
         let sizes: Vec<_> = entries.iter().map(|e| (e.name.as_str(), e.size)).collect();
         let packed: Vec<bool> = entries.iter().map(|e| e.data.is_none()).collect();
         let entry = &entries[self.pick_of(&sizes, &packed)?];
@@ -2018,8 +2074,8 @@ async fn prepare(
         Ok((found, head, settle_ms + ms(since)))
     };
     let both = tokio::try_join!(gated, located).map_err(|e| scoped(e, target.of_pack));
-    let (gate_ms, (mut found, mut head, archive_ms)) = both?;
-    (timings.gate_ms, timings.archive_ms) = (gate_ms, archive_ms);
+    let (gate_ms, (mut found, mut head, mut archive_ms)) = both?;
+    timings.gate_ms = gate_ms;
 
     // Not beside the gate: its questions could use up the time there is for a length that is further on.
     let since = Instant::now();
@@ -2033,17 +2089,20 @@ async fn prepare(
         }
     };
     let mut length = tokio::time::timeout(MOST_FOR_LENGTH, length).await;
+    timings.duration_ms = ms(since);
     if is_mislaid(&volumes) {
         // Seen only now, by the part that holds the length: that is then left unknown.
         length = Ok(None);
+        let since = Instant::now();
         let again = async {
             let found = search.look_at_all(&volumes).await?;
             let head = found.start(&volumes).await?;
             Ok((found, head))
         };
         (found, head) = again.await.map_err(|e| scoped(e, target.of_pack))?;
+        archive_ms += ms(since);
     }
-    timings.duration_ms = ms(since);
+    timings.archive_ms = archive_ms;
     if volumes.len() > 1 {
         let opened = volumes.iter().filter(|v| v.layout.get().is_some()).count();
         let said = json!({"opened": opened, "worked_out": volumes.len() - opened});

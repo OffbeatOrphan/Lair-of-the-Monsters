@@ -6,7 +6,6 @@ use std::io::{self, SeekFrom};
 use std::ops::Range;
 use std::path::{Path as FilePath, PathBuf};
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -17,9 +16,9 @@ use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use bytes::BytesMut;
-use futures_util::StreamExt;
+use futures_util::{StreamExt, TryStreamExt};
 use infinidysk_core::crypt::{BLOCK, Chain, Chains};
-use infinidysk_core::{FileMeta, media};
+use infinidysk_core::{FileMeta, MultipartFile, media};
 use infinidysk_nntp::Expect;
 use infinidysk_stream::{
     Budget, Cache, CacheConfig, DiskConfig, Filler, Gaps, Layout, Segment, SegmentReader,
@@ -34,10 +33,10 @@ use crate::check_ahead::{self, Known, Pieces};
 use crate::http_range;
 use crate::state::{AppState, Dirs, ensure_private_dir};
 use crate::types::{
-    ApiError, CacheCaps, CatalogFile, ClearRequest, ClearScope, Cleared, Config, Lane, Limits,
-    MAX_BODY_BYTES, read_json,
+    ApiError, CacheCaps, CatalogFile, ClearRequest, ClearScope, Cleared, Config, Limits,
+    MAX_BODY_BYTES, Prepared, read_json,
 };
-use crate::worked_out::WorkedOut;
+use crate::worked_out::{Articles, Told, Unopened, WorkedOut};
 
 /// Decoded bytes one stream fetches before the player asks for them.
 const READ_AHEAD_BYTES: u64 = 64 << 20;
@@ -474,14 +473,38 @@ impl Map {
 }
 
 /// The parts whose places were worked out from the others' and not read. No byte of one is given to a player before its
-/// own articles say the same.
+/// own articles say the same, or all the others where it lies. What that does not see: the head of `worked_out.rs`.
 struct Unread {
     of: Option<WorkedOut>,
     /// By the part's place among the film's: which of `of.parts` it is, and whether it agreed.
     parts: HashMap<usize, (usize, OnceCell<()>)>,
-    /// One did not. All after it lies elsewhere too, so nothing more is given of the film as it was prepared.
-    wrong: AtomicBool,
+    /// What all of them say, asked for once one did not agree or could not say.
+    settled: OnceCell<Settled>,
 }
+
+/// Where the film's parts lie, by all of them.
+#[derive(Clone)]
+enum Settled {
+    /// Where they were worked out to: the one that could not say so is damaged.
+    AsTold,
+    /// Elsewhere. The film is this file from now on.
+    Moved(Arc<CatalogFile>),
+    /// Nobody can say. The film is forgotten, and the next prepare of it reads every part.
+    Unknown,
+}
+
+impl Settled {
+    fn answer(&self) -> io::Result<()> {
+        match self {
+            Self::AsTold => Ok(()),
+            Self::Moved(file) => Err(io::Error::other(Moved(Arc::clone(file)))),
+            Self::Unknown => Err(io::Error::other(Mislaid)),
+        }
+    }
+}
+
+/// How many other pieces of a part are asked how long it is, when its first is missing or damaged.
+const MOST_OTHERS: usize = 3;
 
 impl Unread {
     fn new(of: Option<WorkedOut>) -> Self {
@@ -491,12 +514,38 @@ impl Unread {
                 .map(|(i, part)| (part.part, (i, OnceCell::new())))
                 .collect(),
             of,
-            wrong: AtomicBool::new(false),
+            settled: OnceCell::new(),
         }
     }
 }
 
-/// A part said that it lies elsewhere: the film has to be prepared anew.
+/// A piece that no provider has whole. Playback fills it, as `infinidysk_stream` says.
+const fn is_damaged(error: &infinidysk_nntp::Error) -> bool {
+    use infinidysk_nntp::Error;
+    matches!(
+        error,
+        Error::NotFound | Error::CrcMismatch { .. } | Error::Yenc(_) | Error::Placement(_)
+    )
+}
+
+/// The film's parts lie elsewhere, and it is known where: a reader goes on in this file.
+struct Moved(Arc<CatalogFile>);
+
+impl std::fmt::Debug for Moved {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Moved")
+    }
+}
+
+impl std::fmt::Display for Moved {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the parts of the film are not where they were worked out to be")
+    }
+}
+
+impl std::error::Error for Moved {}
+
+/// A part is not where it was worked out to be, and nobody can say where: the film has to be prepared anew.
 #[derive(Debug)]
 struct Mislaid;
 
@@ -511,7 +560,7 @@ impl std::error::Error for Mislaid {}
 /// A video being played, by one stream or more.
 struct Film {
     id: String,
-    key: String,
+    prepared: Prepared,
     meta: FileMeta,
     unread: Unread,
     map: Map,
@@ -551,7 +600,7 @@ impl Film {
         let (pieces, found) = Pieces::new(ids, missing);
         let film = Self {
             id: file.prepared.file_id.clone(),
-            key: file.prepared.key.clone(),
+            prepared: file.prepared.clone(),
             meta: file.meta.clone(),
             unread: Unread::new(file.worked_out.clone()),
             map,
@@ -567,12 +616,11 @@ impl Film {
         Some((film, found))
     }
 
-    /// Whether `part` lies where it was worked out to: asked of its own articles, once. When it does not, the film is
-    /// forgotten, and the next prepare of it reads every part.
-    async fn is_where_told(&self, app: &AppState, lane: Lane, part: usize) -> io::Result<()> {
-        let mislaid = || io::Error::other(Mislaid);
-        if self.unread.wrong.load(Relaxed) {
-            return Err(mislaid());
+    /// Whether `part` lies where it was worked out to: asked of its own articles, once. When they do not say so, all the
+    /// others are asked too ([`Self::settle`]).
+    async fn is_where_told(&self, app: &AppState, now: bool, part: usize) -> io::Result<()> {
+        if let Some(settled) = self.unread.settled.get() {
+            return settled.answer();
         }
         let Some((of, (at, agreed))) = self.unread.of.as_ref().zip(self.unread.parts.get(&part))
         else {
@@ -580,29 +628,120 @@ impl Film {
         };
         let ask = || async {
             let part = &of.parts[*at];
-            // A loop, not `map`: a closure's borrow is not general enough for a handler's future.
-            let mut asked = Vec::with_capacity(1 + part.ends.len());
-            for id in std::iter::once(&part.first).chain(&part.ends) {
-                asked.push(async move {
-                    let body = app.usenet.body(lane, id, None).await;
-                    let body = body.map_err(|e| io::Error::other(Arc::new(e)))?;
-                    // The stream reads it next.
-                    app.streams.cache.insert(id, &body);
-                    Ok::<_, io::Error>(body)
-                });
-            }
-            let said = futures_util::future::try_join_all(asked).await?;
-            if of.agrees(part, &said[0], &said[1..]) {
+            let told = self.told(app, now, of, part, true).await?;
+            if told.as_ref().is_some_and(|told| of.is_as_told(part, told)) {
                 return Ok(());
             }
-            if !self.unread.wrong.swap(true, Relaxed) {
-                tracing::warn!("{Mislaid}: it is forgotten, and the next prepare reads every part");
-                app.prepares.read_whole(&self.key);
-                app.catalog.forget(&self.id);
-            }
-            Err(mislaid())
+            let settle = || self.settle(app, of, (*at, told));
+            self.unread.settled.get_or_try_init(settle).await?.answer()
         };
         agreed.get_or_try_init(ask).await.copied()
+    }
+
+    /// What a part's own articles say. None: it is no part of the film. `keep`: a stream reads them next.
+    async fn told(
+        &self,
+        app: &AppState,
+        now: bool,
+        of: &WorkedOut,
+        part: &Unopened,
+        keep: bool,
+    ) -> io::Result<Option<Told>> {
+        let ask = async |id: &str| match app.usenet.film_body(now, id).await {
+            Ok(body) => {
+                if keep {
+                    app.streams.cache.insert(id, &body);
+                }
+                Ok(Some(body))
+            }
+            Err(e) if is_damaged(&e) => Ok(None),
+            Err(e) => Err(io::Error::other(Arc::new(e))),
+        };
+        // A loop, not `map`: a closure's borrow is not general enough for a handler's future.
+        let mut asked = Vec::with_capacity(1 + part.ends.len());
+        for id in std::iter::once(&part.first).chain(&part.ends) {
+            asked.push(ask(id));
+        }
+        let mut said = futures_util::future::try_join_all(asked).await?;
+        let ends = said.split_off(1);
+        let first = said.pop().flatten();
+        let mut other = None;
+        if first.is_none()
+            && let FileMeta::Multipart(film) = &self.meta
+            && let Some(of) = film.parts.get(part.part)
+        {
+            for (at, piece) in (1_u64..).zip(of.segments.items.iter().skip(1).take(MOST_OTHERS)) {
+                if let Some(body) = ask(&piece.id).await? {
+                    other = Some((at, body));
+                    break;
+                }
+            }
+        }
+        Ok(of.told(&Articles { first, ends, other }))
+    }
+
+    /// Asks every part that has not agreed yet where it lies; `known` is what one of them said already. A film whose
+    /// parts lie elsewhere is kept in the catalog as they say, so that it goes on from there.
+    async fn settle(
+        &self,
+        app: &AppState,
+        of: &WorkedOut,
+        known: (usize, Option<Told>),
+    ) -> io::Result<Settled> {
+        let mut asked = Vec::with_capacity(of.parts.len());
+        for (at, part) in of.parts.iter().enumerate() {
+            let agreed = (self.unread.parts.get(&part.part)).is_some_and(|p| p.1.initialized());
+            let known = &known;
+            asked.push(async move {
+                if agreed {
+                    Ok(Some(of.as_told(part)))
+                } else if known.0 == at {
+                    Ok(known.1.clone())
+                } else {
+                    self.told(app, false, of, part, false).await
+                }
+            });
+        }
+        // As many at once as playback may have connections: each is a whole piece. All as read-ahead, for what a player
+        // waits for opens connections past that.
+        let told: Vec<Option<Told>> = futures_util::stream::iter(asked)
+            .buffered(app.usenet.client().playback_most().max(1))
+            .try_collect()
+            .await?;
+        let moved = told.into_iter().collect::<Option<Vec<_>>>();
+        let moved = moved.zip(match &self.meta {
+            FileMeta::Multipart(film) => Some(film),
+            _ => None,
+        });
+        let moved = moved.and_then(|(told, film)| {
+            let parts = of.moved(&film.parts, &told)?;
+            let crypt = film.crypt.clone();
+            Some(FileMeta::Multipart(MultipartFile { parts, crypt }))
+        });
+        let Some(meta) = moved else {
+            tracing::warn!("{Mislaid}: it is forgotten, and the next prepare reads every part");
+            app.prepares.read_whole(&self.prepared.key);
+            app.catalog.forget(&self.id);
+            return Ok(Settled::Unknown);
+        };
+        if meta == self.meta {
+            return Ok(Settled::AsTold);
+        }
+        tracing::warn!(
+            "a part of a film was not where it was worked out to be: every one was asked"
+        );
+        app.prepares.read_whole(&self.prepared.key);
+        let file = CatalogFile {
+            prepared: self.prepared.clone(),
+            meta,
+            worked_out: None,
+        };
+        let (catalog, kept) = (Arc::clone(&app.catalog), file.clone());
+        let kept = tokio::task::spawn_blocking(move || catalog.keep(kept)).await;
+        if !matches!(kept, Ok(Ok(()))) {
+            tracing::warn!("a film's parts are not on disk where they lie: a restart forgets it");
+        }
+        Ok(Settled::Moved(Arc::new(file)))
     }
 
     /// Asks the part after `part` too, so that a film that plays on does not wait for it.
@@ -616,7 +755,7 @@ impl Film {
         tokio::spawn(async move {
             // What goes wrong here is asked again when the part is reached.
             tokio::select! {
-                _ = film.is_where_told(&app, Lane::ReadAhead, next) => {}
+                _ = film.is_where_told(&app, false, next) => {}
                 () = app.stop.cancelled() => {}
             }
         });
@@ -765,14 +904,29 @@ impl Reader {
         if self.left.is_empty() {
             return Ok(None);
         }
-        let most = self.left.end - self.left.start;
-        let bytes = if self.viewer.0.map.chains.is_some() {
-            self.decrypted(most).await?
-        } else {
-            self.taken(most).await?.0
-        };
+        let mut bytes = self.some().await;
+        if let Err(why) = &bytes
+            && let Some(Moved(file)) = why.get_ref().and_then(|why| why.downcast_ref())
+        {
+            // The same answer goes on, at the same byte of the film where it does lie.
+            let file = Arc::clone(file);
+            let viewer = self.app.streams.film(&self.app, &file);
+            let viewer = viewer.ok_or_else(|| io::Error::other(Mislaid))?;
+            *self = Self::new(&self.app.clone(), viewer, self.left.clone());
+            bytes = self.some().await;
+        }
+        let bytes = bytes?;
         self.left.start += bytes.len() as u64;
         Ok(Some(bytes))
+    }
+
+    async fn some(&mut self) -> io::Result<Bytes> {
+        let most = self.left.end - self.left.start;
+        if self.viewer.0.map.chains.is_some() {
+            self.decrypted(most).await
+        } else {
+            Ok(self.taken(most).await?.0)
+        }
     }
 
     /// At most `most` bytes from the spans, as they were posted, and the hole they are in: all of it.
@@ -785,12 +939,28 @@ impl Reader {
         Pin::new(&mut self.segments).start_seek(SeekFrom::Start(laid))?;
         let most = usize::try_from(most.min(span.len - into)).unwrap_or(usize::MAX);
         let read = poll_fn(|cx| self.segments.poll_chunk(cx, most));
-        // Side by side, but nothing goes out before the part has agreed.
-        let (told, bytes) = tokio::join!(
-            film.is_where_told(&self.app, Lane::Blocking, span.part),
-            read
-        );
-        told?;
+        // Nothing goes out before the part has agreed.
+        let told = film.is_where_told(&self.app, true, span.part);
+        let first = film.map.piece_of(span.laid);
+        let bytes = if film.map.piece_of(laid) == first {
+            // Its first piece says where it lies, and is in the cache then: it is fetched once.
+            told.await?;
+            read.await
+        } else {
+            // Side by side. What the part says comes first: elsewhere, its pieces are not the ones looked for.
+            tokio::pin!(told, read);
+            tokio::select! {
+                biased;
+                told = &mut told => {
+                    told?;
+                    read.await
+                }
+                bytes = &mut read => {
+                    told.await?;
+                    bytes
+                }
+            }
+        };
         let bytes = bytes?.ok_or_else(short)?;
         if self.part.replace(span.part) != Some(span.part) {
             film.ask_ahead(&self.app, span.part);
@@ -1008,6 +1178,8 @@ async fn answer(app: &AppState, file_id: &str, request: &Parts) -> Result<Respon
         // Not the film's fault: the player asked anew.
         () = open.ended.cancelled() => return Err(ApiError::busy()),
     };
+    // Its parts may have been found elsewhere meanwhile.
+    let film = &reader.viewer.0;
     if from_the_start && first.is_some() {
         let piece = film.map.spans.first().map(|s| film.map.piece_of(s.laid));
         if piece.is_some_and(|i| film.pieces.known(i) == Known::Missing) {
