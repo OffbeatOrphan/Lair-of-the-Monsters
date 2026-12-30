@@ -3282,23 +3282,27 @@ impl Pool {
                 // A fresh hedge whose live sockets are all avoided or stalled does not
                 // hold its place through a hung handshake of its own. A cold pool still
                 // waits, so a hung provider is blamed for it.
-                let rescue = is_fresh && live && !usable_live;
-                let patient = stream && (usable_live || rescue);
+                let stranded = is_fresh && live && !usable_live;
+                let patient = stream && (usable_live || stranded);
                 // Always keep the endpoint's own timeout on the handshake itself so a
                 // superseded reader deadline can never expire a healthy cold connect and
                 // trip the provider's circuit breaker.
                 let mut open = Box::pin(self.open(slot, None));
                 // Connections died: this login may hang for the same reason, and once another one is tried.
                 let patience = self.lock().hurried_login(rescue);
-                if let Some(patience) = patience.filter(|_| !std::mem::replace(&mut tired, true)) {
+                if let Some(patience) = patience.filter(|_| !tired) {
                     match tokio::time::timeout(patience, &mut open).await {
                         Ok(opened) => {
                             if let Some((tx, load, id)) = opened? {
                                 return Ok(WorkerStep::Worker((tx, load, 0, id)));
                             }
                         }
-                        // Joins the pool idle if it ever connects.
-                        Err(_) => drop(tokio::spawn(open)),
+                        // Joins the pool idle if it ever connects. Only one that hung counts: a refused one
+                        // says nothing about the next.
+                        Err(_) => {
+                            tired = true;
+                            drop(tokio::spawn(open));
+                        }
                     }
                     continue;
                 }
@@ -3334,9 +3338,9 @@ impl Pool {
                     } else {
                         // Joins the pool idle if it ever connects.
                         tokio::spawn(open);
-                        // A rescue fails over unless a live socket recovered during the
-                        // wait; then it selects again and takes that socket.
-                        if rescue && !self.has_fresh_fallback(avoid_connection, stall_age) {
+                        // A stranded hedge fails over unless a live socket recovered during
+                        // the wait; then it selects again and takes that socket.
+                        if stranded && !self.has_fresh_fallback(avoid_connection, stall_age) {
                             return Err(Failure::Request(Error::Unavailable));
                         }
                         impatient = true;

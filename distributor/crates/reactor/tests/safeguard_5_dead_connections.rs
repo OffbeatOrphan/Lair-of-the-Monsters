@@ -407,3 +407,21 @@ async fn free_places_are_given_back_when_the_others_were_only_late() {
     assert_eq!(provider.open(), 18, "they are free for the next time");
     assert_eq!(provider.logins(), logins + 2);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_login_that_hangs_in_a_free_place_holds_up_no_jump() {
+    for (plan, places) in [(10, 1), (20, 2)] {
+        let watching = Watching::new(plan).await;
+        tokio::time::sleep(PAUSE).await;
+        let provider = &watching.world.provider;
+        let logins = provider.logins();
+        provider.die();
+        // The dead still have all places but the free ones, and a new connection there gets no answer either.
+        let hang: Vec<_> = (logins + 1..=logins + places).collect();
+        provider.fell(&hang);
+        let took = watching.jump(20).await;
+        println!("plan {plan}, the login in the free place hangs: {took:?}");
+        // A tenth of a second, half a second for the login, and one more. It was 3 s.
+        assert!(took < Duration::from_millis(2000), "plan {plan}: {took:?}");
+    }
+}

@@ -77,7 +77,7 @@ What differs from upstream, all of it:
     `RECOVERY_STEPS` begins at 0.1 s, not 0.25 s.
     A login that hangs, as one does that was under way when the line died, holds others back for eight times the way there
     and back (0.5 to 2 s), not until it times out (`Recovery::probe_until`), and once a request then tries another one
-    beside its own (`State::hurried_login`).
+    beside its own (`State::hurried_login`), also for a login in a free place; one that was refused does not count.
     `State::may_open` (`proof.rs`) says how many may be open in `prewarm_inner`, `stream_ready`, `wait_fresh_ready` and
     `worker_with_budget`, the last two with a new argument `rescue` from `fetch_inner`; the admission's limit is still the
     whole plan. `Pool::replace_dead` and `State::has_new` are new, and what `proof.rs` needs is `pub(crate)`.
