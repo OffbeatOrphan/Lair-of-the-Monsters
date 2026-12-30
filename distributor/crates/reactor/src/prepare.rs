@@ -1221,8 +1221,10 @@ impl Search<'_> {
         let mut opened = Vec::with_capacity(places.len());
         for &i in places {
             let volume = &volumes[i];
-            // The first holds the start, the last a 7z's header; files with random names are looked at next.
-            let keep = self.random || i == 0 || i + 1 == volumes.len();
+            // The first holds the start, the last a 7z's header; files with random names are looked at next. Of a few,
+            // all: the start may run through them.
+            let few = places.len() < volumes.len();
+            let keep = self.random || few || i == 0 || i + 1 == volumes.len();
             opened.push(async move {
                 volume.open().await?;
                 if !keep {
@@ -1661,7 +1663,6 @@ impl Search<'_> {
                 scans.extend(worked_out);
                 rest.clear();
             }
-            few[1..].iter().for_each(|&i| volumes[i].let_go());
         }
         if !rest.is_empty() {
             scans.extend(self.scan_these(volumes, &rest, false).await?);
