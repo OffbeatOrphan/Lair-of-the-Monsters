@@ -181,8 +181,8 @@ impl Usenet {
         }
     }
 
-    /// Whether the article is there, for a Prepare, in the lane that holds when it is sent. `sent` hears of that; when a
-    /// viewer waits, at once.
+    /// Whether the article is there, for a Prepare, in the lane that holds when it is sent. `sent` hears of that; for a
+    /// pressed copy, existence questions go on the stream lane behind blocking downloads and ahead of background work.
     pub async fn prepare_stat(&self, who: &WhoWaits, id: &str, sent: &Demand) -> Result<(), Error> {
         if who.lane() == Lane::Background {
             let asked = async {
@@ -193,8 +193,12 @@ impl Usenet {
                 return said;
             }
         }
-        sent.mark_connected();
-        self.stat(who.lane(), id).await
+        if who.lane() == Lane::Blocking {
+            self.client.stream_stat(id, sent).await
+        } else {
+            sent.mark_connected();
+            self.stat(who.lane(), id).await
+        }
     }
 
     /// The same ahead of a film, over the connections playback may open.

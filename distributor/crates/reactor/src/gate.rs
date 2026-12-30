@@ -69,6 +69,10 @@ pub struct Running {
     all: AtomicUsize,
     /// Those a viewer waits for: they share with each other only.
     waited_for: AtomicUsize,
+    /// Prepares currently downloading archive headers or the video's start.
+    reading_all: AtomicUsize,
+    /// Those among them a viewer waits for: a background Head start never throttles a pressed gate.
+    reading_blocking: AtomicUsize,
 }
 
 /// The same items in an order that reaches everywhere from the start: every 2nd comes before those between, every 4th
@@ -148,6 +152,16 @@ pub struct Gate<'a> {
 #[derive(Default)]
 pub struct Here(watch::Sender<State>);
 
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum ReadState {
+    #[default]
+    Idle,
+    /// Downloading archive headers or start in the background (`reading_all` only).
+    Background,
+    /// Downloading while a viewer waits (`reading_all` and `reading_blocking`).
+    Blocking,
+}
+
 #[derive(Clone, Copy, Default)]
 struct State {
     /// The runs of [`Gate::ask_each`] under way.
@@ -156,12 +170,35 @@ struct State {
     checking: bool,
     /// It is counted among the gates a viewer waits for.
     waited_for: bool,
+    /// Whether this Prepare's archive/start downloads are active, and which counters hold them.
+    reading: ReadState,
     /// The questions without an answer.
     asked: usize,
     /// The questions still to ask beside the gate. They go first: more is waited for behind them.
     beside: usize,
     /// The time for all of them is up.
     late: bool,
+}
+
+/// Keeps a reading count on [`Running`] while a Prepare downloads archive headers or the video's start, so gates leave
+/// room for a download on every connection until those reads finish.
+pub struct Reading<'a> {
+    gate: &'a Gate<'a>,
+}
+
+impl Drop for Reading<'_> {
+    fn drop(&mut self) {
+        let running = self.gate.running;
+        self.gate.here.0.send_modify(|here| {
+            let was = std::mem::take(&mut here.reading);
+            if was != ReadState::Idle {
+                running.reading_all.fetch_sub(1, Relaxed);
+            }
+            if was == ReadState::Blocking {
+                running.reading_blocking.fetch_sub(1, Relaxed);
+            }
+        });
+    }
 }
 
 /// One run of questions. The first of a gate counts it among all that are under way, the last takes it out again.
@@ -193,22 +230,32 @@ impl<'a> Run<'a> {
         run
     }
 
-    /// The most questions the gate may have under way: an equal share of what the connections carry.
+    /// The most questions the gate may have under way: an equal share of what the connections carry, leaving one download
+    /// slot open per connection while a Prepare downloads archive headers or the video's start.
     fn room(&self) -> usize {
         let Gate { running, here, .. } = self.gate;
-        let sharing = if self.gate.who.lane() == Lane::Blocking {
+        let (sharing, reading) = if self.gate.who.lane() == Lane::Blocking {
             here.0.send_if_modified(|here| {
                 let first = !std::mem::replace(&mut here.waited_for, true);
                 if first {
                     running.waited_for.fetch_add(1, Relaxed);
+                    if here.reading == ReadState::Background {
+                        here.reading = ReadState::Blocking;
+                        running.reading_blocking.fetch_add(1, Relaxed);
+                    }
                 }
                 first
             });
-            &running.waited_for
+            (&running.waited_for, &running.reading_blocking)
         } else {
-            &running.all
+            (&running.all, &running.reading_all)
         };
-        (questions_at_once(self.gate.config) / sharing.load(Relaxed).max(1)).max(1)
+        let mut cap = questions_at_once(self.gate.config);
+        let downloads = self.gate.config.settings.piece_inflight;
+        if reading.load(Relaxed) > 0 && downloads > 1 {
+            cap = cap * (downloads - 1) / downloads;
+        }
+        (cap / sharing.load(Relaxed).max(1)).max(1)
     }
 
     /// Whether it may ask one more. Looked at for each question: gates that begin together would else ask for more than
@@ -264,6 +311,21 @@ impl Drop for Run<'_> {
 }
 
 impl Gate<'_> {
+    /// Marks this Prepare's archive/start downloads as active until the returned guard drops.
+    pub fn reading(&self) -> Reading<'_> {
+        let blocking = self.who.lane() == Lane::Blocking;
+        self.here.0.send_modify(|here| {
+            self.running.reading_all.fetch_add(1, Relaxed);
+            if blocking || here.waited_for {
+                here.reading = ReadState::Blocking;
+                self.running.reading_blocking.fetch_add(1, Relaxed);
+            } else {
+                here.reading = ReadState::Background;
+            }
+        });
+        Reading { gate: self }
+    }
+
     /// Asked again on another connection when the answer is late, counted from when it was sent: a request nobody waits for
     /// may stand in line long before that. The first yes or 430 wins.
     async fn ask(&self, id: &str) -> Result<(), Error> {
@@ -493,7 +555,9 @@ mod tests {
         }
 
         fn counted(&self) -> (usize, usize) {
-            let Running { all, waited_for } = &self.running;
+            let Running {
+                all, waited_for, ..
+            } = &self.running;
             (all.load(Relaxed), waited_for.load(Relaxed))
         }
     }
@@ -600,5 +664,89 @@ mod tests {
         assert_eq!(why.reason, "slow");
         assert!(who_began.elapsed() < Duration::from_millis(1500));
         assert_eq!(world.counted(), (0, 0));
+    }
+
+    #[tokio::test]
+    async fn a_gate_leaves_room_for_a_download_while_the_start_is_read() {
+        let world = World::new(10.0);
+        let who = who(Lane::Blocking);
+        let gate = world.gate(&who);
+        let pieces = ids("read", 240);
+        let pieces: Vec<&str> = pieces.iter().map(String::as_str).collect();
+        let whole = 0..pieces.len();
+        let parts = std::slice::from_ref(&whole);
+        let cap_while_reading = SHARE * 3 / 4;
+        let seen_during = AtomicUsize::new(0);
+        let seen_after = AtomicUsize::new(0);
+        let reading_done = std::sync::atomic::AtomicBool::new(false);
+
+        let guard = gate.reading();
+        let drop_midway = async {
+            tokio::time::sleep(Duration::from_millis(120)).await;
+            drop(guard);
+            reading_done.store(true, Relaxed);
+        };
+        let looking = async {
+            loop {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+                let asked = gate.here.0.borrow().asked;
+                if reading_done.load(Relaxed) {
+                    seen_after.fetch_max(asked, Relaxed);
+                } else {
+                    seen_during.fetch_max(asked, Relaxed);
+                }
+            }
+        };
+        let checking = async {
+            tokio::select! {
+                said = gate.check(&pieces, parts, 1, |_| {}) => said,
+                () = looking => unreachable!("it goes on"),
+            }
+        };
+        let (said, ()) = tokio::join!(checking, drop_midway);
+        said.expect("all are there");
+        assert_eq!(seen_during.load(Relaxed), cap_while_reading);
+        assert_eq!(seen_after.load(Relaxed), SHARE);
+        assert_eq!(world.running.reading_all.load(Relaxed), 0);
+        assert_eq!(world.running.reading_blocking.load(Relaxed), 0);
+    }
+
+    #[tokio::test]
+    async fn a_head_starts_read_does_not_slow_a_pressed_gate() {
+        let world = World::new(10.0);
+        let bg_who = who(Lane::Background);
+        let bg_gate = world.gate(&bg_who);
+        let bg_reading = bg_gate.reading();
+
+        let pressed_who = who(Lane::Blocking);
+        let pressed_gate = world.gate(&pressed_who);
+        let pieces = ids("plain", 160);
+        let pieces: Vec<&str> = pieces.iter().map(String::as_str).collect();
+        let whole = 0..pieces.len();
+        let parts = std::slice::from_ref(&whole);
+        let most = AtomicUsize::new(0);
+        let looking = async {
+            loop {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+                most.fetch_max(pressed_gate.here.0.borrow().asked, Relaxed);
+            }
+        };
+        let said = tokio::select! {
+            said = pressed_gate.check(&pieces, parts, 1, |_| {}) => said,
+            () = looking => unreachable!("it goes on"),
+        };
+        said.expect("all are there");
+        assert_eq!(most.load(Relaxed), SHARE);
+
+        // Raising the background read promotes it into reading_blocking, and dropping clears both counters.
+        bg_who.raise();
+        let first = 0..1;
+        let _ = bg_gate
+            .check(&pieces[..1], std::slice::from_ref(&first), 1, |_| {})
+            .await;
+        assert_eq!(world.running.reading_blocking.load(Relaxed), 1);
+        drop(bg_reading);
+        assert_eq!(world.running.reading_all.load(Relaxed), 0);
+        assert_eq!(world.running.reading_blocking.load(Relaxed), 0);
     }
 }

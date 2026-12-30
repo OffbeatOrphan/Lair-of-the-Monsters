@@ -2194,6 +2194,7 @@ async fn prepare(
         said.map(|()| ms(since))
     };
     let located = async {
+        let _reading = gate.reading();
         let found = match ready.take() {
             Some(found) => found,
             None => search.locate(&volumes).await?,

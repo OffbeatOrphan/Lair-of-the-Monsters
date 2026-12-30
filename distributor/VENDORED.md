@@ -114,9 +114,11 @@ What differs from upstream, all of it:
     `Ticket::load` lost its underscore.
   - `src/client.rs`, `src/client/checks.rs`, `src/client/diagnostic.rs`: a connection's worth of the budget is
     `Room::places`; `checks.rs` counts the slots for checks by a STAT's own places (`Room::cost`).
-- `crates/nntp/`: background work that a press may raise. All of the change:
+- `crates/nntp/`: background work that a press may raise, and stream-lane existence questions behind downloads. All of the change:
   - `src/client.rs`: `Client::background_body` and `Client::background_stat` ask as upstream's `Workload::Queue` and
-    `Workload::Health` do, with a `Demand` in the request's `Tag` that says when a connection took it.
+    `Workload::Health` do, and `Client::stream_stat` asks on `Workload::Stream`, each with a `Demand` in the request's
+    `Tag` that says when a connection took it (a `Demand::read_ahead()` in `stream_stat` orders existence questions behind
+    blocking downloads and ahead of background work).
   - `src/room.rs`: `background_most`, how many connections of a plan such work may use. `src/lib.rs`: it is public.
 - `crates/stream/src/lib.rs`: `start_prewarm` opens at most `client.playback_most()` ahead of need.
 - `vendor/simd-yenc/`: its `Cargo.lock`, `fuzz/`, `CHANGELOG.md` and `rust-toolchain.toml` are left out.

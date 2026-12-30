@@ -211,3 +211,93 @@ async fn as_many_pieces_are_asked_for_as_the_gates_number_says() {
     assert_eq!(said.status, 200, "{}", said.json());
     assert_eq!(looked_for(&world).len(), GATE);
 }
+
+/// Posts a multi-part `.mkv.001..` set of `parts` parts (unlike sizes so every part is opened in parallel during
+/// `located`) totaling `pieces` pieces.
+fn posted_parts(world: &World, parts: usize, pieces: usize, lane: &str) -> Value {
+    let mut film = video(pieces * PIECE);
+    film[..4].copy_from_slice(&[0x1a, 0x45, 0xdf, 0xa3]); // Matroska's first bytes
+    let each = pieces / parts;
+    let extra = pieces % parts;
+    let mut nzb = "<nzb>".to_owned();
+    let mut offset = 0;
+    for part in 0..parts {
+        // First two parts differ in size so `worked_out::are_alike` is false and every part is opened via BODY.
+        let count = match part {
+            0 => each + extra + 1,
+            1 => each - 1,
+            _ => each,
+        };
+        let bytes = &film[offset * PIECE..(offset + count) * PIECE];
+        offset += count;
+        let posted = world.provider.post(&format!("p{part}-"), bytes, PIECE);
+        let name = format!("Film.2024.mkv.{:03}", part + 1);
+        write!(
+            nzb,
+            "<file subject='\"{name}\" yEnc (1/{count})'><segments>"
+        )
+        .expect("text");
+        for (i, piece) in posted.items.into_iter().enumerate() {
+            let (bytes, number, id) = (piece.size + 30, i + 1, piece.id);
+            write!(
+                nzb,
+                "<segment bytes='{bytes}' number='{number}'>{id}</segment>"
+            )
+            .expect("text");
+        }
+        nzb += "</segments></file>";
+    }
+    nzb += "</nzb>";
+    json!({"jobId": "film", "key": "film", "lane": lane, "release": {"title": "Film.2024"},
+           "nzb": base64::engine::general_purpose::STANDARD.encode(nzb)})
+}
+
+/// While a pressed Prepare downloads its archive parts alongside a full Gate, downloads take freed slots ahead of Gate
+/// questions and the Gate leaves download headroom, so the archive's BODYs finish far ahead of the Gate's STATs instead
+/// of fighting them in the same blocking FIFO queue.
+#[tokio::test(flavor = "multi_thread")]
+async fn archive_downloads_go_ahead_of_pressed_gate_questions() {
+    let settings = json!({
+        "check_ahead": false,
+        "gate_threshold": GATE,
+        "slow_copy_sec": 10.0,
+        "retry_late_sec": 10.0,
+    });
+    let world = world_of(4, settings).await;
+    world.provider.far_away(Duration::from_millis(20));
+    world.app.usenet.client().prewarm(4).await;
+    // 40 parts -> 40 parallel BODYs in open_all alongside 750 Gate STATs.
+    let asked = posted_parts(&world, 40, GATE, "blocking");
+    let said = tokio::time::timeout(Duration::from_secs(20), world.post("/v1/prepare", &asked))
+        .await
+        .expect("an answer");
+    assert_eq!(said.status, 200, "{}", said.json());
+    // Count how many Gate STATs arrived before all 40 archive part opens finished (40th BODY).
+    let asked_lines = world.provider.asked();
+    let mut body_count = 0;
+    let mut stats_before_40th_body = 0;
+    for line in &asked_lines {
+        if line.starts_with("BODY ") {
+            body_count += 1;
+            if body_count == 40 {
+                break;
+            }
+        } else if line.starts_with("STAT ") {
+            stats_before_40th_body += 1;
+        }
+    }
+    assert_eq!(body_count, 40, "all 40 part BODYs were fetched");
+    let timings = &said.json()["timings"];
+    println!(
+        "40-part archive beside {GATE} STATs: stats_before_40th_body={stats_before_40th_body}, archiveMs={}, gateMs={}",
+        timings["archiveMs"], timings["gateMs"]
+    );
+    // With BODY strictly ahead of Gate STAT and Gate leaving headroom while located runs, the 40 archive BODYs take over
+    // the pool after the initial STAT burst (<= ~150 STATs), rather than fighting hundreds of STATs in FIFO.
+    assert!(
+        stats_before_40th_body <= 150,
+        "{stats_before_40th_body} Gate STATs went out before the 40th archive BODY (archiveMs={}, gateMs={})",
+        timings["archiveMs"],
+        timings["gateMs"]
+    );
+}

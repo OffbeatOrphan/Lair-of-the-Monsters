@@ -1549,6 +1549,17 @@ impl Client {
         self.stat_tagged(message_id, tag).await
     }
 
+    /// [`stat`](Self::stat) on the stream lane, ordered behind blocking downloads and ahead of background work.
+    /// `sent` hears when a connection takes the request ([`Demand::wait_connected`]).
+    pub async fn stream_stat(&self, message_id: &str, sent: &Demand) -> Result<(), Error> {
+        let tag = Tag {
+            workload: Workload::Stream,
+            demand: Some(sent.clone()),
+            ..Tag::UNTRACKED
+        };
+        self.stat_tagged(message_id, tag).await
+    }
+
     async fn stat_tagged(&self, message_id: &str, tag: Tag) -> Result<(), Error> {
         let workload = tag.workload;
         match self.repaired(message_id, None).await {
