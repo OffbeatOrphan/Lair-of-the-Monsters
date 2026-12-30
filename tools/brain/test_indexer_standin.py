@@ -3,6 +3,7 @@
 Run: python3 -m unittest discover -s tools/brain -p 'test_*.py'  (CI runs it). No real indexer is contacted.
 """
 import gc, http.server, json, os, re, shutil, sys, tempfile, threading, time, unittest, urllib.error, urllib.request, warnings
+from unittest import mock
 from urllib.parse import urlparse, parse_qs
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -576,6 +577,35 @@ class StandinTest(unittest.TestCase):
             t.join(10)
         self.assertEqual(said, [f'{n} {way}' for n in range(4) for way in ('in', 'out')])
         self.assertEqual(rests, [4.0] * 3)
+
+    def test_two_requests_at_once_reach_a_paced_indexer_one_after_the_other(self):
+        s, base, now, rests = self.paced()
+        real, let_go, inside, most = indexer_standin.fetch_real_timed, threading.Event(), [], []
+        first_in = threading.Event()
+
+        def fetch_real_timed(url):
+            inside.append(url)
+            most.append(len(inside))
+            first_in.set()
+            let_go.wait(10)
+            try:
+                return real(url)
+            finally:
+                inside.remove(url)
+        got = []
+        ask = lambda q: threading.Thread(target=lambda: got.append(fetch(f'{base}/fake/api?t=search&q={q}&apikey=d')[0]))  # noqa: E731
+        with mock.patch.object(indexer_standin, 'fetch_real_timed', fetch_real_timed):
+            a, b = ask('a'), ask('b')
+            a.start()
+            self.assertTrue(first_in.wait(10))
+            before, end = s.state.turns.get('fake'), time.monotonic() + 5
+            b.start()
+            while s.state.turns.get('fake') is before and time.monotonic() < end:  # until the second one waits its turn
+                time.sleep(0.001)
+            let_go.set()
+            a.join(10)
+            b.join(10)
+        self.assertEqual((got, most, rests), ([200, 200], [1, 1], [4.0]))
 
     def test_a_request_that_failed_gives_its_turn_on(self):
         s, base, now, rests = self.paced()

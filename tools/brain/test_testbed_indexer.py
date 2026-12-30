@@ -180,6 +180,7 @@ class IndexerCommandTest(unittest.TestCase):
         old = json.loads(before[self.key_path])['indexers']
         self.assertEqual(self.keys(), {**old, 'newone': {**old['newone'], 'pace_s': 4}})
         self.assertEqual((read(self.kf_path), read(self.am_path)), (before[self.kf_path], before[self.am_path]))
+        self.assertEqual(stat.S_IMODE(os.stat(self.key_path).st_mode), 0o600)
         self.assertIn(f'newone: pace set, off; 500 searches and 50 downloads a day (reset rolling-24h); {paced}.', text)
         self.assertIn(f'(reset rolling-24h); {paced}.', self.run_cmd('list')[1])
 
