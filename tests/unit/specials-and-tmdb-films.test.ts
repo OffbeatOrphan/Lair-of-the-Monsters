@@ -151,7 +151,7 @@ test('a special is asked by its number in season 0, never by one counted straigh
 // --------------------------------------------------------------------------- films with a TMDB number only
 
 /** A film TMDB knows, of 2026 unless said otherwise; without an IMDb number unless one is given. */
-const film = (id: number, title: string, { imdbId = null, ...how }: { imdbId?: string | null; released?: string; language?: string; original?: string; alternatives?: string[] } = {}) => {
+const film = (id: number, title: string, { imdbId = null, ...how }: { imdbId?: string | null; released?: string; language?: string; original?: string; alternatives?: string[]; genreIds?: number[] } = {}) => {
   tmdb.addFilm(imdbId, { like: 'tt0211915', id, title, language: 'en', released: '2026-05-01', runtime: 100, ...how });
   return `movie/tmdb:${id}`;
 };
@@ -214,6 +214,16 @@ test('a film of the same name and another year, filed under the film\'s number, 
     assert.deepEqual(releasesOf(marked).sort(), [older.title, twoOff.title], `${wanted}: a year off by one is accepted, one further off is not`);
     assertBytes(await played(entries[0]), own.media, `${wanted}: the film`);
   }
+});
+
+test('an anime film with a short name and a TMDB number only is searched by that name, and an odd name is told by it', async () => {
+  const wanted = film(970013, 'Eve', { language: 'ja', original: 'イヴ', genreIds: [16] });
+  tmdb.addNamesake('Stray Monsters', '2026-02-01');
+  // Filed under the film's number by mistake: known as another film's only when the film's own name is.
+  indexer.offer([release('Stray.Monsters.2026.1080p.BluRay.x264-FILED', { when: byNumber })]);
+  const seen = await askedBy(wanted);
+  assert.ok(seen.searches.some((s: any) => s.q === 'Eve 2026'), JSON.stringify(seen.searches));
+  assert.deepEqual(seen.releases, []);
 });
 
 test('a film TMDB gives no year is asked by its number alone: its name could be any film\'s', async () => {

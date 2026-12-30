@@ -409,8 +409,12 @@ export async function resolveTitle(
         if (english) {
           resolvedTitle = english.name;
           resolvedFrom = english.from;
+        } else if (tmdbNumberOf(imdbId) !== undefined && tmdb?.title) {
+          // Too short to be told by among other names, but the one name there is, as Cinemeta's is for other films.
+          resolvedTitle = tmdb.title;
+          resolvedFrom = 'tmdb';
         }
-        console.log(`🎌 Anime detected — no Kitsu title found, using ${english ? `${english.from}'s` : 'Cinemeta\'s'} title "${named(resolvedTitle ?? cinemetaTitle)}"`);
+        console.log(`🎌 Anime detected — no Kitsu title found, using ${resolvedTitle ? `${resolvedFrom}'s` : 'Cinemeta\'s'} title "${named(resolvedTitle ?? cinemetaTitle)}"`);
       }
     } else {
       if (series && tvdbTitle?.title) {
