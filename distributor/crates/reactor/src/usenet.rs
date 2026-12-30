@@ -1,6 +1,6 @@
 //! The one way to Usenet: one client for every Biome and provider, and a [`Lane`] on every call.
 
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard};
 
 use futures_util::FutureExt;
 use infinidysk_nntp::{Body, Client, Demand, Error, Expect, Provider, Workload};
@@ -33,13 +33,17 @@ impl Carries {
 
 struct Line {
     places: Arc<Semaphore>,
+    /// One for each connection: the downloads of the Prepares nobody waits for, all together.
+    prepares: Arc<Semaphore>,
     carries: Carries,
 }
 
 impl Line {
     fn new(connections: usize, carries: Carries) -> Self {
+        let connections = connections.max(1);
         Self {
-            places: Arc::new(Semaphore::new(connections.max(1) * carries.places())),
+            places: Arc::new(Semaphore::new(connections * carries.places())),
+            prepares: Arc::new(Semaphore::new(connections)),
             carries,
         }
     }
@@ -81,6 +85,12 @@ impl Usenet {
             .unwrap_or_else(PoisonError::into_inner) = Line::new(background, carries);
     }
 
+    fn background(&self) -> RwLockReadGuard<'_, Line> {
+        self.background
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
     /// The places of one download or question among the requests nobody waits for. `None` never comes: the line is
     /// never closed.
     async fn background_place(
@@ -88,10 +98,7 @@ impl Usenet {
         at_once: fn(Carries) -> usize,
     ) -> Option<OwnedSemaphorePermit> {
         let (places, cost) = {
-            let line = self
-                .background
-                .read()
-                .unwrap_or_else(PoisonError::into_inner);
+            let line = self.background();
             let cost = line.carries.places() / at_once(line.carries);
             (Arc::clone(&line.places), cost)
         };
@@ -140,11 +147,13 @@ impl Usenet {
         }
         let sent = Demand::read_ahead();
         let asked = async {
+            // One on a connection: what was sent runs to its end, and a press has to wait behind it.
+            let turns = Arc::clone(&self.background().prepares);
+            let _turn = turns.acquire_owned().await;
             // Downloads share the line, whatever their lane: beside one a viewer waits for, none is begun.
             let _place = loop {
                 who.others_first().await;
-                // One on a connection: what was sent runs to its end, and a press has to wait behind it.
-                let place = self.background_place(|_| 1).await;
+                let place = self.background_place(|c| c.downloads).await;
                 if !who.goes_after() {
                     break place;
                 }
