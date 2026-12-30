@@ -433,7 +433,7 @@ impl Checks {
         self.copies().open.values().any(|e| e.asked_for && e.asking)
     }
 
-    /// How many connections carry the checks before a press: playback's, less the one that a small plan keeps free of what
+    /// How many connections carry the checks before a press: playback's, less what a plan of 4 to 13, or of 26, keeps free of what
     /// nobody waits for. More questions than they carry would stand in line, and go out only after a press.
     pub(crate) fn connections(app: &AppState) -> usize {
         let free_for_them = background_connections(&app.config().providers);

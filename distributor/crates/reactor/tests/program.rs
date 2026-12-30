@@ -150,7 +150,16 @@ fn a_config_is_taken_whole_or_refused_without_repeating_a_value() {
 #[test]
 fn the_health_says_on_how_many_connections_the_check_before_a_press_asks() {
     let p = Program::start();
-    for (plan, playback) in [(3, 3), (5, 4), (20, 12), (60, 30), (200, 50)] {
+    for (plan, playback) in [
+        (3, 3),
+        (5, 4),
+        (10, 8),
+        (13, 11),
+        (20, 12),
+        (26, 12),
+        (60, 30),
+        (200, 50),
+    ] {
         let mut one = spec(119, "a");
         one["connections"] = plan.into();
         let config = json!({"providers": [one]}).to_string();
