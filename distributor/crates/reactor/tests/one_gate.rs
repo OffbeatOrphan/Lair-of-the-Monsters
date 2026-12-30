@@ -15,15 +15,31 @@ use stream_world::{Answer, Fault, World, until, video};
 const PIECE: usize = 8 * 1024;
 /// The gate's number, as it is when nobody changed it.
 const GATE: usize = 750;
+/// The pieces that hold a film's first 256 KB.
+const START: usize = 32;
+/// The pieces of a film that is little more than its start, and one of them that the start does not need.
+const SMALL: usize = 40;
+const AFTER_START: &str = "film36@x";
 /// Two pieces the film's start does not need. The first was among the 300 that were asked for first, once; the other was not.
 const EARLY: &str = "film376@x";
 const LATER: &str = "film375@x";
 
 async fn world(slow_copy_sec: f64) -> World {
+    let settings = json!({"check_ahead": false, "slow_copy_sec": slow_copy_sec});
+    world_of(20, settings).await
+}
+
+/// More connections than a Prepare of a [`SMALL`] film asks questions, so that nothing stands in line behind an answer that
+/// is held back, and nothing is asked twice.
+async fn roomy_world() -> World {
+    let settings = json!({"check_ahead": false, "slow_copy_sec": 10.0, "retry_late_sec": 10.0});
+    world_of(100, settings).await
+}
+
+async fn world_of(connections: usize, settings: Value) -> World {
     let world = World::new().await;
     let provider = json!({"id": "one", "host": "127.0.0.1", "port": world.port(), "tls": false, "username": "u",
-                          "password": "p", "connections": 20});
-    let settings = json!({"check_ahead": false, "slow_copy_sec": slow_copy_sec});
+                          "password": "p", "connections": connections});
     world
         .configure(json!({"providers": [provider], "settings": settings}))
         .await;
@@ -34,8 +50,14 @@ async fn world(slow_copy_sec: f64) -> World {
 fn posted(world: &World, pieces: usize, lane: &str) -> Value {
     let mut film = video(pieces * PIECE);
     film[..4].copy_from_slice(&[0x1a, 0x45, 0xdf, 0xa3]); // Matroska's first bytes
-    let posted = world.provider.post("film", &film, PIECE);
-    let mut nzb = format!("<nzb><file subject='\"Film.2024.mkv\" yEnc (1/{pieces})'><segments>");
+    posted_as(world, "Film.2024.mkv", &film, lane)
+}
+
+/// Posts these bytes under this name.
+fn posted_as(world: &World, name: &str, film: &[u8], lane: &str) -> Value {
+    let posted = world.provider.post("film", film, PIECE);
+    let pieces = posted.items.len();
+    let mut nzb = format!("<nzb><file subject='\"{name}\" yEnc (1/{pieces})'><segments>");
     for (i, piece) in posted.items.iter().enumerate() {
         let (bytes, number, id) = (piece.size + 30, i + 1, &piece.id);
         write!(
@@ -97,6 +119,58 @@ async fn a_copy_that_is_slow_anywhere_is_given_up_and_is_not_bad() {
         let said = prepare(&world, &asked).await;
         world.provider.hold(false);
         assert_eq!(said.reason(), (504, "slow".to_owned(), false), "{piece}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_films_start_is_read_while_the_gate_still_waits_for_an_answer() {
+    let world = roomy_world().await;
+    let asked = posted(&world, SMALL, "blocking");
+    let provider = &world.provider;
+    provider.fault(AFTER_START, Fault::Held);
+    provider.hold(true);
+    let prepared = async {
+        let said = prepare(&world, &asked).await;
+        assert!(!provider.holds(), "an answer before the gate has opened");
+        said
+    };
+    let meanwhile = async {
+        until("the whole start is asked for", || {
+            (0..START).all(|i| provider.asks("BODY", &format!("film{i}@x")) > 0)
+        })
+        .await;
+        provider.hold(false);
+    };
+    let (said, ()) = tokio::join!(prepared, meanwhile);
+    assert_eq!(said.status, 200, "{}", said.json());
+}
+
+/// A copy with two faults: a piece is missing, and its start is no video's. The one that is known first ends both.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_gate_and_the_start_each_refuse_without_waiting_for_the_other() {
+    let mut disc = video(SMALL * PIECE);
+    disc[0x8001..0x8006].copy_from_slice(b"CD001"); // where a disc image says that it is one
+    let noise = video(SMALL * PIECE);
+    let bare = "d41d8cd98f00b204e9800998ecf8427e";
+    let unsupported = "unsupported_archive";
+    for (name, film, no_video) in [
+        ("Film.2024.mkv", &disc, unsupported),
+        (bare, &disc, unsupported),
+        (bare, &noise, "no_video"),
+    ] {
+        for (gone, held, reason) in [
+            (Fault::GoneHeld, Fault::None, no_video),
+            (Fault::Gone, Fault::Held, "missing_articles"),
+        ] {
+            let world = roomy_world().await;
+            let asked = posted_as(&world, name, film, "blocking");
+            world.provider.fault(AFTER_START, gone);
+            world.provider.fault("film3@x", held); // in the start
+            world.provider.hold(true);
+            let said = prepare(&world, &asked).await;
+            world.provider.hold(false);
+            assert_eq!(said.reason(), (422, reason.to_owned(), true), "{name}");
+        }
     }
 }
 

@@ -1,5 +1,6 @@
 //! Turns an NZB into a file that can be streamed: reads the NZB, picks the video, and at once runs the gate and finds where
-//! the video's bytes are, in a loose file, joined parts, a RAR set or a 7z. Nothing is unpacked or written but the catalog.
+//! the video's bytes are, in a loose file, joined parts, a RAR set or a 7z, and reads its start. Nothing is unpacked or
+//! written but the catalog.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ops::Range;
@@ -818,6 +819,22 @@ impl Found {
         bytes.drain(..skip);
         bytes.truncate(usize::try_from(end - offset).unwrap_or(usize::MAX));
         Ok(bytes)
+    }
+
+    /// The video's first bytes. Refused when they show that it is none, or that the password was wrong.
+    async fn start(&self, volumes: &[Volume<'_>]) -> Result<Bytes, ApiError> {
+        let head = self.read(volumes, 0, HEAD).await?;
+        let named = names::has_video_extension(&self.name);
+        let known = names::sniff(&head).is_some();
+        let other = no_video_at_all(&head, self.kind.is_archive()).map(unreadable);
+        match other {
+            Some(why) if !named => Err(why),
+            _ if known => Ok(head.into()),
+            _ if !self.proved => Err(archive_refusal(&ArchiveError::WrongPassword)),
+            Some(why) => Err(why),
+            None if !named => Err(bad("no_video", "it holds no video")),
+            None => Ok(head.into()),
+        }
     }
 
     async fn posted(
@@ -1639,36 +1656,15 @@ async fn prepare(
             Some(found) => found,
             None => search.locate(&volumes).await?,
         };
-        if !names::has_video_extension(&found.name) {
-            let head = found.read(&volumes, 0, HEAD).await?;
-            if let Some(what) = no_video_at_all(&head, found.kind.is_archive()) {
-                return Err(unreadable(what));
-            }
-        }
-        Ok((found, settle_ms + ms(since)))
+        let head = found.start(&volumes).await?;
+        Ok((found, head, settle_ms + ms(since)))
     };
     let both = tokio::try_join!(gated, located).map_err(|e| scoped(e, target.of_pack));
-    let (gate_ms, (found, archive_ms)) = both?;
+    let (gate_ms, (found, head, archive_ms)) = both?;
     (timings.gate_ms, timings.archive_ms) = (gate_ms, archive_ms);
 
+    // Not beside the gate: its questions could use up the time there is for a length that is further on.
     let since = Instant::now();
-    let head = found
-        .read(&volumes, 0, HEAD)
-        .await
-        .map_err(|e| scoped(e, target.of_pack))?;
-    let head = Bytes::from(head);
-    let known = names::sniff(&head);
-    if known.is_none() && !found.proved {
-        let why = archive_refusal(&ArchiveError::WrongPassword);
-        return Err(scoped(why, target.of_pack));
-    }
-    let inside = found.kind.is_archive();
-    if let Some(what) = no_video_at_all(&head, inside).filter(|_| known.is_none()) {
-        return Err(scoped(unreadable(what), target.of_pack));
-    }
-    if known.is_none() && !names::has_video_extension(&found.name) {
-        return Err(scoped(bad("no_video", "it holds no video"), target.of_pack));
-    }
     let length = async {
         match duration::read(&head, 0, found.size) {
             Said::From(at) => {
