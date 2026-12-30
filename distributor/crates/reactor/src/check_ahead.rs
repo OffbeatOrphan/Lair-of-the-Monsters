@@ -449,10 +449,18 @@ pub async fn run(app: &AppState, copy: &Arc<Checked>, stop: &CancellationToken) 
         };
         let paused = *preparing.borrow_and_update();
         let waits_for_prepare = |i| paused && lane(i) == Lane::Background;
+        due.retain(|&i| is_open(pieces.known(i)));
+        // One asked for before is under way still, or waits for its next turn.
+        let is_new =
+            |i, asked_at: &HashMap<_, _>| is_open(pieces.known(i)) && !asked_at.contains_key(&i);
         while asks.len() < pace.at_once {
-            let again = due.front().copied().filter(|&i| !waits_for_prepare(i));
-            let i = if let Some(again) = again {
-                due.pop_front();
+            // Passed by first: a piece the film has just played lies behind the viewer, where a question would wait for a
+            // Prepare, and the ones that play next must not wait with it.
+            while next < count && !is_new(nth(from, next), &asked_at) {
+                next += 1;
+            }
+            let again = due.iter().position(|&i| !waits_for_prepare(i));
+            let i = if let Some(again) = again.and_then(|at| due.remove(at)) {
                 again
             } else if next < count && !waits_for_prepare(nth(from, next)) {
                 next += 1;
@@ -460,10 +468,6 @@ pub async fn run(app: &AppState, copy: &Arc<Checked>, stop: &CancellationToken) 
             } else {
                 break;
             };
-            // One asked for before is under way still, or waits for its next turn.
-            if !is_open(pieces.known(i)) || again.is_none() && asked_at.contains_key(&i) {
-                continue;
-            }
             asked_at.entry(i).or_insert_with(Instant::now);
             let (app, id, lane) = (app.clone(), pieces.ids[i].clone(), lane(i));
             asks.spawn(async move { (i, app.usenet.film_stat(lane, &id).await) });
