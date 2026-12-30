@@ -771,10 +771,10 @@ impl<'a> Volume<'a> {
         })
     }
 
-    /// Whether its first article is there, without a download.
-    async fn is_there(&self) -> Result<(), ApiError> {
-        let first = self.file.segments.first().ok_or_else(|| self.hole(0))?;
-        let said = self.app.usenet.stat(self.lane, &first.id).await;
+    /// Whether its article `at` is there, without a download.
+    async fn is_there(&self, at: usize) -> Result<(), ApiError> {
+        let article = self.file.segments.get(at).ok_or_else(|| self.hole(at))?;
+        let said = self.app.usenet.stat(self.lane, &article.id).await;
         said.map_err(|e| gate::refusal(&e))
     }
 
@@ -1118,6 +1118,18 @@ fn volume_gone(volumes: &[Volume<'_>], scan: &Scanned, place: usize) -> ApiError
     })
 }
 
+/// The first article of each of these volumes.
+fn firsts(places: &[usize]) -> Vec<(usize, usize)> {
+    places.iter().map(|&i| (i, 0)).collect()
+}
+
+/// The last article of each of these volumes that has more than one.
+fn lasts(volumes: &[Volume<'_>], places: &[usize]) -> Vec<(usize, usize)> {
+    let last = |i: usize| volumes[i].file.segments.len().saturating_sub(1);
+    let all = places.iter().map(|&i| (i, last(i)));
+    all.filter(|&(_, at)| at > 0).collect()
+}
+
 /// The volumes that are not among `few`.
 fn others(volumes: &[Volume<'_>], few: &[usize]) -> Vec<usize> {
     (0..volumes.len()).filter(|i| !few.contains(i)).collect()
@@ -1131,12 +1143,17 @@ impl Search<'_> {
             .then(|| worked_out::few(volumes.len(), format))
     }
 
-    /// Asks for the first article of each volume that is not opened, so that one that is gone is found before the film
-    /// plays. Once the Gate asks for these itself, this can go, with [`Volume::is_there`] and the two calls of it.
-    async fn are_there(&self, volumes: &[Volume<'_>], places: &[usize]) -> Result<(), ApiError> {
-        let mut asked = Vec::with_capacity(places.len());
-        for &i in places {
-            asked.push(volumes[i].is_there());
+    /// Asks for articles of the volumes that are not opened, each a volume and its article there: the first ones, and
+    /// those that hold a RAR4 volume's end. So one that is gone is found before the film plays. Once the Gate asks for
+    /// these itself, this can go, with [`Volume::is_there`] and the calls of it.
+    async fn are_there(
+        &self,
+        volumes: &[Volume<'_>],
+        articles: Vec<(usize, usize)>,
+    ) -> Result<(), ApiError> {
+        let mut asked = Vec::with_capacity(articles.len());
+        for (i, at) in articles {
+            asked.push(volumes[i].is_there(at));
         }
         stream::iter(asked)
             .buffer_unordered(self.at_once)
@@ -1171,7 +1188,7 @@ impl Search<'_> {
         let rest = others(volumes, &few);
         tokio::try_join!(
             self.open_these(volumes, &few),
-            self.are_there(volumes, &rest)
+            self.are_there(volumes, firsts(&rest))
         )?;
         let files: Vec<_> = volumes.iter().map(|v| v.file).collect();
         let known: Option<Vec<_>> = few
@@ -1601,6 +1618,12 @@ impl Search<'_> {
             opened: false,
         });
         let scans = scans.collect();
+        // The last article was asked for with the first. Seldom the end begins in the one before it.
+        let two = all.parts.iter().filter(|part| part.ends.len() > 1);
+        let before: Vec<_> = two
+            .map(|part| (part.part, volumes[part.part].file.segments.len() - 2))
+            .collect();
+        self.are_there(volumes, before).await?;
         Self::place(volumes, all);
         Ok(Some(scans))
     }
@@ -1620,11 +1643,21 @@ impl Search<'_> {
         let mut rest = others(volumes, &[]);
         if let Some(few) = few {
             rest = others(volumes, &few);
-            (scans, ()) = tokio::try_join!(
+            let ends = async {
+                match format {
+                    Format::Rar4 => self.are_there(volumes, lasts(volumes, &rest)).await,
+                    _ => Ok(()),
+                }
+            };
+            let ended;
+            (scans, (), ended) = tokio::try_join!(
                 self.scan_these(volumes, &few, true),
-                self.are_there(volumes, &rest),
+                self.are_there(volumes, firsts(&rest)),
+                async { Ok(ends.await) },
             )?;
             if let Some(worked_out) = self.work_out(volumes, &scans, format).await? {
+                // Only now it is known that there is an end in them.
+                ended?;
                 scans.extend(worked_out);
                 rest.clear();
             }
