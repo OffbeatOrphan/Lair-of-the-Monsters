@@ -53,7 +53,7 @@ pub(crate) struct Proofs {
     /// How many connections there were before some died, until there are as many again, and until when that counts.
     wanted: usize,
     wanted_until: u64,
-    /// How long answers took lately: a slower one counts at once, faster ones bring it down by and by.
+    /// How long answers take now: on a busy line all of them get slower, and a single late one says little.
     answer_time: Duration,
 }
 
@@ -65,7 +65,17 @@ impl Proofs {
     }
 
     fn took(&mut self, took: Duration) {
-        self.answer_time = took.max((self.answer_time + took) / 2);
+        self.answer_time = if self.answer_time.is_zero() {
+            took
+        } else {
+            took.min(self.answer_time * 2)
+        };
+    }
+
+    /// How long a login may take before another one is tried beside it: eight times the way there and back, for it asks
+    /// about six times. One that was under way when the line died never ends.
+    pub(crate) fn login_patience(&self) -> Duration {
+        (self.answer_time * 8).clamp(WAIT, LONG_WAIT)
     }
 
     /// Something asked at `asked` was answered, by an old connection or a new one: the line is whole now. Says in the log

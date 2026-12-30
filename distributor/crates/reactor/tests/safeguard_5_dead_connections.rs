@@ -361,3 +361,32 @@ async fn a_jump_does_not_pile_onto_the_one_connection_that_still_works() {
     assert_eq!(provider.alive(), 18, "the free places are given back");
     assert!(provider.peak() <= 20, "{}", provider.peak());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn one_late_answer_does_not_slow_the_next_jumps() {
+    let watching = Watching::new(20).await;
+    let provider = &watching.world.provider;
+    provider.tell_time_late_on(1, Duration::from_millis(1200));
+    for to in [20, 22, 24] {
+        tokio::time::sleep(PAUSE).await;
+        let took = watching.jump(to).await;
+        println!("late again and again: {took:?}");
+        assert!(took < Duration::from_millis(400), "jump {to}: {took:?}");
+        tokio::time::sleep(Duration::from_millis(1300)).await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_login_that_hangs_after_a_refusal_holds_back_no_other() {
+    let watching = Watching::new(4).await;
+    tokio::time::sleep(PAUSE).await;
+    let provider = &watching.world.provider;
+    let logins = provider.logins();
+    provider.die();
+    // All four places are asked for at once and refused. The one tried after that gets no answer.
+    provider.refuse(4);
+    provider.fell(&[logins + 5]);
+    let took = watching.jump(20).await;
+    println!("the login after the refusal hangs: {took:?}");
+    assert!(took < Duration::from_millis(2500), "{took:?}");
+}

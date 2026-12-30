@@ -320,8 +320,9 @@ struct Recovery {
     refused_at: Instant,
     next_at: Instant,
     attempts: u32,
-    /// The one recovery connect in flight, by probe id; only it lets the next one go.
+    /// The one recovery connect in flight, by probe id; only it lets the next one go, or `probe_until`.
     probing: Option<u64>,
+    probe_until: Instant,
 }
 
 /// Grace after a diagnostic closes sockets, while the provider may still count them.
@@ -342,7 +343,12 @@ const RECOVERY_STEPS: [Duration; 5] = [
 impl Recovery {
     /// Whether new connects wait for the pacing of a refused replacement.
     fn blocks(&self, now: Instant) -> bool {
-        self.refused && (self.probing.is_some() || now < self.next_at)
+        self.refused && now < self.next()
+    }
+
+    /// When the next connect may go, if the one in flight does not end before.
+    fn next(&self) -> Instant {
+        self.probing.map_or(self.next_at, |_| self.probe_until)
     }
 
     /// A replacement connect that `started` was refused; `probe` is its slot's probe id.
@@ -528,6 +534,7 @@ impl State {
                 next_at: now,
                 attempts: 0,
                 probing: None,
+                probe_until: now,
             });
         }
     }
@@ -547,6 +554,7 @@ impl State {
         // An ordinary pause set in the same burst also holds recovery connects; once
         // both allow one, the pause's probe goes alone and decides.
         let paused = self.pause.is_some();
+        let patience = self.proofs.login_patience();
         if want > 0
             && let Some(recovery) = self.recovery(now)
             && recovery.refused
@@ -556,6 +564,7 @@ impl State {
             }
             if !paused {
                 recovery.probing = Some(id);
+                recovery.probe_until = now + patience;
                 self.probes = id;
                 return (1, Some(id));
             }
@@ -672,11 +681,17 @@ impl State {
                 .is_some_and(|r| r.refused && r.slots > 0 && Instant::now() < r.until)
     }
 
+    /// How long a request waits for its own login before it tries another one, while connections that died are not
+    /// replaced or for a `rescue`. None: as long as it takes.
+    fn hurried_login(&self, rescue: bool) -> Option<Duration> {
+        (rescue || self.proofs.lacks()).then(|| self.proofs.login_patience())
+    }
+
     /// When a new connection is tried again then. None: one is being tried, or may be now.
     fn next_try(&self) -> Option<Instant> {
         self.recovery
-            .filter(|r| self.dead_still_count() && r.probing.is_none())
-            .map(|r| r.next_at)
+            .filter(|_| self.dead_still_count())
+            .map(|r| r.next())
             .filter(|&at| at > Instant::now())
     }
 
@@ -3005,7 +3020,7 @@ impl Pool {
         held_shared: Option<(&Arc<Downloads>, usize)>,
         rescue: bool,
     ) -> Result<WorkerStep, Failure> {
-        let (mut impatient, mut first) = (false, true);
+        let (mut impatient, mut first, mut tired) = (false, true, false);
         let mut peer_wait_since: Option<tokio::time::Instant> = None;
         let peer_patience = PEER_CONNECT_PATIENCE.min(self.endpoint.timeout() / 2);
         let stall_age = STALL_SUSPECT_AGE
@@ -3244,6 +3259,20 @@ impl Pool {
                 // superseded reader deadline can never expire a healthy cold connect and
                 // trip the provider's circuit breaker.
                 let mut open = Box::pin(self.open(slot, None));
+                // Connections died: this login may hang for the same reason, and once another one is tried.
+                let patience = self.lock().hurried_login(rescue);
+                if let Some(patience) = patience.filter(|_| !std::mem::replace(&mut tired, true)) {
+                    match tokio::time::timeout(patience, &mut open).await {
+                        Ok(opened) => {
+                            if let Some((tx, load, id)) = opened? {
+                                return Ok(WorkerStep::Worker((tx, load, 0, id)));
+                            }
+                        }
+                        // Joins the pool idle if it ever connects.
+                        Err(_) => drop(tokio::spawn(open)),
+                    }
+                    continue;
+                }
                 let opened = if patient {
                     let patience = now + STREAM_CONNECT_WAIT.min(self.endpoint.timeout() / 2);
                     // Each timer re-reads the deadline of the current blocking interval,
