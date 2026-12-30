@@ -34,6 +34,9 @@ class ReactorStreamError extends Error {
   }
 }
 
+/** The reason of an answer that is not the part of the film its player needs. */
+const WRONG_BYTES = 'wrong_bytes';
+
 /**
  * Creates the key-protected stream and video router.
  * Mounted at /:manifestKey/play and /stremio/:manifestKey/play in server.ts.
@@ -143,6 +146,13 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
     }
   }
 
+  /** Whether an answer from byte `first` of a file of `size` is the part a player asked for with this `Range`. */
+  function isPartAskedFor(range: string, first: number, size: number): boolean {
+    const asked = /^bytes=(\d*)-(\d*)$/.exec(range);
+    if (!asked || !(asked[1] || asked[2])) return false;
+    return first === (asked[1] ? Number(asked[1]) : Math.max(0, size - Number(asked[2])));
+  }
+
   /** A failure that may pass: the provider or the Reactor itself is away. A busy Reactor is one only in a hold: else its
    *  answer is the player's at once. */
   const mayPass = (err: unknown, holding: boolean): boolean =>
@@ -163,14 +173,15 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
     let meter: StreamMeter | undefined;
     const askedAt = performance.now();
     const cameAt = Date.now();
-    /** Where the answer under way is: the next byte to send, the last one, and the file's size. */
-    let place: { next: number; last: number; size: number } | undefined;
+    /** Where the answer under way is: the next byte to send, the last one, and the file it is of. */
+    let place: { next: number; last: number; size: number; etag?: string } | undefined;
     let reached: (() => void) | undefined;
     const hold = new Hold(biome ?? '', videoPath, !range || /^bytes=0-/.test(range));
     const gone = new AbortController();
     // The player left or its stream was ended, before or after the first bytes: the Reactor stops reading for it, and nothing failed.
     res.once('close', () => { why ??= 'viewer_left'; gone.abort(); });
-    const allTaken = new Promise<void>(resolve => { res.once('finish', () => { why ??= 'done'; resolve(); }); });
+    // The player took all of it, or left: also while the last bytes drain to it, with nothing open at the Reactor any more.
+    const taken = new Promise<void>(resolve => { res.once('finish', () => { why ??= 'done'; resolve(); }); res.once('close', resolve); });
     // A HEAD sends no video: it ends no stream and counts as none. An ended stream closes as if its player had left.
     const reqId = method === 'HEAD' ? undefined : trackRequest(videoPath, {
       isFullRequest: !range, asks: `${biome}|${req.ip}|${range}`, held: () => hold.holding, abort: () => { why ??= 'replaced'; res.destroy(); },
@@ -180,6 +191,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
     /** Asks the Reactor once, for the player's part or for what is still to come of it, and sends what it answers.
      *  Resolves when all is sent or the player is gone; rejects when the video could not be sent, or broke off. */
     const send = (): Promise<void> => new Promise<void>((resolve, reject) => {
+      if (gone.signal.aborted) { resolve(); return; }
       const media = getActiveBackend().mediaRequest(videoPath);
       const goesOn = place;
       const target = new URL(media.url.href);
@@ -199,11 +211,23 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
         clearTimeout(limit);
         let status = upstream.statusCode ?? 502;
         // The Range starts past this file's end: the player kept its place in another file. It starts over from byte 0.
-        if (status === 416 && range && !goesOn) {
+        if (status === 416 && range && !goesOn && !hold.holding) {
           upstream.resume();
           range = undefined;
           console.warn(`\u26A0\uFE0F Yamata Reactor 416 for ${named(videoPath)} — asking again without Range`);
           resolve(send());
+          return;
+        }
+        const part = status === 206 ? /^bytes (\d+)-(\d+)\/(\d+)$/.exec(upstream.headers['content-range'] ?? '') : null;
+        const [first, last, size] = part ? part.slice(1).map(Number) : [0, NaN, Number(upstream.headers['content-length'])];
+        const { etag } = upstream.headers;
+        // A film that plays takes the right bytes or none: in the middle of an answer the very next byte of the same file,
+        // up to the same end, and after a hold the part its player asked for.
+        const right = goesOn ? part && first === goesOn.next && last === goesOn.last && size === goesOn.size && etag === goesOn.etag
+          : !hold.holding || !range || (part && isPartAskedFor(range, first, size));
+        if (!right && [200, 206, 416].includes(status)) {
+          reject(new ReactorStreamError(status, WRONG_BYTES, false, 'the video did not come back as the same file'));
+          upReq.destroy();
           return;
         }
         if (status !== 200 && status !== 206) {
@@ -218,17 +242,8 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
           upstream.on('error', reject);
           return;
         }
-        const part = status === 206 ? /^bytes (\d+)-(\d+)\/(\d+)$/.exec(upstream.headers['content-range'] ?? '') : null;
-        if (goesOn) {
-          // Only the same file at the very next byte may go on in the middle of an answer.
-          if (!part || Number(part[1]) !== goesOn.next || Number(part[3]) !== goesOn.size) {
-            upReq.destroy();
-            reject(new ReactorStreamError(status, 'not_the_same_file', false, 'the video is no longer the same file'));
-            return;
-          }
-        } else {
-          const size = Number(part?.[3] ?? upstream.headers['content-length']);
-          if (Number.isSafeInteger(size)) place = { next: Number(part?.[1] ?? 0), last: Number(part?.[2] ?? size - 1), size };
+        if (!goesOn) {
+          if (Number.isSafeInteger(size)) place = { next: first, last: part ? last : size - 1, size, etag };
           const fwd: Record<string, string | string[]> = {};
           for (const h of SAFE_FWD_HEADERS) { const v = upstream.headers[h]; if (v) fwd[h] = v; }
           fwd['accept-ranges'] = 'bytes';
@@ -254,7 +269,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
           meter?.sent(c.length, res.writableNeedDrain);
         });
         upstream.once('end', () => meter?.allSent());
-        void allTaken.then(resolve);
+        void taken.then(resolve);
       });
       upReq.end();
     });
@@ -271,6 +286,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
           if (canGoOn && mayPass(err, hold.holding) && await hold.tryAgain(res.headersSent ? Date.now() : cameAt, gone.signal)) continue;
           if (gone.signal.aborted) return;
           if (res.headersSent) { why ??= 'reactor_error'; res.destroy(); return; }
+          if (err instanceof ReactorStreamError && err.reason === WRONG_BYTES) { res.status(502).send(err.message); return; }
           if (err instanceof ReactorStreamError && err.status === 503 && err.reason === 'busy') { res.status(503).send(err.message); return; }
           throw err;
         }

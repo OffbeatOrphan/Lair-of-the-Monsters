@@ -32,7 +32,7 @@ const usual = { ...holdTimes };
 const SIZE = 64;
 const MEDIA = Buffer.from(Array.from({ length: SIZE }, (_, i) => i));
 
-type Says = 'video' | 'away' | 'busy' | 'gone' | 'silent' | 'other-size';
+type Says = 'video' | 'away' | 'busy' | 'gone' | 'silent' | 'other-size' | 'other-end' | 'other-file' | 'whole' | 'past-end' | 'no-bytes';
 interface Asked { file: string; range?: string; noRange: boolean; biome: string | null; closed: boolean; cut: () => void }
 
 /** A stand-in Reactor (distributor/CONTRACT.md). `says`: how it answers from now on. `breakAfter`: the bytes it sends of
@@ -59,14 +59,17 @@ async function startReactor() {
     if (says === 'silent') return;
     if (says === 'away') { refuse(res, 503, 'provider_unavailable'); return; }
     if (says === 'busy') { refuse(res, 503, 'busy'); return; }
+    if (says === 'past-end') { refuse(res, 416, 'bad_range'); return; }
     if (says === 'gone') { refuse(res, 404, 'missing_articles', true); return; }
-    const m = noRange ? null : /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '');
-    const start = m ? Number(m[1]) : 0, end = m?.[2] ? Number(m[2]) : SIZE - 1;
+    const m = noRange || says === 'whole' ? null : /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '');
+    const start = m ? Number(m[1]) : 0, end = (m?.[2] ? Number(m[2]) : SIZE - 1) - (says === 'other-end' ? 5 : 0);
     const body = MEDIA.subarray(start, end + 1);
     res.writeHead(m ? 206 : 200, {
       'Content-Type': 'video/x-matroska', 'Accept-Ranges': 'bytes', 'Content-Length': String(body.length),
+      ETag: says === 'other-file' ? '"another"' : `"${file}"`,
       ...(m ? { 'Content-Range': `bytes ${start}-${end}/${says === 'other-size' ? SIZE + 1 : SIZE}` } : {}),
     });
+    if (says === 'no-bytes') { res.flushHeaders(); setImmediate(() => res.destroy()); return; }
     if (how.breakAfter !== undefined && how.breakAfter < body.length) res.write(body.subarray(0, how.breakAfter));
     else res.end(body);
   });
@@ -89,6 +92,8 @@ const savedConsole = { log: console.log, warn: console.warn };
 
 before(async () => {
   const app = express();
+  // A player whose connection takes nothing more: what is sent to it stays with the app.
+  app.use((req, _res, next) => { if (req.headers['x-takes-nothing']) Object.assign(req.socket, { _write: () => {}, _writev: () => {} }); next(); });
   mountPlayerLinks(app, {
     meta: { manifest: { id: 'a', name: 'A' }, resolveBaseUrl: () => base, getContext: () => undefined, profileNameOf: () => undefined },
     addon: { manifest: () => ({ id: 'a' }), streams: async () => ({ streams: [] }) },
@@ -127,14 +132,14 @@ afterEach(async () => {
   await until(() => !videoBeingSent(), 'every stream is over, and the computer may sleep');
 });
 
-interface Player { status: number; headers: http.IncomingHttpHeaders; body: Buffer; state: 'open' | 'whole' | 'cut'; leave: () => void }
+interface Player { status: number; headers: http.IncomingHttpHeaders; body: Buffer; state: 'open' | 'whole' | 'cut'; leave: () => void; /** It is gone, and says no more. */ reset: () => void }
 
 /** A player's request, on a connection of its own, that brings a way to Regeneration as Delivery's address does. */
-function ask(file: string, range?: string, biome = 'biome-a'): Player {
+function ask(file: string, range?: string, biome = 'biome-a', more: Record<string, string> = {}): Player {
   const fb = encodeURIComponent(`/${biome}/play/stream/film.mkv?t=${encodeTileEnvelope({ ref: 'r', rc: 0, ci: 0 })}`);
-  const player: Player = { status: 0, headers: {}, body: Buffer.alloc(0), state: 'open', leave: () => { req.destroy(); } };
+  const player: Player = { status: 0, headers: {}, body: Buffer.alloc(0), state: 'open', leave: () => { req.destroy(); }, reset: () => { req.socket?.resetAndDestroy(); } };
   const cut = () => { if (player.state === 'open') player.state = 'cut'; };
-  const req = http.request(`${base}/${biome}/play/v?path=${file}&_fb=${fb}`, { agent: false, headers: range ? { Range: range } : {} }, res => {
+  const req = http.request(`${base}/${biome}/play/v?path=${file}&_fb=${fb}`, { agent: false, headers: { ...more, ...(range ? { Range: range } : {}) } }, res => {
     player.status = res.statusCode ?? 0;
     player.headers = res.headers;
     res.on('data', (c: Buffer) => { player.body = Buffer.concat([player.body, c]); });
@@ -212,14 +217,51 @@ test('a film that stood still for longer than the longest hold, as in a pause, i
   assertBytes(player.body, MEDIA.subarray(10));
 });
 
-test('a file that is no longer the same one never goes on in the middle of an answer', async () => {
-  reactor.how.breakAfter = 7;
-  const player = ask(film, 'bytes=10-');
-  await until(() => player.body.length === 7, 'the first bytes');
-  reactor.how.says = 'other-size';
-  reactor.asked[0].cut();
-  await until(() => player.state === 'cut', 'the answer breaks off, as it always did');
-  assertBytes(player.body, MEDIA.subarray(10, 17));
+for (const says of ['other-size', 'other-end', 'other-file', 'whole', 'past-end'] as const) {
+  test(`an answer never goes on in the middle with anything but the same file up to the same end (${says})`, async () => {
+    reactor.how.breakAfter = 7;
+    const player = ask(film, 'bytes=10-40');
+    await until(() => player.body.length === 7, 'the first bytes');
+    reactor.how.says = says;
+    reactor.how.breakAfter = undefined;
+    reactor.asked[0].cut();
+    await until(() => player.state !== 'open', 'the answer ends');
+    assert.equal(player.state, 'cut', 'it breaks off, as it always did');
+    assertBytes(player.body, MEDIA.subarray(10, 17));
+  });
+}
+
+for (const [says, range] of [['whole', 'bytes=20-'], ['past-end', 'bytes=20-'], ['whole', 'bytes=-20']] as const) {
+  test(`a held request for a part (${range}) takes only that part: anything else (${says}) is an error, not bytes from the start and not another copy`, async () => {
+    await plays();
+    reactor.how.says = 'away';
+    const held = ask(film, range);
+    await until(() => triesOf(film) >= 3, 'the hold began');
+    reactor.how.says = says;
+    await until(() => held.state !== 'open', 'an answer');
+    assert.equal(held.status, 502);
+    assert.equal(isVideoPathBroken(film), false);
+  });
+}
+
+test('a held request for the last bytes of the file is answered with those', async () => {
+  await plays();
+  reactor.how.says = 'away';
+  const held = ask(film, 'bytes=60-63');
+  await until(() => triesOf(film) >= 3, 'the hold began');
+  reactor.how.says = 'video';
+  await until(() => held.state !== 'open', 'an answer');
+  assert.equal(held.status, 206);
+  assertBytes(held.body, MEDIA.subarray(60));
+});
+
+test('a player that leaves while the last bytes still drain to it frees everything', async () => {
+  const player = ask(film, 'bytes=20-', 'biome-a', { 'X-Takes-Nothing': '1' });
+  await until(() => reactor.asked[0]?.closed, 'the Reactor has sent all and closed');
+  for (let n = 0; n < 200; n++) await new Promise(r => setImmediate(r)); // the app has seen that close too
+  assert.equal(videoBeingSent(), true, 'the player has not taken the bytes yet');
+  player.reset();
+  await until(() => !videoBeingSent(), 'the stream is over');
 });
 
 test('away past the longest hold: the player goes to Regeneration as ever, and its next request is not held again', async () => {
