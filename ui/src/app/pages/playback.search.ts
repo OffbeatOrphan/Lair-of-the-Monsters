@@ -21,6 +21,10 @@ export const entries: SearchEntry[] = [
   },
   {
     id: 'setting-distributor-tuning', group: 'Settings', label: 'Yamata Reactor', detail: 'Playback',
-    words: 'distributor tuning usenet connection inflight threshold gate egress exit timeout check ahead big hole', to: '/playback', target: 'distributor-tuning',
+    words: 'distributor tuning usenet connection inflight threshold gate egress exit timeout', to: '/playback', target: 'distributor-tuning',
+  },
+  {
+    id: 'setting-forewatch', group: 'Settings', label: 'Forewatch', detail: 'Playback, Yamata Reactor',
+    words: 'check ahead piece checks per connection every piece missing pieces big hole threshold at once before you press play while you watch background', to: '/playback', target: 'forewatch',
   },
 ];

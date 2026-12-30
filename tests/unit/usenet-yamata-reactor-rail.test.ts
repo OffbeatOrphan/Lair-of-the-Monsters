@@ -21,8 +21,10 @@ import {
   deriveYamataReactorRailView,
   isYamataReactorBackend,
   parseTuningReply,
+  playbackConnections,
   settingsToRestore,
   sanitizeUserFacingReactorText,
+  redraftYamataTuning,
   toYamataTuningDraft,
   validateYamataTuningDraft,
 } from '../../ui/src/app/usenet/yamataReactorModel.ts';
@@ -34,14 +36,14 @@ test('Yamata Reactor tuning shows the numbers that do something, downloads and c
   const keys = ALL_YAMATA_NUMERIC_FIELDS.map((f) => f.key);
   assert.deepEqual(keys, [
     'piece_inflight',
-    'stat_inflight',
     'check_ahead_inflight',
+    'stat_inflight',
+    'big_hole_pieces',
     'gate_threshold',
     'slow_copy_sec',
     'retry_late_sec',
-    'big_hole_pieces',
   ]);
-  const [downloads, checks] = ALL_YAMATA_NUMERIC_FIELDS;
+  const [downloads, , checks] = ALL_YAMATA_NUMERIC_FIELDS;
   assert.deepEqual([downloads.label, checks.label], ['Piece downloads per connection', 'Piece checks per connection']);
   assert.match(checks.hint(YAMATA_TUNING_DEFAULTS), /^Default: 10 \(1–100\)\./);
   // CONTRACT.md: checked and not used.
@@ -64,6 +66,60 @@ test('validateYamataTuningDraft validates bounds and excludes hidden keys', () =
   assert.match(badRange.errors.stat_inflight ?? '', /between 1 and 100/);
   assert.match(badRange.errors.piece_inflight ?? '', /between 1 and 20/);
   assert.match(badRange.errors.slow_copy_sec ?? '', /between 1 and 10/);
+});
+
+test('Forewatch is a group of its own, with the piece checks beside its number', () => {
+  assert.deepEqual(YAMATA_TUNING_GROUPS.map((g) => g.title), ['Shared pool requests', 'Forewatch', 'Egress', 'Timeouts and pacing']);
+  assert.equal(
+    YAMATA_TUNING_GROUPS[1].onOff?.note,
+    "Ambush gets a film ready. Forewatch then checks the rest of it in the background, so it doesn't stop halfway. It goes on while you watch.",
+  );
+  const [atOnce, checks, bigHole] = YAMATA_TUNING_GROUPS[1].fields;
+  assert.deepEqual(
+    [atOnce.label, checks.label, bigHole.label],
+    ['Pieces to check at once before you press play', 'Piece checks per connection', 'Big hole threshold (pieces)'],
+  );
+  assert.match(checks.hint(YAMATA_TUNING_DEFAULTS), / The Egress check uses it too\.$/);
+  assert.equal(
+    bigHole.hint(YAMATA_TUNING_DEFAULTS),
+    'Default: 5 (1–100). This many missing pieces in a row count as a big hole. Higher lets larger gaps pass; lower gives up on a copy sooner.',
+  );
+  assert.equal(
+    atOnce.hint(YAMATA_TUNING_DEFAULTS),
+    'Default: 500 (4–1,000). Every piece gets checked either way; a higher number is done sooner. Once you press play it drops to 4, so your film goes first.',
+  );
+});
+
+test('the connections in the Forewatch line are the ones the Reactor says playback has, and none is made up', () => {
+  const says = (reactor?: object) =>
+    playbackConnections({ ok: true, state: 'Running, built in', backend: 'kaiju', reactor: reactor as never });
+  assert.equal(playbackConnections(null), undefined, 'still looking');
+  assert.equal(says({ configured: true, open: 0, plan: 100, playback: 50 }), 50);
+  assert.equal(says({ configured: true, open: 0, plan: 4, playback: 3 }), 3);
+  assert.equal(says(undefined), null, 'not running');
+  assert.equal(says({ configured: true, open: 0, plan: 100 }), null, 'an older Reactor');
+  assert.equal(says({ configured: true, open: 0, plan: 100, playback: 0 }), null, 'an older Reactor, through the server');
+  // It says 50 while no provider can be asked.
+  assert.equal(says({ configured: false, open: 0, plan: 0, playback: 50 }), null);
+  assert.equal(says({ configured: true, open: 0, plan: 20, playback: 50 }), null);
+});
+
+test('with Forewatch off its numbers are not asked for or saved, and what was typed is kept for when it is on again', () => {
+  const typed = { ...toYamataTuningDraft({}), check_ahead: false, check_ahead_inflight: '9999', big_hole_pieces: '7', piece_inflight: '6' };
+  const off = validateYamataTuningDraft(typed);
+  assert.deepEqual(off.errors, {}, 'no refusal for a number nobody sees');
+  assert.equal(off.parsed?.check_ahead, false);
+  assert.ok(!('check_ahead_inflight' in off.parsed!) && !('big_hole_pieces' in off.parsed!), 'left out, so the saved ones stay');
+  assert.equal(off.parsed?.stat_inflight, 10, 'the piece checks stay in sight, for the Egress check, and are saved');
+  assert.match(validateYamataTuningDraft({ ...typed, stat_inflight: '101' }).errors.stat_inflight ?? '', /between 1 and 100/);
+  assert.match(validateYamataTuningDraft({ ...typed, check_ahead: true }).errors.check_ahead_inflight ?? '', /between 4 and 1000/);
+
+  // After the save: the saved numbers, and the ones out of sight as they were typed.
+  const saved = { ...YAMATA_TUNING_DEFAULTS, check_ahead: false, piece_inflight: 6 };
+  assert.deepEqual(redraftYamataTuning(typed, saved), typed);
+  // On again (a reset): all as saved.
+  assert.deepEqual(redraftYamataTuning(typed, YAMATA_TUNING_DEFAULTS), toYamataTuningDraft(YAMATA_TUNING_DEFAULTS));
+  assert.deepEqual(redraftYamataTuning(null, saved), toYamataTuningDraft(saved));
 });
 
 test('the form shows no number of a first step, and says the time limit is for the whole check', () => {
@@ -189,6 +245,7 @@ test('GET /api/usenet/reactor names the Reactor and its health, and the rail tur
   await withRoutes({ ...REACTOR, ok: true, message: 'ready', reactor: { configured: true, open: 8, busy: 2, plan: 20, playback: 12, playing: 1, loginError: '' } }, async call => {
     const engine = await call('GET', '/api/usenet/reactor');
     assert.equal(isYamataReactorBackend(engine), true);
+    assert.equal(playbackConnections(engine), 12);
     const rail = deriveYamataReactorRailView({ engine });
     assert.deepEqual([rail.tone, rail.state], ['ok', 'Running, built in']);
     assert.deepEqual(rail.metrics, [{ label: 'Connections', value: '8 / 20 (2 busy)' }, { label: 'Playing', value: '1' }]);

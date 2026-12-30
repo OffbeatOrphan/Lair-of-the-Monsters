@@ -11,6 +11,8 @@ export interface YamataReactorHealthView {
   open: number;
   busy?: number;
   plan?: number;
+  /** How many of the plan's connections playback may use. Left out by a Reactor that does not say. */
+  playback?: number;
   playing?: number;
   copies?: number;
   loginError?: string;
@@ -54,6 +56,8 @@ export interface YamataTuningGroupSpec {
   id: string;
   title: string;
   note?: string;
+  /** The group's switch. While it is off, the fields it `hides` are neither shown nor saved. */
+  onOff?: { key: 'check_ahead'; label: string; note: string; hides: readonly YamataTuningNumericKey[] };
   fields: readonly YamataNumericFieldSpec[];
 }
 
@@ -89,6 +93,9 @@ export const YAMATA_TUNING_DEFAULTS: Readonly<YamataTuningSettings> = Object.fre
   big_hole_pieces: 5,
 });
 
+/** A number as the page writes it: 1,000. */
+export const count = (n: number) => n.toLocaleString('en-US');
+
 export const YAMATA_TUNING_GROUPS: readonly YamataTuningGroupSpec[] = [
   {
     id: 'connections',
@@ -104,24 +111,46 @@ export const YAMATA_TUNING_GROUPS: readonly YamataTuningGroupSpec[] = [
         max: 20,
         step: 1,
       },
+    ],
+  },
+  {
+    id: 'forewatch',
+    title: 'Forewatch',
+    onOff: {
+      key: 'check_ahead',
+      label: 'Forewatch',
+      note: "Ambush gets a film ready. Forewatch then checks the rest of it in the background, so it doesn't stop halfway. It goes on while you watch.",
+      hides: ['check_ahead_inflight', 'big_hole_pieces'],
+    },
+    fields: [
+      {
+        key: 'check_ahead_inflight',
+        label: 'Pieces to check at once before you press play',
+        hint: (d) =>
+          `Default: ${count(d.check_ahead_inflight)} (4–1,000). Every piece gets checked either way; a higher number is done sooner. Once you press play it drops to 4, so your film goes first.`,
+        integer: true,
+        min: 4,
+        max: 1000,
+        step: 1,
+      },
       {
         key: 'stat_inflight',
         label: 'Piece checks per connection',
         hint: (d) =>
-          `Default: ${d.stat_inflight} (1–100). Checks whether a piece is there, asked at a time on each connection. Higher checks a release sooner on distant providers; lower is gentler on stricter providers.`,
+          `Default: ${d.stat_inflight} (1–100). Checks whether a piece is there, asked at a time on each connection. Higher checks a release sooner on distant providers; lower is gentler on stricter providers. The Egress check uses it too.`,
         integer: true,
         min: 1,
         max: 100,
         step: 1,
       },
       {
-        key: 'check_ahead_inflight',
-        label: 'Check ahead before you press play',
+        key: 'big_hole_pieces',
+        label: 'Big hole threshold (pieces)',
         hint: (d) =>
-          `Default: ${d.check_ahead_inflight} (4–1000). How many pieces of the copy that would play are checked at a time before you press play. Never more than your connections carry: 100 connections with 10 piece checks each allow 500, as half of them are for this. Higher finds missing pieces sooner; lower is gentler on your provider. While you watch it is always 4.`,
+          `Default: ${d.big_hole_pieces} (1–100). This many missing pieces in a row count as a big hole. Higher lets larger gaps pass; lower gives up on a copy sooner.`,
         integer: true,
-        min: 4,
-        max: 1000,
+        min: 1,
+        max: 100,
         step: 1,
       },
     ],
@@ -166,22 +195,6 @@ export const YAMATA_TUNING_GROUPS: readonly YamataTuningGroupSpec[] = [
         min: 0.1,
         max: 10,
         step: 0.1,
-      },
-    ],
-  },
-  {
-    id: 'check-ahead',
-    title: 'During playback',
-    fields: [
-      {
-        key: 'big_hole_pieces',
-        label: 'Big hole threshold (pieces)',
-        hint: (d) =>
-          `Default: ${d.big_hole_pieces} (1–100). Consecutive missing pieces counted as a big hole while checking ahead. Higher ignores larger gaps; lower flags a copy as broken after fewer missing pieces.`,
-        integer: true,
-        min: 1,
-        max: 100,
-        step: 1,
       },
     ],
   },
@@ -272,18 +285,42 @@ export function toYamataTuningDraft(settings: Partial<YamataTuningSettings>): Ya
   };
 }
 
+/** A group's fields that the form shows now. */
+export const fieldsShown = ({ onOff, fields }: YamataTuningGroupSpec, draft: YamataTuningDraft) =>
+  !onOff || draft[onOff.key] ? fields : fields.filter((field) => !onOff.hides.includes(field.key));
+
+const shownFields = (draft: YamataTuningDraft) => YAMATA_TUNING_GROUPS.flatMap((group) => fieldsShown(group, draft));
+
+/** The form's fields for newly saved settings. A number out of sight, before and after, stays as it was typed. */
+export function redraftYamataTuning(before: YamataTuningDraft | null, settings: YamataTuningSettings): YamataTuningDraft {
+  const after = toYamataTuningDraft(settings);
+  if (!before) return after;
+  const seen = new Set([...shownFields(before), ...shownFields(after)].map((field) => field.key));
+  for (const { key } of ALL_YAMATA_NUMERIC_FIELDS) if (!seen.has(key)) after[key] = before[key];
+  return after;
+}
+
+/** What a save sends: the numbers shown, and the switch. One out of sight is left out, so what is saved stays. */
 export function validateYamataTuningDraft(draft: YamataTuningDraft): {
-  parsed?: YamataTuningSettings;
+  parsed?: Partial<YamataTuningSettings>;
   errors: YamataTuningFieldErrors;
 } {
-  const { numbers, errors } = parseNumbers(ALL_YAMATA_NUMERIC_FIELDS, draft);
+  const { numbers, errors } = parseNumbers(shownFields(draft), draft);
 
   if (Object.keys(errors).length > 0) return { errors };
 
-  return {
-    errors,
-    parsed: { ...(numbers as Record<YamataTuningNumericKey, number>), check_ahead: draft.check_ahead },
-  };
+  return { errors, parsed: { ...numbers, check_ahead: draft.check_ahead } };
+}
+
+/**
+ * How many connections playback has, as the Reactor says it; the page never works it out. Undefined while the look is
+ * under way; null when it does not say (an older Reactor, or none running), and when it says the 50 it gives while no
+ * provider can be asked: there is none, or the plan is smaller.
+ */
+export function playbackConnections(engine: UsenetEngineStatus | null): number | null | undefined {
+  if (engine === null) return undefined;
+  const { configured, playback, plan } = engine.reactor ?? {};
+  return configured && playback && playback <= (plan ?? 0) ? playback : null;
 }
 
 function reactorMetricsOf(reactor?: YamataReactorHealthView): YamataReactorMetric[] {

@@ -175,6 +175,18 @@ class HuntTest(Base):
         self.assertEqual((by_key['gate_threshold']['value'], by_key['gate_threshold']['default']), (900, 750))
         self.assertNotIn('send_threshold', by_key)  # gone since 0.9.6; a saved one is ignored
 
+    def test_forewatch_has_one_name_on_the_page_in_the_servers_messages_and_on_the_live_check_page(self):
+        def read(path):
+            with open(os.path.join(REPO, path), encoding='utf-8') as f:
+                return f.read()
+        labels = {key: label for key, label, _default in livefeed.DISTRIBUTOR_SETTINGS}
+        self.assertEqual(labels['check_ahead'], 'Forewatch')
+        for key in ('check_ahead', 'check_ahead_inflight', 'big_hole_pieces'):
+            self.assertIn(f"{key}: '{labels[key]}'", read('src/config/distributorSettings.ts'))
+            self.assertIn(f"'{labels[key]}'", read('ui/src/app/usenet/yamataReactorModel.ts'))
+            self.assertIn(f'"key": "{key}", "label": "{labels[key]}"', read('tools/brain/livepage/fake_check.py'))
+        self.assertEqual(next(f['name'] for f in livefeed.FEATURES_040 if f['id'] == 'check_ahead'), 'Forewatch')
+
 
 HEAD = '  sl  local_address rem_address   st\n'
 
