@@ -85,7 +85,7 @@ fn priority(spec: &ProviderSpec) -> u32 {
 const LEFT_TO_A_PRESS: usize = 12;
 
 /// How many connections of a plan work nobody waits for may use, counted as its pool does: without the places a plan keeps
-/// free. NOT DECIDED (#1429): a plan too small for [`LEFT_TO_A_PRESS`] and as many for that work leaves a press one.
+/// free. A plan too small for [`LEFT_TO_A_PRESS`] and as many for that work leaves a press one.
 const fn background_of(plan: usize) -> usize {
     let but_one = background_most(plan);
     let rest = (but_one + 1).saturating_sub(LEFT_TO_A_PRESS);
