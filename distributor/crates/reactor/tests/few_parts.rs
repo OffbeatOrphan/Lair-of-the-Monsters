@@ -798,6 +798,25 @@ async fn a_prepare_that_reads_a_mislaid_part_itself_reads_them_all() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_start_that_runs_through_small_parts_has_each_piece_downloaded_once() {
+    const EACH: usize = 100_000;
+    let p = Program::start().await;
+    for kind in KINDS {
+        let key = format!("{kind:?}");
+        let film = matroska(EACH * 10 - EACH / 2, true);
+        let (files, edges) = kind.post(&film, &|_| EACH);
+        let (id, opened) = p.opens(&key, &files, 40_000).await;
+        assert_eq!(opened, BTreeSet::from([0, 1, 2, 9]), "{key}");
+        for part in opened {
+            for piece in 0..EACH.div_ceil(40_000) {
+                let piece = format!("{}{piece}@x", article(&key, part));
+                assert!(p.provider.asks("BODY", &piece) < 2, "{piece} came twice");
+            }
+        }
+        p.plays_around(&key, &id, &film, edges.into_iter()).await;
+    }
+}
+#[tokio::test(flavor = "multi_thread")]
 async fn a_part_that_is_gone_is_found_before_the_film_plays() {
     let p = Program::start().await;
     for kind in KINDS {
