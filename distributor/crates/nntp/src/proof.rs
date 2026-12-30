@@ -109,6 +109,11 @@ impl Proofs {
         self.wanted > 0
     }
 
+    /// Connections were let go of: of those that died, no more are replaced than until there are `most`.
+    pub(crate) fn want_at_most(&mut self, most: usize) {
+        self.wanted = self.wanted.min(most);
+    }
+
     /// No new connection can be made either.
     pub(crate) fn unreachable(&mut self, host: &str) {
         let connections = std::mem::take(&mut self.died);
@@ -180,9 +185,7 @@ impl State {
             let Some(at) = self.workers.iter().rposition(unused) else {
                 return;
             };
-            self.workers.remove(at);
-            // The provider may count it a while longer: its refusal then pauses nobody.
-            self.begin_recovery(1, crate::sim::Instant::now());
+            self.let_go(at);
         }
     }
 

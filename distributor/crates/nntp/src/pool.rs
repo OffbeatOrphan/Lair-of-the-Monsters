@@ -303,8 +303,6 @@ pub(crate) struct State {
     recovery: Option<Recovery>,
     /// Which connections answered, and which died.
     pub(crate) proofs: Proofs,
-    /// Of those that died, no more are replaced than until so many are open: the rest was let go of (`trim.rs`).
-    pub(crate) replace_most: Option<usize>,
 }
 
 /// After a diagnostic closes sockets, the provider may still count them for a while.
@@ -1785,7 +1783,7 @@ impl Pool {
     pub(crate) async fn replace_dead(&self) {
         let wanted = {
             let mut state = self.lock();
-            let wanted = state.wanted_after_trim();
+            let wanted = state.wanted();
             state.give_back(self.config.max_connections);
             wanted
         };

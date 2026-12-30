@@ -89,7 +89,8 @@ What differs from upstream, all of it:
     `Pool` has `playback_most`: at that many connections `worker_with_budget` opens none for a film's request that no
     reader waits for (`Pool::makes_do`). It shares one that delivers, or waits in line when all are silent.
     A reader that has to make do at a start shares one at once.
-    `State` has `replace_most`: `Pool::replace_dead` does not bring back what was let go of.
+    What is let go of may be refused for a while when it is opened again, and that pauses nobody (`State::let_go`), nor
+    does `Pool::replace_dead` bring it back (`Proofs::want_at_most`).
   - `src/client.rs`: `Client::let_go_of_spare` closes connections without work down to a number. The reactor calls it after
     the last Prepare. `Client::prewarm` splits what it is asked for over the providers of a level without opening more in
     total (`trim::shares`); it rounded up for each. `provider_stream_body_ramping` and the new `film_stat` mark a request
