@@ -91,8 +91,8 @@ export const WALK_MAX_GRABS = 30;
 export const SHORT_BY = 0.05;
 
 /**
- * The Walk's limits on asking indexers, one set per Walk: The Play entry's Walk keeps
- * one, and so does a clicked list entry's walk-on across the requests of its play. Only a grab is limited: a
+ * The Walk's limits on asking indexers, one set per Walk, or per showing when a
+ * clicked entry's own grab counts in them too (`limits`). Only a grab is limited: a
  * Source that needs none (a library hit, a Source remembered ready) is never held back by them.
  */
 export class WalkLimits {
@@ -161,7 +161,9 @@ export type WalkEvent =
   | { type: 'joined'; indexes: readonly number[] }
   /** The list is whole: no more Sources will come (the slower indexers', or the backups', have joined it). */
   | { type: 'closed' }
-  | { type: 'stop' };
+  /** The hunt ends: nothing more is started, and the copy being prepared is cancelled. `finish` (the player left): that
+   *  copy finishes instead, and settles the hunt for the next showing. */
+  | { type: 'stop'; finish?: boolean };
 
 export type WalkEnd = 'ran-out' | 'ceiling' | 'stopped';
 
@@ -215,6 +217,8 @@ export interface WalkOptions {
   isListedLast?: (index: number) => boolean;
   /** The title's backup indexers were not needed: asked once, when no sure Source is left. */
   backups?: boolean;
+  /** The showing's limits, which a clicked entry's own grab counts in too. None: the Walk's own. */
+  limits?: WalkLimits;
   /** The title's length on TMDB in seconds (a film's, or the episode's own): a Source clearly shorter goes last.
    *  None: no length check. */
   length?: number;
@@ -256,9 +260,11 @@ export class Walk {
   private readonly deferred: number[] = [];
   /** Cleaned-up release keys whose check blocked them in this hunt. */
   private readonly deadReleases = new Set<string>();
-  private readonly limits = new WalkLimits();
+  private readonly limits: WalkLimits;
   private played: number | null = null;
   private ended: WalkEnd | null = null;
+  /** The player left while a copy was being prepared: only that copy is still waited for. */
+  private leaving = false;
   private size: number;
   private open: boolean;
   private backupsLeft: boolean;
@@ -266,6 +272,7 @@ export class Walk {
 
   constructor(private readonly opts: WalkOptions) {
     this.size = opts.size;
+    this.limits = opts.limits ?? new WalkLimits();
     this.open = opts.open === true;
     this.backupsLeft = opts.backups === true;
     this.hits = new Map(opts.hits);
@@ -283,8 +290,9 @@ export class Walk {
 
   on(event: WalkEvent): WalkDecision[] {
     const out: WalkDecision[] = [];
-    if (this.ended === 'stopped') return out;
+    if (this.ended === 'stopped') { this.markLate(event, out); return out; }
     if (event.type === 'stop') {
+      if (event.finish && this.members.some(m => m.prepare === 'preparing')) { this.leaving = true; return out; }
       for (const m of this.members) {
         if (m.prepare === 'preparing') { m.prepare = 'cancelled'; out.push({ type: 'cancel', index: m.index }); }
       }
@@ -292,6 +300,7 @@ export class Walk {
       this.ended = 'stopped';
       return out;
     }
+    if (this.leaving && ['more', 'closed', 'joined', 'grabbed', 'madeSure'].includes(event.type)) return out;
     if (event.type === 'more' || event.type === 'closed') {
       if (event.type === 'more') this.insert(event.at, event.count);
       else this.open = false;
@@ -362,6 +371,13 @@ export class Walk {
     return out;
   }
 
+  /** A Source that fails for its own reason after the hunt was stopped is as bad as one that failed before. */
+  private markLate(event: WalkEvent, out: WalkDecision[]): void {
+    if (event.type === 'grabFailed' && event.badSource && !event.linkGone) out.push({ type: 'markDead', index: event.index, cause: 'grab' });
+    if (event.type === 'checked' && event.verdict === 'blocked' && !event.left) out.push({ type: 'markDead', index: event.index, cause: event.episodeOnly ? 'check-episode' : 'check' });
+    if (event.type === 'prepareFailed' && event.badSource && !event.left) out.push({ type: 'markDead', index: event.index, cause: 'prepare' });
+  }
+
   /** It failed for no fault of the Release's: grabbed again when one of the indexers `left` has not refused. */
   private failedAlone(m: WalkMember, left: readonly string[]): void {
     m.ownFaults = true;
@@ -372,6 +388,7 @@ export class Walk {
   get done(): boolean {
     if (this.ended === 'stopped') return true;
     if (this.played === null && this.ended === null) return false;
+    if (this.leaving) return true; // the grabs and checks cut off as the player left give no answer
     return !this.members.some(m => m.grab === 'grabbing' || m.check === 'checking' || m.prepare === 'preparing');
   }
 
@@ -410,6 +427,12 @@ export class Walk {
 
   private advance(out: WalkDecision[]): void {
     if (this.settled()) return;
+    if (this.leaving) {
+      if (this.members.some(m => m.prepare === 'preparing')) return;
+      this.ended = 'stopped';
+      out.push({ type: 'settleNone', end: 'stopped' });
+      return;
+    }
     this.unpark(out);
     if (this.settled()) return;
     this.findShort(out);
