@@ -1800,9 +1800,11 @@ impl Search<'_> {
         // Only the parts that the video lies in are held against what was worked out. One before it that is of another
         // length would put the video elsewhere, unseen: so it has to be the only file, and to begin in the first part.
         let first = volumes[0].laid(|l| l.size).unwrap_or(0);
-        let alone = entries.len() == 1
-            && (entries[0].data.as_ref()).is_none_or(|data| data.start < first);
-        if !alone && volumes.iter().any(|v| v.place().is_some()) {
+        let alone =
+            entries.len() == 1 && (entries[0].data.as_ref()).is_none_or(|data| data.start < first);
+        // A locked one is read whole as a locked RAR is.
+        let locked = opened || entries.iter().any(|e| e.encrypted);
+        if (!alone || locked) && volumes.iter().any(|v| v.place().is_some()) {
             return self.seven_whole(volumes).await;
         }
         let sizes: Vec<_> = entries.iter().map(|e| (e.name.as_str(), e.size)).collect();
