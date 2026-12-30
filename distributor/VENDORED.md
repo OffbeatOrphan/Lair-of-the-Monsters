@@ -111,7 +111,8 @@ What differs from upstream, all of it:
     fewest taken, not the fewest requests. `effective_admission`, `Request::command` are `pub(crate)`. `dispatch` puts no
     more STATs in a connection's line than it carries at once: the others wait for a turn (`Taken::wait_turn`), so that a
     BODY is not behind all that dead connections left unanswered. `Request::let_go` ends the turn; for that
-    `Ticket::load` lost its underscore.
+    `Ticket::load` lost its underscore. It is dropped before the ticket's permits: the request that gets one of them picks
+    its connection at once, and found the one with the free place still full.
   - `src/client.rs`, `src/client/checks.rs`, `src/client/diagnostic.rs`: a connection's worth of the budget is
     `Room::places`.
 - `crates/stream/src/lib.rs`: `start_prewarm` opens at most `client.playback_most()` ahead of need.
