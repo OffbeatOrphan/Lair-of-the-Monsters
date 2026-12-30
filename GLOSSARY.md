@@ -56,7 +56,7 @@ The release notes' name for **Kaiju Search**.
 The app's name for **Try it**: setup's step 4, "Poke the Beast and install", and the mark on its showings on the Status page.
 
 **Field Notes**:
-The app's name for the **Detailed log**: the Status page's switch.
+At the Hub, the app's name for the **Detailed log**: the Status page's switch. In Orochi Player, the player's own log, always on and only on its computer: one line for every showing, and the last events before it when something went wrong; no address or key in it.
 
 **Yamata Reactor**:
 The app's and the release notes' name for the **Distributor**: the Playback page's section of its settings.
