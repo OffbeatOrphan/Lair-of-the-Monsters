@@ -1,5 +1,6 @@
 //! The gate: how many pieces are found before a film is let out.
 
+use std::ops::Range;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::time::Duration;
 
@@ -45,16 +46,76 @@ fn questions_at_once(config: &Config) -> usize {
     on_all_connections(config, config.settings.stat_inflight)
 }
 
-/// `count` of the pieces spread evenly, the first and the last among them; all when there are no more than that.
-pub fn pick_sample<T: Clone>(pieces: &[T], count: usize) -> Vec<T> {
-    let n = pieces.len();
-    if count >= n || count < 2 {
-        return pieces.to_vec();
-    }
-    let gaps = count - 1;
+/// The first pieces of a post that are all asked for.
+const OPENING: usize = 100;
+
+/// `count` of the items, spread evenly; all when there are no more than that.
+fn evenly(items: &[usize], count: usize) -> Vec<usize> {
+    let (n, count) = (items.len(), count.min(items.len()));
     (0..count)
-        .map(|i| pieces[(2 * i * (n - 1) + gaps) / (2 * gaps)].clone())
+        .map(|i| items[(2 * i + 1) * n / (2 * count)])
         .collect()
+}
+
+/// The same items in an order that reaches everywhere from the start: every 2nd comes before those between, every 4th
+/// before those, and so on.
+fn scattered(items: &[usize]) -> impl Iterator<Item = usize> {
+    let mut order: Vec<usize> = (0..items.len()).collect();
+    order.sort_unstable_by_key(|i| i.reverse_bits());
+    order.into_iter().map(|i| items[i])
+}
+
+/// The places of the pieces to ask for, `threshold` for each episode and none twice, in the order of asking: the opening,
+/// the very end, one of every part, and the rest spread evenly. `parts`: where each file of the video lies among the
+/// pieces, one after the other.
+fn aim(parts: &[Range<usize>], threshold: usize, episodes: usize) -> Vec<usize> {
+    let pieces = parts.last().map_or(0, |last| last.end);
+    let count = threshold.saturating_mul(episodes).min(pieces);
+    if count == 0 {
+        return Vec::new();
+    }
+    let end = pieces - 1;
+    // The end is the last part's piece, the opening that of the parts it reaches. A part's first piece holds its header.
+    let starts: Vec<usize> = parts
+        .iter()
+        .filter(|part| !part.is_empty() && part.end <= end)
+        .map(|part| part.start)
+        .collect();
+    let beyond = |opening: usize| &starts[starts.partition_point(|start| *start < opening)..];
+    // A piece of every part comes before a full opening. With more parts than pieces some are left out anyway.
+    let opening = if starts.len() < count {
+        let fits = |opening: &usize| {
+            opening + beyond(*opening).len() + usize::from(*opening <= end) <= count
+        };
+        (0..=OPENING.min(pieces)).rev().find(fits).unwrap_or(0)
+    } else {
+        OPENING.min(count - 1)
+    };
+    let mut aimed: Vec<usize> = (0..opening).collect();
+    if opening <= end {
+        aimed.push(end);
+    }
+    aimed.extend(scattered(&evenly(beyond(opening), count - aimed.len())));
+
+    let mut chosen = vec![false; pieces];
+    for at in &aimed {
+        chosen[*at] = true;
+    }
+    // Where an episode begins is not known: each has an equal stretch of the post, and the same share of the pieces.
+    let episodes = episodes.min(pieces);
+    let share = |of: usize, episode: usize| of * episode / episodes;
+    let mut rest = Vec::new();
+    for episode in 0..episodes {
+        let stretch = share(pieces, episode)..share(pieces, episode + 1);
+        let its = share(count, episode + 1) - share(count, episode);
+        let free: Vec<usize> = stretch.clone().filter(|at| !chosen[*at]).collect();
+        let had = stretch.len() - free.len();
+        rest.extend(evenly(&free, its.saturating_sub(had)));
+    }
+    // Less is left when a stretch has more parts than its share.
+    let rest = evenly(&rest, count - aimed.len());
+    aimed.extend(scattered(&rest));
+    aimed
 }
 
 pub struct Gate<'a> {
@@ -96,11 +157,13 @@ impl Gate<'_> {
     }
 
     /// Asks for `gate_threshold` of the pieces for each episode the post holds, all in one run: no answer is waited for
-    /// before the next piece is asked for. `found` hears of each piece with the count so far. Who waits gives up a copy
-    /// whose pieces are not all found within `slow_copy_sec`.
+    /// before the next piece is asked for. `parts` says where each file of the video lies among the pieces. `found` hears
+    /// of each piece with the count so far. Who waits gives up a copy whose pieces are not all found within
+    /// `slow_copy_sec`.
     pub async fn check(
         &self,
         pieces: &[&str],
+        parts: &[Range<usize>],
         episodes: usize,
         mut found: impl FnMut(usize),
     ) -> Result<(), ApiError> {
@@ -108,15 +171,15 @@ impl Gate<'_> {
         self.running.fetch_add(1, Relaxed);
         let _counted = Counted(self.running);
         let share = questions_at_once(self.config);
-        let mut next = pick_sample(pieces, set.gate_threshold.saturating_mul(episodes)).into_iter();
+        let mut next = aim(parts, set.gate_threshold, episodes).into_iter();
         let mut asked = FuturesUnordered::new();
         let mut yes = 0;
         let slow = tokio::time::sleep(Duration::from_secs_f64(set.slow_copy_sec));
         tokio::pin!(slow);
         loop {
             while asked.len() < (share / self.running.load(Relaxed).max(1)).max(1) {
-                let Some(id) = next.next() else { break };
-                asked.push(self.ask(id));
+                let Some(at) = next.next() else { break };
+                asked.push(self.ask(pieces[at]));
             }
             let said = tokio::select! {
                 biased;

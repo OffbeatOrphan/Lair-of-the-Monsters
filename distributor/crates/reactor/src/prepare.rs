@@ -1579,12 +1579,14 @@ async fn prepare(
         ..search
     };
     let mut seen = HashSet::new();
-    let pieces: Vec<&str> = target
-        .files
-        .iter()
-        .flat_map(|f| f.segments.iter().map(|s| s.id.as_str()))
-        .filter(|id| seen.insert(*id))
-        .collect();
+    let mut pieces: Vec<&str> = Vec::new();
+    let mut parts = Vec::with_capacity(target.files.len());
+    for file in &target.files {
+        let from = pieces.len();
+        let ids = file.segments.iter().map(|s| s.id.as_str());
+        pieces.extend(ids.filter(|id| seen.insert(*id)));
+        parts.push(from..pieces.len());
+    }
     if pieces.is_empty() {
         return Err(bad("bad_nzb", "the NZB lists no article of the video"));
     }
@@ -1614,7 +1616,7 @@ async fn prepare(
     let gated = async {
         let mut yes = 0;
         let said = gate
-            .check(&pieces, episodes, |count| {
+            .check(&pieces, &parts, episodes, |count| {
                 yes = count;
                 app.live.update(&file_id, |row| row.checked = count);
             })
