@@ -1,6 +1,6 @@
 # Brain tools
 
-Scripts for checks on Brain (the owner's server), first written for the 1338 Brain check (2026-11-09). Every rule (the owner's go, the test copies, indexers, connection caps, and the rest) is in **[docs/rules.md](docs/rules.md)**, its one home; the steps are in **[RUNBOOK.md](RUNBOOK.md)**.
+Scripts for checks on the ThinkPad (the owner's server), first written for the check on port 1338 (2026-11-09). Every rule (the owner's go, the test copies, indexers, connection caps, and the rest) is in **[docs/rules.md](docs/rules.md)**, its one home; the steps are in **[RUNBOOK.md](RUNBOOK.md)**.
 
 Run them with `python3 -I` from the repo root: a check's log ends with the exit code the runbook's command line appends, and is watched through the runbook's one filter.
 
