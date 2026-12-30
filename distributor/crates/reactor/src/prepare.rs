@@ -20,9 +20,10 @@ use infinidysk_core::crypt::Crypt;
 use infinidysk_core::{
     ByteRange, FileMeta, FilePart, MultipartFile, NzbFile as WholeFile, Segment, Segments,
 };
-use infinidysk_nntp::Body;
+use infinidysk_nntp::{Body, PLAYBACK_MOST};
 use serde_json::json;
 use sha2::{Digest, Sha256};
+use tokio::runtime::Handle;
 use tokio::sync::OnceCell;
 use tokio_util::sync::CancellationToken;
 
@@ -56,22 +57,67 @@ const HELD_ARTICLES: usize = 8;
 /// Where a disc image says that it is one.
 const DISC_MARK: usize = (32 << 10) + 1;
 
+/// So many connections stay open after a Prepare: enough for the film's start, which most often comes next.
+const SPARE: usize = 12;
+/// A Prepare that comes this soon after the last one finds all of its connections open.
+const PAUSE: Duration = Duration::from_secs(1);
+
 /// The jobs under way.
 #[derive(Default)]
 pub struct Prepares {
-    jobs: Mutex<HashMap<String, CancellationToken>>,
+    jobs: Mutex<Jobs>,
     gates: AtomicUsize,
 }
 
+#[derive(Default)]
+struct Jobs {
+    under_way: HashMap<String, CancellationToken>,
+    /// How many ever began.
+    begun: u64,
+}
+
 struct Job<'a> {
-    prepares: &'a Prepares,
+    app: &'a AppState,
     id: String,
     cancelled: CancellationToken,
 }
 
 impl Drop for Job<'_> {
     fn drop(&mut self) {
-        self.prepares.jobs().remove(&self.id);
+        let mut jobs = self.app.prepares.jobs();
+        jobs.under_way.remove(&self.id);
+        let last = jobs.under_way.is_empty().then_some(jobs.begun);
+        drop(jobs);
+        // Without a runtime the program is stopping.
+        if let (Some(begun), Ok(runtime)) = (last, Handle::try_current()) {
+            runtime.spawn(let_go_of_spare(self.app.clone(), begun));
+        }
+    }
+}
+
+/// Gives back the connections the Prepares opened for themselves, once the last one is over and no other began since.
+async fn let_go_of_spare(app: AppState, begun: u64) {
+    loop {
+        tokio::select! {
+            () = app.stop.cancelled() => return,
+            () = tokio::time::sleep(PAUSE) => {}
+        }
+        // No Prepare begins while this is held.
+        let jobs = app.prepares.jobs();
+        if jobs.begun != begun {
+            return; // that one sees to it
+        }
+        let keep = if app.streams.is_playing() {
+            PLAYBACK_MOST
+        } else {
+            SPARE
+        };
+        let over = app.usenet.client().let_go_of_spare(keep);
+        drop(jobs);
+        if over == 0 {
+            return;
+        }
+        // The rest is still at work: on what a cancelled Prepare had asked for, or for a film.
     }
 }
 
@@ -85,23 +131,26 @@ impl Prepares {
     #[allow(clippy::unused_async, reason = "the shared state awaits it")]
     pub async fn configure(&self, _config: &Config) {}
 
-    fn jobs(&self) -> MutexGuard<'_, HashMap<String, CancellationToken>> {
+    fn jobs(&self) -> MutexGuard<'_, Jobs> {
         self.jobs.lock().unwrap_or_else(PoisonError::into_inner)
     }
+}
 
-    fn begin(&self, id: &str, most: Option<usize>) -> Result<Job<'_>, ApiError> {
-        let mut jobs = self.jobs();
-        if jobs.contains_key(id) {
+impl<'a> Job<'a> {
+    fn begin(app: &'a AppState, id: &str, most: Option<usize>) -> Result<Self, ApiError> {
+        let mut jobs = app.prepares.jobs();
+        if jobs.under_way.contains_key(id) {
             return Err(ApiError::bad_request("a job with this jobId is under way"));
         }
-        if most.is_some_and(|most| jobs.len() >= most) {
+        if most.is_some_and(|most| jobs.under_way.len() >= most) {
             return Err(ApiError::busy());
         }
         let cancelled = CancellationToken::new();
-        jobs.insert(id.to_owned(), cancelled.clone());
+        jobs.under_way.insert(id.to_owned(), cancelled.clone());
+        jobs.begun += 1;
         drop(jobs);
-        Ok(Job {
-            prepares: self,
+        Ok(Self {
+            app,
             id: id.to_owned(),
             cancelled,
         })
@@ -139,9 +188,7 @@ pub async fn post_prepare(
             "no provider is set",
         ));
     }
-    let job = app
-        .prepares
-        .begin(&asked.job_id, config.limits.max_prepares)?;
+    let job = Job::begin(&app, &asked.job_id, config.limits.max_prepares)?;
     let most = if asked.lane == Lane::Blocking {
         MOST_WAITED
     } else {
@@ -162,7 +209,7 @@ pub async fn post_prepare(
 
 /// `DELETE /v1/jobs/{id}`
 pub async fn delete_job(State(app): State<AppState>, Path(id): Path<String>) -> Response {
-    let job = app.prepares.jobs().get(&id).cloned();
+    let job = app.prepares.jobs().under_way.get(&id).cloned();
     job.map_or_else(
         || ApiError::new(StatusCode::NOT_FOUND, "unknown_job", "no such job").into_response(),
         |job| {

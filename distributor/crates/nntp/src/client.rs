@@ -883,13 +883,31 @@ impl Client {
             .filter(|e| e.provider.priority == level)
             .map(|e| &e.provider.pool)
             .collect();
-        let total: usize = pools.iter().map(|p| p.max_connections()).sum();
-        join_all(
-            pools
-                .iter()
-                .map(|p| p.prewarm((connections * p.max_connections()).div_ceil(total.max(1)))),
-        )
-        .await;
+        let plans: Vec<_> = pools.iter().map(|p| p.max_connections()).collect();
+        let shares = crate::trim::shares(&plans, connections);
+        join_all(pools.iter().zip(shares).map(|(p, n)| p.prewarm(n))).await;
+    }
+
+    /// Closes connections without work until `keep` are open on each priority level, for all its providers together.
+    /// Says how many are still too many, for they have work or are being opened. Codename: Kaiju's own (`trim.rs`).
+    pub fn let_go_of_spare(&self, keep: usize) -> usize {
+        let providers = self.snapshot();
+        let mut over = 0;
+        let levels: std::collections::BTreeSet<_> =
+            providers.iter().map(|e| e.provider.priority).collect();
+        for level in levels {
+            let pools = || {
+                let of_level = providers.iter().filter(|e| e.provider.priority == level);
+                of_level.map(|e| &e.provider.pool)
+            };
+            let plans: Vec<_> = pools().map(Pool::max_connections).collect();
+            let shares = crate::trim::shares(&plans, keep);
+            over += pools()
+                .zip(shares)
+                .map(|(pool, keep)| pool.let_go_of_spare(keep))
+                .sum::<usize>();
+        }
+        over
     }
 
     /// Opens new connections in the place of those that died, before anything is asked of them.

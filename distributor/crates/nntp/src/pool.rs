@@ -735,6 +735,10 @@ fn attribution_owner(placement: &Attribution) -> Owner {
 }
 
 impl Worker {
+    pub(crate) fn is_open(&self) -> bool {
+        !self.tx.is_closed()
+    }
+
     /// Lends it to a lease, or with `None` gives it back to production.
     fn place(&mut self, lease: u64, placement: Attribution) {
         self.lease = lease;
@@ -4116,7 +4120,7 @@ impl Pool {
         })
     }
 
-    fn lock(&self) -> MutexGuard<'_, State> {
+    pub(crate) fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }

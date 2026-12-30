@@ -21,6 +21,7 @@ mod stats;
 mod task;
 mod tls;
 mod transport;
+mod trim;
 mod usage;
 mod wall_clock;
 
@@ -57,6 +58,7 @@ pub use stats::{
 pub use task::{TASK_SPAN_TARGET, spawn_named, spawn_named_in, spawn_named_on};
 #[cfg(fuzzing)]
 pub use transport::fuzz_transport;
+pub use trim::PLAYBACK_MOST;
 pub use usage::{RunBudget, Usage};
 
 /// Provider login. `Debug` never prints the password.

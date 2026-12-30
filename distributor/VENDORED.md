@@ -69,6 +69,13 @@ What differs from upstream, all of it:
     `open_with_cancel` wait for the next try, not fail. `open_with_cancel` tells `proofs` how a connect ended, for the log.
     `Pool::replace_dead` is new, and what `proof.rs` needs is `pub(crate)`.
   - `src/client.rs`: `Client::replace_dead`. The reactor calls it every second while a film is open.
+- `crates/nntp/`: how many connections stay open. A provider's plan is one pot for all, and upstream keeps what one job
+  opened until it has had no work for its idle time. All of the change:
+  - `src/trim.rs` is ours. `src/lib.rs`: `mod trim;`, and `PLAYBACK_MOST` is public.
+  - `src/pool.rs`: `Worker::is_open`; `Pool::lock` is `pub(crate)`.
+  - `src/client.rs`: `Client::let_go_of_spare` closes connections without work down to a number. The reactor calls it after
+    the last Prepare. `Client::prewarm` splits what it is asked for over the providers of a level without opening more in
+    total (`trim::shares`); it rounded up for each.
 - `vendor/simd-yenc/`: its `Cargo.lock`, `fuzz/`, `CHANGELOG.md` and `rust-toolchain.toml` are left out.
 - The workspace's own `Cargo.toml` is ours. Its `Cargo.lock` began as upstream's, so shared packages have the versions upstream tests.
 
