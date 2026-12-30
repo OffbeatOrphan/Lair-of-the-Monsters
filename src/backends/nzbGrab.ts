@@ -196,6 +196,8 @@ export async function walkGrab(nzbUrl: string, title: string, logPrefix = '', in
  *  download. It is cut off only when every one that waited for it was stopped. */
 interface SharedGrab { cut: AbortController; waiting: number; done: Promise<void> }
 const underWay = new Map<string, SharedGrab>();
+/** Whether walkGrab would download nothing: the NZB is here, or another's download of it is under way. */
+export const nzbNeedsNoDownload = (nzbUrl: string): boolean => underWay.has(nzbUrl) || getCachedNzbContent(nzbUrl) !== undefined;
 const letGo = (nzbUrl: string, grab: SharedGrab): void => { if (underWay.get(nzbUrl) === grab) underWay.delete(nzbUrl); };
 
 async function grabOnce(nzbUrl: string, title: string, logPrefix: string, indexerName: string | undefined, stop: AbortSignal): Promise<void> {

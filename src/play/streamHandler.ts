@@ -18,7 +18,7 @@ import { logPlayed, logPlayFailed } from '../utils/stepTiming.js';
 import { playedFrom, failedFor } from './searchMemory.js';
 import { pressOf, type PlayRecord, type Press } from '../status/plays.js';
 import { getRegenerationGroup, watchRegenerationGroup } from './regeneration.js';
-import { forgetShowings, healthySource, showingOf, sourceKey, type Showing } from './showing.js';
+import { forgetShowings, healthySource, isWaitedOn, showingOf, sourceKey, type Showing } from './showing.js';
 import { inHuntOrder } from './biomeHunt.js';
 import { NEVER_PLAYS_PATH } from '../addon/playerPaths.js';
 import { backupsOf } from './backupAsk.js';
@@ -27,7 +27,7 @@ import { episodeOf, playContextOfTile, playManifestKey, sessionOfProfile, type P
 import { blockedCheckFailure, claimSession, dropSession, getSessionHunt, getSessionPromise, getSessionBackups, isHealthyCheck, leaveHunt, passByInHunt, playEntryFromCandidates, runBackendCheck, SourceOnlyCheckError, stopHunt, walkFoundNothing } from './playEntry.js';
 import { hasBigHole, preparedAgain } from './playingFile.js';
 import { WALK_MAX_GRABS, type WalkLimits } from './walk.js';
-import { grabRelease, indexersLeft, markSourceAlone, refusedBy, ReleaseGrabError } from './releaseGrab.js';
+import { grabIsFree, grabRelease, indexersLeft, markSourceAlone, refusedBy, ReleaseGrabError } from './releaseGrab.js';
 import { linkedSource } from './streamLinks.js';
 import { parseTilePayload } from './redirectHelpers.js';
 import { serveVideo } from './delivery.js';
@@ -234,7 +234,8 @@ class WalkLimitError extends Error {
 async function grabForWalk(release: PlaySource, walk: WalkLimits | undefined, play: PlayContext | undefined, logPrefix: string): Promise<ReleaseSource> {
   const indexers = sourcesOf(release).map(s => s.indexerName ?? '');
   if (walk && indexers.every(i => walk.skips(i))) throw new WalkLimitError(`${indexers.join(', ')} refused a grab earlier in this Walk: passed by`, false);
-  const turn = walk?.grab() ?? 'grab';
+  // What the hunt downloaded already, or is downloading, is no download of the click's.
+  const turn = !walk || grabIsFree(release, play, i => walk.skips(i)) ? 'grab' : walk.grab();
   if (turn !== 'grab') {
     if (turn === 'ceiling') console.log(`${logPrefix}\u{1F6D1} Walk stopped: ${walk!.grabCount} grabs, the most one Walk makes — ending as if the list had run out`);
     throw new WalkLimitError(`the Walk made its ${WALK_MAX_GRABS} grabs`, true);
@@ -693,6 +694,9 @@ export async function handleStream(
 
   const profileKey = routeKey || playManifestKey(play);
   const takesOver = isPlayEntryActive() && globalConfig.play?.clickedFails !== 'stop';
+  const clickedKey = clicked && sourceKey(clicked);
+  // A title without an ID has no session key: its clicked entry's hunt has one of its own.
+  const huntKey = sessionKey || play?.sessionKey || `${profileKey}:no-id:${regenerationGroupId ?? ''}:${clickedKey ?? ''}`;
   /** The clicked entry's address: the Source in its own list, whatever its self-redirects count. */
   const address = clicked && `${dedupKey(backend, clicked, play, routeKey)}|${regenerationGroupId ?? ''}`;
 
@@ -715,6 +719,8 @@ export async function handleStream(
       // to a fresh prepare via the live videoPathExists gate above.
       giveTo(address!, cached);
       if (verbose) console.log(`📦 Stream dedup hit (delivered ${Math.round((Date.now() - cached.timestamp) / 1000)}s ago)`);
+      // As when the clicked entry's own video arrives: an Ambush of the title ends, unless another press waits on it.
+      if (!isWaitedOn(huntKey)) stopHunt(huntKey);
       logPlayedOnce(req, cached.played, cached.streamData.videoPath, press, play);
       await serveVideo(req, res, cached.streamData);
       return;
@@ -722,9 +728,6 @@ export async function handleStream(
   }
 
   // ── The showing: one hunt, one set of limits, whichever entry was pressed (showing.ts) ──
-  const clickedKey = clicked && sourceKey(clicked);
-  // A title without an ID has no session key: its clicked entry's hunt has one of its own.
-  const huntKey = sessionKey || play?.sessionKey || `${profileKey}:no-id:${regenerationGroupId ?? ''}:${clickedKey ?? ''}`;
   const showing = showingOf(huntKey);
   const request = {};
   showing.opened(request, { fresh, ci, clicked: clickedKey });

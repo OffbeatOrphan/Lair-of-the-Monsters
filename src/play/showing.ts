@@ -103,6 +103,7 @@ export class Showing {
   }
 
   get idle(): boolean { return this.open.size === 0; }
+  get waitedOn(): boolean { return !this.idle || (this.following && Date.now() - this.touchedAt <= FOLLOW_MS); }
 }
 
 const showings = new Map<string, Showing>();
@@ -115,6 +116,12 @@ export function showingOf(key: string): Showing {
   if (!s) showings.set(key, s = new Showing());
   s.touchedAt = now;
   return s;
+}
+
+/** Whether a press waits on this title now: a request of it is open, or its player is following a self-redirect. */
+export function isWaitedOn(key: string): boolean {
+  const s = showings.get(key);
+  return s !== undefined && s.waitedOn;
 }
 
 /** The Source of the Release a check of this showing found healthy: its prepared video is kept under that link. */
