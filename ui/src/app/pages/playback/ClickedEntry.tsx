@@ -110,7 +110,7 @@ function SlowClick({ draft, setDraft, setPlayback }: SlowClickProps) {
           setError(undefined);
           if (result.phase === 'done') setResult({ phase: 'idle' });
         }}
-        hint="Default: 5. If the Source you clicked isn't ready by then, Pulse Hunt gets its next one ready beside it, and whichever is ready first plays. That uses more indexer downloads, and the one that plays can be a lesser copy. 0 waits for the one you clicked, however long it takes."
+        hint="Default: 5. If the Source you clicked isn't ready by then, Pulse Hunt gets its next one ready beside it, and whichever is ready first plays. That uses more indexer downloads, and the one that plays can be a lesser copy. 0 waits only for the one you clicked."
         error={error}
       />
       <FormFooter result={result} busyText="Saving…">
