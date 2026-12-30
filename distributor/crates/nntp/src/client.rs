@@ -1516,6 +1516,27 @@ impl Client {
         self.stat_tagged(message_id, tag).await
     }
 
+    /// [`body_with`](Self::body_with) for work nobody waits for. `sent` hears when a connection takes the request
+    /// ([`Demand::wait_connected`]): until then it stands in line, and leaving it costs nothing.
+    pub async fn background_body(&self, message_id: &str, sent: &Demand) -> Result<Body, Error> {
+        let tag = Tag {
+            workload: Workload::Queue,
+            demand: Some(sent.clone()),
+            ..Tag::UNTRACKED
+        };
+        self.body_tagged(message_id, tag).await
+    }
+
+    /// [`stat`](Self::stat) for work nobody waits for, with `sent` as in [`background_body`](Self::background_body).
+    pub async fn background_stat(&self, message_id: &str, sent: &Demand) -> Result<(), Error> {
+        let tag = Tag {
+            workload: Workload::Health,
+            demand: Some(sent.clone()),
+            ..Tag::UNTRACKED
+        };
+        self.stat_tagged(message_id, tag).await
+    }
+
     async fn stat_tagged(&self, message_id: &str, tag: Tag) -> Result<(), Error> {
         let workload = tag.workload;
         match self.repaired(message_id, None).await {

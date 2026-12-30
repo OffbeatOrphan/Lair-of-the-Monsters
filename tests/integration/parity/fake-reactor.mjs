@@ -275,6 +275,12 @@ export async function createFakeReactor(listen) {
       res.writeHead(204);
       return res.end();
     }
+    const raised = /^POST \/v1\/jobs\/([^/]+)\/raise$/.exec(at);
+    if (raised) {
+      if (!jobs.has(decodeURIComponent(raised[1]))) return json(404, refusal('unknown_job', 'no job of this id'));
+      res.writeHead(204);
+      return res.end();
+    }
     if (at === 'POST /v1/config') {
       if (configRefusal) return json(400, refusal('bad_request', configRefusal));
       configs.push(body);

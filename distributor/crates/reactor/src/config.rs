@@ -7,7 +7,7 @@ use std::time::Duration;
 use axum::Json;
 use axum::extract::{Request, State};
 use infinidysk_nntp::{
-    Credentials, Downloads, Endpoint, Error, Pool, PoolConfig, Provider, TlsMode,
+    Credentials, Downloads, Endpoint, Error, Pool, PoolConfig, Provider, TlsMode, background_most,
 };
 
 use crate::state::AppState;
@@ -81,14 +81,28 @@ fn priority(spec: &ProviderSpec) -> u32 {
         .unwrap_or_else(|| u32::from(spec.account_type == AccountType::Block))
 }
 
-/// How many connections' worth of requests nobody waits for the providers asked first take at once: a pool of 4
-/// connections or more keeps one connection's worth of its places free for a player.
+/// So many connections work nobody waits for leaves to a press: as many as stay open after a Prepare.
+const LEFT_TO_A_PRESS: usize = 12;
+
+/// How many connections of a plan work nobody waits for may use, counted as its pool does: without the places a plan keeps
+/// free. A plan too small for [`LEFT_TO_A_PRESS`] and as many for that work leaves a press one.
+const fn background_of(plan: usize) -> usize {
+    let but_one = background_most(plan);
+    let rest = (but_one + 1).saturating_sub(LEFT_TO_A_PRESS);
+    if rest >= LEFT_TO_A_PRESS {
+        rest
+    } else {
+        but_one
+    }
+}
+
+/// How many connections' worth of requests nobody waits for the providers asked first take at once.
 fn background_connections(providers: &[ProviderSpec]) -> usize {
     let first = providers.iter().map(priority).min();
     providers
         .iter()
         .filter(|spec| Some(priority(spec)) == first)
-        .map(|spec| spec.connections - usize::from(spec.connections >= 4))
+        .map(|spec| background_of(spec.connections))
         .sum()
 }
 
@@ -166,4 +180,40 @@ fn check_settings(s: &Settings) -> Result<(), String> {
     within("retry_late_sec", s.retry_late_sec, 0.1, 10.0)?;
     within("silent_provider_sec", s.silent_provider_sec, 0.2, 30.0)?;
     within("big_hole_pieces", s.big_hole_pieces, 1, 100)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn spec(connections: usize, priority: u32) -> ProviderSpec {
+        serde_json::from_value(json!({"id": "one", "host": "h", "port": 119, "tls": false, "username": "",
+                                      "password": "", "connections": connections, "priority": priority}))
+        .expect("a provider")
+    }
+
+    #[test]
+    fn background_work_leaves_out_the_free_places_and_twelve_for_a_press() {
+        for (plan, background) in [
+            (1, 1),
+            (3, 3),
+            (4, 3),
+            (10, 8),
+            (20, 17),
+            (25, 22),
+            (26, 12),
+            (50, 33),
+            (100, 83),
+        ] {
+            assert_eq!(
+                background_connections(&[spec(plan, 0)]),
+                background,
+                "{plan}"
+            );
+        }
+        let several = [spec(100, 0), spec(20, 0), spec(50, 1)];
+        assert_eq!(background_connections(&several), 83 + 17);
+    }
 }

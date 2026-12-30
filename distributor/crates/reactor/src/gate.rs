@@ -6,10 +6,12 @@ use std::time::Duration;
 use axum::http::StatusCode;
 use futures_util::stream::FuturesUnordered;
 use futures_util::{FutureExt, StreamExt};
-use infinidysk_nntp::Error;
+use infinidysk_nntp::{Demand, Error};
+use tokio::time::Instant;
 
 use crate::types::{ApiError, Config, Lane};
 use crate::usenet::Usenet;
+use crate::who_waits::WhoWaits;
 
 /// Fewer than this are never asked at once, however small the plan.
 const LEAST_AT_ONCE: usize = 4;
@@ -57,6 +59,14 @@ pub fn pick_sample<T: Clone>(pieces: &[T], count: usize) -> Vec<T> {
         .collect()
 }
 
+/// The gates under way: together they ask no more than the connections carry.
+#[derive(Default)]
+pub struct Running {
+    all: AtomicUsize,
+    /// Those a viewer waits for: they share with each other only.
+    waited_for: AtomicUsize,
+}
+
 /// The same pieces, each once, in an order in which any few that follow each other lie spread over the whole post: steps
 /// of about 0.618 of its length, round and round. So a part that is missing, as the end of an upload that broke off, is
 /// come upon early.
@@ -76,34 +86,70 @@ fn common_divisor(a: usize, b: usize) -> usize {
 
 pub struct Gate<'a> {
     pub usenet: &'a Usenet,
-    /// The gates under way: together they ask no more than the connections carry.
-    pub running: &'a AtomicUsize,
+    pub running: &'a Running,
     pub config: &'a Config,
-    pub lane: Lane,
+    pub who: &'a WhoWaits,
+    /// Whether something goes before work nobody waits for: a Prepare a viewer waits for, or a film that plays.
+    pub goes_before: &'a (dyn Fn() -> bool + Send + Sync),
 }
 
-struct Counted<'a>(&'a AtomicUsize);
+struct Counted<'a> {
+    running: &'a Running,
+    waited_for: bool,
+}
+
+impl<'a> Counted<'a> {
+    fn new(running: &'a Running) -> Self {
+        running.all.fetch_add(1, Relaxed);
+        Self {
+            running,
+            waited_for: false,
+        }
+    }
+
+    /// The gates this one shares its questions with, itself among them.
+    fn sharing(&mut self, lane: Lane) -> usize {
+        if lane != Lane::Blocking {
+            return self.running.all.load(Relaxed).max(1);
+        }
+        if !self.waited_for {
+            self.waited_for = true;
+            self.running.waited_for.fetch_add(1, Relaxed);
+        }
+        self.running.waited_for.load(Relaxed).max(1)
+    }
+}
 
 impl Drop for Counted<'_> {
     fn drop(&mut self) {
-        self.0.fetch_sub(1, Relaxed);
+        self.running.all.fetch_sub(1, Relaxed);
+        if self.waited_for {
+            self.running.waited_for.fetch_sub(1, Relaxed);
+        }
     }
 }
 
 impl Gate<'_> {
-    /// Asked again on another connection when late: the first yes or 430 wins. Only for who waits: another lane's request
-    /// is late because it stands in line.
+    /// Asked again on another connection when the answer is late, counted from when it was sent: a request nobody waits for
+    /// may stand in line long before that. The first yes or 430 wins.
     async fn ask(&self, id: &str) -> Result<(), Error> {
-        let first = self.usenet.stat(self.lane, id);
-        if self.lane != Lane::Blocking {
+        let sent = Demand::read_ahead();
+        let first = self.usenet.prepare_stat(self.who, id, &sent);
+        if self.who.lane() == Lane::ReadAhead {
             return first.await;
         }
         tokio::pin!(first);
-        let late = Duration::from_secs_f64(self.config.settings.retry_late_sec);
-        if let Ok(said) = tokio::time::timeout(late, &mut first).await {
-            return said;
+        let late = async {
+            sent.wait_connected().await;
+            tokio::time::sleep(Duration::from_secs_f64(self.config.settings.retry_late_sec)).await;
+        };
+        tokio::select! {
+            biased;
+            said = &mut first => return said,
+            () = late => {}
         }
-        let again = self.usenet.stat(self.lane, id);
+        let sent_again = Demand::read_ahead();
+        let again = self.usenet.prepare_stat(self.who, id, &sent_again);
         tokio::pin!(again);
         let sure = |said: &Result<(), Error>| matches!(said, Ok(()) | Err(Error::NotFound));
         tokio::select! {
@@ -112,9 +158,39 @@ impl Gate<'_> {
         }
     }
 
+    /// Comes when the pieces should all have been found. A viewer waits `slow_copy_sec`, for a copy under way counted from
+    /// the press. Work nobody waits for has as long, but its clock stands still while something goes before it.
+    async fn time_is_up(&self) {
+        /// How often it is looked at whether something goes before it.
+        const LOOK: Duration = Duration::from_millis(50);
+        let began = Instant::now();
+        let time = Duration::from_secs_f64(self.config.settings.slow_copy_sec);
+        let unwaited = async {
+            if self.who.lane() == Lane::ReadAhead {
+                return std::future::pending().await;
+            }
+            let mut left = time;
+            while !left.is_zero() {
+                let since = Instant::now();
+                let stood = (self.goes_before)();
+                tokio::time::sleep(left.min(LOOK)).await;
+                if !stood && !(self.goes_before)() {
+                    left = left.saturating_sub(since.elapsed());
+                }
+            }
+        };
+        let since = tokio::select! {
+            biased;
+            since = self.who.raised() => since,
+            () = unwaited => return,
+        };
+        tokio::time::sleep_until(since.max(began) + time).await;
+    }
+
     /// Asks for `gate_threshold` of the pieces for each episode the post holds, all in one run, in an order spread over the
-    /// post: no answer is waited for before the next piece is asked for. `found` hears of each piece with the count so
-    /// far. Who waits gives up a copy whose pieces are not all found within `slow_copy_sec`.
+    /// post: no answer is waited for
+    /// before the next piece is asked for. `found` hears of each piece with the count so far. A copy whose pieces are not
+    /// all found within `slow_copy_sec` is given up ([`Self::time_is_up`]).
     pub async fn check(
         &self,
         pieces: &[&str],
@@ -122,24 +198,27 @@ impl Gate<'_> {
         mut found: impl FnMut(usize),
     ) -> Result<(), ApiError> {
         let set = &self.config.settings;
-        self.running.fetch_add(1, Relaxed);
-        let _counted = Counted(self.running);
+        let mut counted = Counted::new(self.running);
+        counted.sharing(self.who.lane()); // the others make room from now on
         let sample = pick_sample(pieces, set.gate_threshold.saturating_mul(episodes));
         let mut next = spread(&sample).into_iter();
         let share = questions_at_once(self.config);
         let mut asked = FuturesUnordered::new();
         let mut yes = 0;
-        let slow = tokio::time::sleep(Duration::from_secs_f64(set.slow_copy_sec));
+        let slow = self.time_is_up();
         tokio::pin!(slow);
         loop {
-            while asked.len() < (share / self.running.load(Relaxed).max(1)).max(1) {
+            // Looked at for each question: Gates that begin together would else ask for more than their share.
+            while asked.len() < (share / counted.sharing(self.who.lane())).max(1) {
                 let Some(id) = next.next() else { break };
                 asked.push(self.ask(id));
             }
             let said = tokio::select! {
                 biased;
                 said = asked.next() => said,
-                () = &mut slow, if self.lane == Lane::Blocking => return Err(ApiError::new(
+                // A press: it may ask for more at once.
+                _ = self.who.raised(), if !counted.waited_for => continue,
+                () = &mut slow => return Err(ApiError::new(
                     StatusCode::GATEWAY_TIMEOUT, "slow", "its pieces were not found in time",
                 )),
             };

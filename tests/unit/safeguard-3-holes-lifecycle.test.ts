@@ -252,7 +252,7 @@ test('a big hole found before the video is remembered as ready is not lost: it i
   // The first byte a prepare reads starts the Reactor's check ahead, so its notice can come before the play goes on.
   const source = film('Boundary.Early.2026');
   await captureLogs(async () => {
-    const video = await backend.prepare(source);
+    const video = await backend.prepare(source, { lane: 'blocking' });
     await until(reactor.heard, 'backend listens to reactor notices');
     t.mock.timers.enable({ apis: ['setTimeout'] });
     reactor.notice({ type: 'big_hole', copy: video.videoPath, missing: 5, at: 50, of: 100 });
@@ -376,7 +376,7 @@ test('real Rust kaiju-distributor binary + KaijuBackend: 4, 5, 6 consecutive 430
       const tag = `real-gone-${gone}`;
       const source = { nzbUrl: `http://127.0.0.1:${nzbPort}/${tag}.nzb`, title: `Real.Gone.${gone}.2026`, indexerName: 'RealIdx' };
       // Prepare while all articles are present (so gate passes cleanly).
-      const prepared = await realBackend.prepare(source);
+      const prepared = await realBackend.prepare(source, { lane: 'blocking' });
       remember({ source, ready: prepared });
 
       // Inject `gone` consecutive 430s at pieces 10..(10 + gone - 1) AFTER prepare, before streaming!

@@ -334,7 +334,7 @@ export async function prepareStream(playSource: PlaySource, play?: PlayContext, 
     // Play-time check: a Source is checked before the Backend gets it, never handed over unchecked.
     // It is the only health check, so it runs whatever the Regeneration setting.
     try {
-      const result = await runBackendCheck(backend.check, fetched);
+      const result = await runBackendCheck(backend.check, fetched, { lane: 'blocking' });
       if (!isHealthyCheck(result)) {
         console.log(`${logPrefix}❌ Play-time check: ${result.status} (${result.message}) — not handed to the Backend`);
         if (result.status !== 'blocked') throw new Error(`Play-time check could not check the Source: ${result.message}`);
@@ -342,7 +342,7 @@ export async function prepareStream(playSource: PlaySource, play?: PlayContext, 
         throw result.sourceOnly ? new SourceOnlyCheckError(failure) : failure;
       }
       console.log(`${logPrefix}✅ Play-time check: healthy (${result.message})`);
-      video = await backend.prepare(fetched, { logPrefix });
+      video = await backend.prepare(fetched, { logPrefix, lane: 'blocking' });
       break;
     } catch (thrown) {
       // The prepare asked for the NZB again, and the link is gone by now: that indexer's Source alone is at fault too.

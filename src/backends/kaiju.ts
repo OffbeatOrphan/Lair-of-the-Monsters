@@ -10,6 +10,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { KAIJU_CAPABILITIES } from './capabilities.js';
 import { passwordOf } from './nzbPassword.js';
@@ -32,6 +33,7 @@ import {
   type PrepareOptions,
   type PreparedVideo,
   type ProbeOptions,
+  type WhoWaits,
 } from './types.js';
 import { appProvider, config, configData, CONFIG_FILE } from '../config/index.js';
 import { CALL_TIMEOUT_MS, errorOf, jsonObject, openSocketStream, socketCall, worked, type OpenStream, type SocketReply } from '../distributor/ipc.js';
@@ -53,6 +55,8 @@ const NOT_RUNNING = 'the Yamata Reactor is not running';
 const LOGIN_TEST_TIMEOUT_MS = 20_000;
 const PROBE_TIMEOUT_MS = 10_000;
 const CANCEL_TIMEOUT_MS = 5_000;
+/** A press on a job the Reactor does not know yet, for it still reads the request: it is raised again after this. */
+const RAISE_AGAIN_MS = 50;
 const CLEAR_TIMEOUT_MS = 30_000;
 const DEFAULT_PREPARE_TIMEOUT_MS = 300_000;
 const CONFIG_RETRY_MS = { first: 1_000, most: 30_000 };
@@ -765,6 +769,15 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
     await socketCall(ready.path, 'DELETE', `/v1/jobs/${encodeURIComponent(jobId)}`, undefined, CANCEL_TIMEOUT_MS).catch(() => {});
   }
 
+  /** Tells the Reactor that a viewer waits for job `jobId` now, while `isOut` says that it is still asked for. */
+  async function raise(socketPath: string, jobId: string, isOut: () => boolean): Promise<void> {
+    while (isOut()) {
+      const reply = await socketCall(socketPath, 'POST', `/v1/jobs/${encodeURIComponent(jobId)}/raise`, undefined, CANCEL_TIMEOUT_MS).catch(() => null);
+      if (reply && (worked(reply) || jsonObject(reply.body)?.reason !== 'unknown_job')) return;
+      await delay(RAISE_AGAIN_MS);
+    }
+  }
+
   async function findPrepared(source: BackendSource): Promise<PreparedVideo | null> {
     if (!ready.path) return null;
     const key = preparedKey(source);
@@ -860,12 +873,15 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
       ...(se ? { episode: { season: se.season, episode: se.episode, ...(source.episodePattern ? { pattern: source.episodePattern } : {}) } } : {}),
       ...(episodes !== undefined ? { episodes } : {}),
       ...(holes && holes.length > 0 ? { nzbHoles: holes } : {}),
-      lane: opts.lane ?? 'blocking',
+      lane: opts.pressed?.aborted ? 'blocking' : opts.lane,
       ...(biome ? { biome } : {}),
     };
 
     const onAbort = () => { void cancel(jobId); };
     stop?.addEventListener('abort', onAbort, { once: true });
+    let isOut = true;
+    const onPress = () => { void raise(sock, jobId, () => isOut && !isCancelled()); };
+    if (body.lane !== 'blocking') opts.pressed?.addEventListener('abort', onPress, { once: true });
 
     let reply: SocketReply;
     try {
@@ -878,7 +894,9 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
       if (err instanceof PrepareCancelledError || isCancelled()) throw new PrepareCancelledError();
       throw new Error(redact((err as Error).message, password));
     } finally {
+      isOut = false;
       stop?.removeEventListener('abort', onAbort);
+      opts.pressed?.removeEventListener('abort', onPress);
     }
 
     if (isCancelled()) {
@@ -893,8 +911,8 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
   }
 
   /** The Play-time check: the Reactor's whole prepare, kept in its catalog, so the hand-off after it is a library hit. */
-  async function check(source: BackendSource, opts: { stop?: AbortSignal; logPrefix?: string } = {}): Promise<CheckedSource> {
-    const { stop, logPrefix } = opts;
+  async function check(source: BackendSource, opts: WhoWaits & { stop?: AbortSignal; logPrefix?: string }): Promise<CheckedSource> {
+    const { stop, logPrefix, lane, pressed } = opts;
     let nzb: string;
     try {
       nzb = await grabSourceNzb(source, { logPrefix, stop, untimed: true });
@@ -902,7 +920,7 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
       if (stop?.aborted) throw new PrepareCancelledError();
       throw err;
     }
-    const prepared = await askPrepare(source, nzb, crypto.randomUUID(), { stop });
+    const prepared = await askPrepare(source, nzb, crypto.randomUUID(), { stop, lane, pressed });
     return {
       name: prepared.name,
       ...(typeof prepared.durationSec === 'number' ? { durationSec: prepared.durationSec } : {}),
@@ -911,7 +929,7 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
     };
   }
 
-  async function prepare(source: BackendSource, opts: PrepareOptions = {}): Promise<PreparedVideo> {
+  async function prepare(source: BackendSource, opts: PrepareOptions): Promise<PreparedVideo> {
     const { logPrefix = '', stop, goesLast } = opts;
     const isCancelled = () => opts.isCancelled?.() === true || stop?.aborted === true;
     if (isCancelled()) throw new PrepareCancelledError();

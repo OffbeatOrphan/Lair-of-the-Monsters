@@ -1,12 +1,14 @@
 //! The one way to Usenet: one client for every Biome and provider, and a [`Lane`] on every call.
 
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard};
 
+use futures_util::FutureExt;
 use infinidysk_nntp::{Body, Client, Demand, Error, Expect, Provider, Workload};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use crate::repair_hook::{self, RepairLookup};
 use crate::types::{Lane, Settings};
+use crate::who_waits::WhoWaits;
 
 /// What one connection carries at once: so many downloads of pieces, or so many existence questions, or some of both.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,13 +33,17 @@ impl Carries {
 
 struct Line {
     places: Arc<Semaphore>,
+    /// One for each connection: the downloads of the Prepares nobody waits for, all together.
+    prepares: Arc<Semaphore>,
     carries: Carries,
 }
 
 impl Line {
     fn new(connections: usize, carries: Carries) -> Self {
+        let connections = connections.max(1);
         Self {
-            places: Arc::new(Semaphore::new(connections.max(1) * carries.places())),
+            places: Arc::new(Semaphore::new(connections * carries.places())),
+            prepares: Arc::new(Semaphore::new(connections)),
             carries,
         }
     }
@@ -79,6 +85,12 @@ impl Usenet {
             .unwrap_or_else(PoisonError::into_inner) = Line::new(background, carries);
     }
 
+    fn background(&self) -> RwLockReadGuard<'_, Line> {
+        self.background
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
     /// The places of one download or question among the requests nobody waits for. `None` never comes: the line is
     /// never closed.
     async fn background_place(
@@ -86,10 +98,7 @@ impl Usenet {
         at_once: fn(Carries) -> usize,
     ) -> Option<OwnedSemaphorePermit> {
         let (places, cost) = {
-            let line = self
-                .background
-                .read()
-                .unwrap_or_else(PoisonError::into_inner);
+            let line = self.background();
             let cost = line.carries.places() / at_once(line.carries);
             (Arc::clone(&line.places), cost)
         };
@@ -146,6 +155,48 @@ impl Usenet {
         self.stat_for(lane, id, false).await
     }
 
+    /// An article for a Prepare, in the lane that holds when it is sent.
+    pub async fn prepare_body(&self, who: &WhoWaits, id: &str) -> Result<Body, Error> {
+        if who.lane() != Lane::Background {
+            return self.body(who.lane(), id, None).await;
+        }
+        let sent = Demand::read_ahead();
+        let asked = async {
+            // One on a connection: what was sent runs to its end, and a press has to wait behind it.
+            let turns = Arc::clone(&self.background().prepares);
+            let _turn = turns.acquire_owned().await;
+            // Downloads share the line, whatever their lane: beside one a viewer waits for, none is begun.
+            let _place = loop {
+                who.others_first().await;
+                let place = self.background_place(|c| c.downloads).await;
+                if !who.goes_after() {
+                    break place;
+                }
+            };
+            self.client.background_body(id, &sent).await
+        };
+        match unless_raised(asked, who, &sent).await {
+            Some(said) => said,
+            None => self.body(Lane::Blocking, id, None).await,
+        }
+    }
+
+    /// Whether the article is there, for a Prepare, in the lane that holds when it is sent. `sent` hears of that; when a
+    /// viewer waits, at once.
+    pub async fn prepare_stat(&self, who: &WhoWaits, id: &str, sent: &Demand) -> Result<(), Error> {
+        if who.lane() == Lane::Background {
+            let asked = async {
+                let _place = self.background_place(|c| c.questions).await;
+                self.client.background_stat(id, sent).await
+            };
+            if let Some(said) = unless_raised(asked, who, sent).await {
+                return said;
+            }
+        }
+        sent.mark_connected();
+        self.stat(who.lane(), id).await
+    }
+
     /// The same ahead of a film, over the connections playback may open.
     pub async fn film_stat(&self, lane: Lane, id: &str) -> Result<(), Error> {
         self.stat_for(lane, id, true).await
@@ -166,6 +217,23 @@ impl Usenet {
             self.client.stat(id, workload, None).await
         }
     }
+}
+
+/// The answer to a background request. None: a press came while it still stood in line, which it has left. One that was
+/// sent is waited for, or it would be asked for twice.
+async fn unless_raised<T>(
+    asked: impl Future<Output = T>,
+    who: &WhoWaits,
+    sent: &Demand,
+) -> Option<T> {
+    tokio::pin!(asked);
+    tokio::select! {
+        biased;
+        said = &mut asked => return Some(said),
+        _ = who.raised() => {}
+    }
+    let was_sent = sent.wait_connected().now_or_never().is_some();
+    if was_sent { Some(asked.await) } else { None }
 }
 
 #[cfg(test)]

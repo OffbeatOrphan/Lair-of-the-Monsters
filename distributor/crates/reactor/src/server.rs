@@ -20,6 +20,7 @@ pub fn router(app: AppState) -> Router {
         .route("/v1/prepare", post(prepare::post_prepare))
         .route("/v1/prepared", get(catalog::get_prepared))
         .route("/v1/jobs/{id}", delete(prepare::delete_job))
+        .route("/v1/jobs/{id}/raise", post(prepare::post_raise))
         .route("/v1/stream/{fileId}", get(stream::get_stream)) // HEAD too
         .route("/v1/cache/clear", post(stream::post_clear))
         .fallback(async || ApiError::new(StatusCode::NOT_FOUND, "not_found", "not found"))

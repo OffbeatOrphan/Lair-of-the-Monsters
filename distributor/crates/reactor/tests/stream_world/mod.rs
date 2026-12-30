@@ -86,8 +86,14 @@ pub struct Provider {
     waiting: Mutex<HashMap<(usize, String), (usize, usize)>>,
     /// Which connection was asked each request last.
     asked_on: Mutex<HashMap<String, usize>>,
+    /// Every request so far, with those that waited before it on its connection when it came.
+    came: Mutex<Vec<(String, Vec<String>)>>,
+    /// The requests each connection has not answered, in order.
+    unanswered: Mutex<HashMap<usize, Vec<String>>>,
     /// Whether new connections wait for their greeting.
     doors_shut: AtomicBool,
+    /// Off until [`Provider::narrow`]: how long a byte takes on the line, and when the line is free again.
+    line: Mutex<Option<(Duration, Instant)>>,
     /// Off until [`Provider::keep_to_plan`].
     door: Mutex<Option<Door>>,
 }
@@ -261,6 +267,30 @@ impl Provider {
         *lock(&self.away) = 2 * each_way;
     }
 
+    /// All connections together get so many bytes a second, each a small piece in turn. No [`Provider::stood_behind`] then.
+    pub fn narrow(&self, bytes_a_second: u32) {
+        *lock(&self.line) = Some((Duration::from_secs(1) / bytes_a_second, Instant::now()));
+    }
+
+    /// Sends an answer, over the narrow line when there is one.
+    fn send(&self, mut out: &TcpStream, answer: &[u8]) -> std::io::Result<()> {
+        /// So much of one connection is on the line at once.
+        const TURN: usize = 2 << 10;
+        for bytes in answer.chunks(TURN) {
+            let over = lock(&self.line).as_mut().map(|(a_byte, free)| {
+                let takes = *a_byte * u32::try_from(bytes.len()).expect("a small piece");
+                *free = (*free).max(Instant::now()) + takes;
+                *free
+            });
+            let Some(over) = over else {
+                return out.write_all(answer);
+            };
+            thread::sleep(over.saturating_duration_since(Instant::now()));
+            out.write_all(bytes)?;
+        }
+        Ok(())
+    }
+
     /// New connections are taken but not greeted, until this is off again.
     pub fn shut_doors(&self, on: bool) {
         self.doors_shut.store(on, SeqCst);
@@ -308,6 +338,25 @@ impl Provider {
                 *most = (*most).max(*now);
             })
             .or_insert((1, 1));
+        let counts = lock(&self.line).is_none();
+        if counts && matches!(line.split(' ').next(), Some("BODY" | "STAT")) {
+            let mut unanswered = lock(&self.unanswered);
+            let before = unanswered.entry(number).or_default();
+            lock(&self.came).push((line.to_owned(), before.clone()));
+            before.push(line.to_owned());
+            drop(unanswered);
+        }
+    }
+
+    /// Of each request whose article's name starts with `name`: how many for an article of `other` waited before it on
+    /// its connection when it came. Only a provider that is [`Provider::far_away`] counts them.
+    pub fn stood_behind(&self, name: &str, other: &str) -> Vec<usize> {
+        let of = |line: &String, name: &str| line.contains(&format!(" <{name}"));
+        let came = lock(&self.came);
+        came.iter()
+            .filter(|(line, _)| of(line, name))
+            .map(|(_, before)| before.iter().filter(|b| of(b, other)).count())
+            .collect()
     }
 
     /// The most requests of `verb` that waited on one connection at once since this was last asked. Only a provider that
@@ -445,11 +494,16 @@ impl Provider {
             if let Some((waits, _)) = lock(&self.waiting).get_mut(&(number, verb.to_owned())) {
                 *waits -= 1;
             }
+            if let Some(before) = lock(&self.unanswered).get_mut(&number)
+                && !before.is_empty()
+            {
+                before.remove(0);
+            }
             let (now, later) = match fault {
                 Fault::Halting(_) => answer.split_at(answer.len() / 2),
                 _ => (&answer[..], &[][..]),
             };
-            out.write_all(now).ok()?;
+            self.send(out, now).ok()?;
             if let Fault::Halting(halt) = fault {
                 // Something comes all the time.
                 for bytes in later.chunks(later.len() / 20 + 1) {

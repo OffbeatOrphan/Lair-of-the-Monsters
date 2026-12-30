@@ -10,6 +10,7 @@ use tokio::sync::Semaphore;
 
 use crate::Error;
 use crate::pool::{Command, Pool, Request, effective_admission};
+use crate::proof::free_places;
 
 /// The places of one connection that carries `downloads` or `questions` at once: the least number both divide.
 #[must_use]
@@ -22,6 +23,14 @@ pub const fn places(downloads: usize, questions: usize) -> usize {
         Some(times) => times * questions,
         None => 0,
     }
+}
+
+/// How many connections of a plan of `plan` work that nobody waits for may use at once: those that may be open, less the
+/// one a pool leaves to a player.
+#[must_use]
+pub const fn background_most(plan: usize) -> usize {
+    let (open, reserve) = effective_admission(plan - free_places(plan), 1);
+    open - reserve
 }
 
 /// What one connection carries at once: so many downloads, or so many questions, or some of both.

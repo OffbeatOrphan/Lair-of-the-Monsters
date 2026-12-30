@@ -20,7 +20,7 @@ import { forgetShowings, showingOf, sourceKey, type Showing } from './showing.js
 import { devSwitchOn, logPlayFailed, logStep } from '../utils/stepTiming.js';
 import { grabIsFree, grabRelease, indexersLeft, markSourceAlone, refusedBy, linkGone } from './releaseGrab.js';
 import { mergeLate, placesOf, shiftPlaces } from './lateSources.js';
-import { getActiveBackend, PrepareCancelledError, type Backend, type BackendSource } from '../backends/index.js';
+import { getActiveBackend, PrepareCancelledError, type Backend, type BackendSource, type WhoWaits } from '../backends/index.js';
 import { isBadForEveryEpisode, LinkGoneError } from '../backends/nzbGrab.js';
 import { sourceFailure, isSourceFailure, isSourceOnlyFailure, GoesLastError } from '../backends/types.js';
 import { selectTimeoutMs, formatTimeoutSeconds, type TimeoutSet } from './timeoutDefaults.js';
@@ -226,6 +226,8 @@ export function cancelAllPlayEntryWalks(): void {
 
 /** Sessions a press of the Play entry is waiting on, or played: claimed. Emptied as each session ends. */
 const claimedSessions = new Set<string>();
+/** Aborted at the press: what a Head start has under way is raised, and what comes after it is asked for as a viewer's. */
+const presses = new Map<string, AbortController>();
 
 /**
  * A Walk ends when a Player on the same Device profile (`manifestKey`) asks for another title's list. Called as the
@@ -276,6 +278,7 @@ export function dropSession(sessionKey: string): void {
   activeSessions.get(sessionKey)?.all.abort();
   activeSessions.delete(sessionKey);
   claimedSessions.delete(sessionKey);
+  presses.delete(sessionKey);
   const timer = cleanupTimers.get(sessionKey);
   if (timer) clearTimeout(timer);
   cleanupTimers.delete(sessionKey);
@@ -296,6 +299,7 @@ export function endProfileSessions(manifestKey: string): void {
     sessionPromises.delete(key);
     activeSessions.delete(key);
     claimedSessions.delete(key);
+    presses.delete(key);
   }
   forgetShowings(key => sessionOfProfile(key, manifestKey));
   saveSessionsToDisk();
@@ -331,6 +335,7 @@ export function claimSession(sessionKey: string): void {
   if (!activeSessions.has(sessionKey) || claimedSessions.has(sessionKey)) return;
   console.log(`▶️ Play entry [${sessionKey}] pressed: a play now, no newer list request stops it`);
   claimedSessions.add(sessionKey);
+  presses.get(sessionKey)?.abort();
 }
 
 
@@ -391,6 +396,7 @@ export class SourceOnlyCheckError extends Error {
 export async function runBackendCheck(
   check: Backend['check'],
   source: BackendSource,
+  who: WhoWaits,
   stop?: AbortSignal,
 ): Promise<BackendCheckResult> {
   const t0 = Date.now();
@@ -398,7 +404,7 @@ export async function runBackendCheck(
   let numbers: Record<string, unknown> = {};
   try {
     if (!check) throw new Error('the Backend makes no Play-time check: a Source is checked before it is played');
-    const found = await check(source, { stop });
+    const found = await check(source, { ...who, stop });
     numbers = found.numbers;
     result = {
       status: found.inArchive ? 'verified_stored' : 'verified',
@@ -478,6 +484,10 @@ export async function playEntryFromCandidates(
   controller.signal.addEventListener('abort', () => asking.abort(), { once: true });
   const own: HuntRun = { all: controller, asking };
   activeSessions.set(sessionKey, own);
+  const press = new AbortController();
+  presses.set(sessionKey, press);
+  // Nobody waits for the hunt until its press (claimSession), also when a press began it: that claims it at once.
+  const who: WhoWaits = { lane: 'background', pressed: press.signal };
   const backend = getActiveBackend();
 
   // Create deferred promise — lobby awaits this to get the resolved stream
@@ -582,7 +592,7 @@ export async function playEntryFromCandidates(
     const check = (index: number): void => {
       // The check reads the file the Backend is told to play: the episode selector it is sent.
       const source = { ...played(index), episodePattern: filePattern, isSeasonPack: list[index].isSeasonPack, episodesInSeason };
-      runBackendCheck(backend.check, source, checks.signal)
+      runBackendCheck(backend.check, source, who, checks.signal)
         .then(result => {
           runOf(index).containerType = result.containerType;
           if (result.status === 'blocked') runOf(index).checkError = blockedCheckFailure(result);
@@ -619,6 +629,7 @@ export async function playEntryFromCandidates(
       const logPrefix = `${tag} [prepare #${index + 1}] `;
       const source = { nzbUrl: c.nzbUrl, title: c.title, contentType, episodePattern: filePattern, episodesInSeason, isSeasonPack: c.isSeasonPack, indexerName: c.indexerName };
       const options = {
+        ...who,
         logPrefix,
         timeoutMs: selectTimeoutMs(activeSet, contentType, c.isSeasonPack === true),
         pollIntervalMs: 250,
@@ -904,6 +915,7 @@ export async function playEntryFromCandidates(
     if (activeSessions.get(sessionKey) === own) {
       activeSessions.delete(sessionKey);
       claimedSessions.delete(sessionKey);
+      presses.delete(sessionKey);
     }
     // A run that ends with nothing to play settles its session whatever the way out (an early end such as every
     // Source remembered dead, or a stop), so a press waiting on it goes on at once. Settling twice does nothing.

@@ -154,7 +154,7 @@ test('real Rust kaiju-distributor enforces verifyTls=true vs verifyTls=false on 
     const nzbPort = (httpSrv.address() as AddressInfo).port;
     try {
       await assert.rejects(
-        () => backend.check!({ nzbUrl: `http://127.0.0.1:${nzbPort}/strict.nzb`, title: 'Strict.TLS.2026' }),
+        () => backend.check!({ nzbUrl: `http://127.0.0.1:${nzbPort}/strict.nzb`, title: 'Strict.TLS.2026' }, { lane: 'blocking' }),
         'configured with verifyTls=true, reactor pool rejects self-signed server',
       );
       const strictHealth = await backend.health();
