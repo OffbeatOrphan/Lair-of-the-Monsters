@@ -22,6 +22,8 @@ export async function standInReactor(answer: (asked: PrepareAsked) => PrepareAns
   const prepares: (PrepareAsked & { libraryHit: boolean })[] = [];
   const cancelled: string[] = [];
   const clears: string[] = [];
+  /** Files no provider answers for now, and how often each was asked for meanwhile. */
+  const away = new Map<string, number>();
   const open = new Set<http.ServerResponse>();
   const login = { answer: { ok: true } as Record<string, unknown>, asked: [] as Record<string, unknown>[] };
 
@@ -58,6 +60,10 @@ export async function standInReactor(answer: (asked: PrepareAsked) => PrepareAns
       if (url.pathname.startsWith('/v1/stream/')) {
         const id = decodeURIComponent(url.pathname.slice('/v1/stream/'.length));
         if (![...catalog.values()].some(p => p.fileId === id)) return json(404, refusal('unknown_file'));
+        if (away.has(id) && req.method === 'GET') {
+          away.set(id, away.get(id)! + 1);
+          return json(503, refusal('provider_unavailable'));
+        }
         res.writeHead(206, { 'Content-Range': 'bytes 0-0/1000', 'Content-Length': '1' });
         return res.end('x');
       }
@@ -82,7 +88,7 @@ export async function standInReactor(answer: (asked: PrepareAsked) => PrepareAns
   });
   await new Promise<void>(done => server.listen(socketPath, done));
   return {
-    socketPath, prepares, cancelled, clears, login,
+    socketPath, prepares, cancelled, clears, login, away,
     /** Whether the app listens for notices now. */
     heard: () => open.size > 0,
     notice: (n: { type: 'hole' | 'big_hole'; copy: string; missing: number; at: number; of: number }) => { for (const res of open) res.write(`${JSON.stringify(n)}\n`); },

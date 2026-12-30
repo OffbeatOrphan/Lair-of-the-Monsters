@@ -108,3 +108,12 @@ def seek_reads(url, size):
         st, h, body, t = get(url, f'{off}-{off + 65535}', timeout=120, limit=65536)
         out[str(pct)] = round(t.get('first_byte', t['ready']), 2) if st in (200, 206) and body else None
     return out
+
+
+PACE_MAX_S = 60  # the longest rest an indexer's pace may ask for
+
+
+def pace_of(ix):
+    """The seconds of rest an indexer's key file entry asks for, or 0 (no pace) when it holds no number from 0 to PACE_MAX_S."""
+    pace = ix.get('pace_s')
+    return pace if type(pace) in (int, float) and 0 < pace <= PACE_MAX_S else 0

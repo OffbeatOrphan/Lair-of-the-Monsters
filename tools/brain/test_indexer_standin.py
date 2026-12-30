@@ -3,6 +3,7 @@
 Run: python3 -m unittest discover -s tools/brain -p 'test_*.py'  (CI runs it). No real indexer is contacted.
 """
 import gc, http.server, json, os, re, shutil, sys, tempfile, threading, time, unittest, urllib.error, urllib.request, warnings
+from unittest import mock
 from urllib.parse import urlparse, parse_qs
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -509,6 +510,110 @@ class StandinTest(unittest.TestCase):
         self.assertEqual(FakeIndexer.hits, 1)
         self.assertEqual([o[0] for o in out], [200, 200])
         self.assertBytes(out[0][1], out[1][1])
+
+    # ---- an indexer's pace: one request at a time, and a rest after each answer
+    def paced(self, pace=4):
+        """A recording stand-in on a stopped clock, `fake` with a pace and `other` without: (server, address, the rests)."""
+        one = self.cfg['indexers']['fake']
+        s, base = self.standin('record', cfg={'indexers': {'fake': dict(one, pace_s=pace), 'other': one}})
+        now, rests = [100.0], []
+
+        def sleep(seconds):
+            rests.append(seconds)
+            now[0] += seconds
+        s.state.ticks, s.state.sleep = lambda: now[0], sleep
+        return s, base, now, rests
+
+    def test_a_paced_indexer_rests_after_each_answer_searches_and_nzbs_alike(self):
+        s, base, now, rests = self.paced()
+        body = fetch(f'{base}/fake/api?t=search&q=a&apikey=d')[1]
+        self.assertEqual(rests, [])  # nothing asked before it
+        now[0] += 1
+        fetch(re.search(rb'<link>([^<]*)</link>', body).group(1).decode().replace('&amp;', '&'))
+        self.assertEqual(rests, [3.0])  # what is left of the rest
+        fetch(f'{base}/fake/api?t=search&q=b&apikey=d')
+        self.assertEqual(rests, [3.0, 4.0])
+        now[0] += 60
+        fetch(f'{base}/fake/api?t=search&q=c&apikey=d')
+        self.assertEqual(rests, [3.0, 4.0])  # rested long enough already
+        self.assertEqual(FakeIndexer.hits, 4)
+
+    def test_a_stored_answer_and_another_indexer_wait_for_nothing(self):
+        s, base, now, rests = self.paced()
+        for path in ('fake/api?t=search&q=a', 'fake/api?t=search&q=a', 'other/api?t=search&q=a', 'other/api?t=search&q=b'):
+            self.assertEqual(fetch(f'{base}/{path}&apikey=d')[0], 200)
+        self.assertEqual((rests, FakeIndexer.hits), ([], 3))
+
+    def test_a_pace_that_is_no_number_from_0_to_60_is_no_pace(self):
+        for n, pace in enumerate((0, -1, 60.5, 10 ** 400, float('inf'), float('nan'), '4', True, None, [4])):
+            FakeIndexer.hits = 0
+            s, base, now, rests = self.paced(pace)
+            s.state.listname = f'list-{n}'  # nothing stored in it yet
+            for q in 'ab':
+                self.assertEqual(fetch(f'{base}/fake/api?t=search&q={q}&apikey=d')[0], 200, pace)
+            self.assertEqual((rests, FakeIndexer.hits), ([], 2), pace)
+
+    def test_a_paced_indexer_is_asked_one_request_at_a_time_in_the_order_they_came(self):
+        s, base, now, rests = self.paced()
+        turns, said, first_in, let_go = s.state, [], threading.Event(), threading.Event()
+
+        def ask(n):
+            with turns.turn('fake', 4):
+                said.append(f'{n} in')
+                if n == 0:
+                    first_in.set()
+                    let_go.wait(10)
+                said.append(f'{n} out')
+        ts = [threading.Thread(target=ask, args=(n,)) for n in range(4)]
+        for t in ts:
+            before = turns.turns.get('fake')
+            t.start()
+            while turns.turns.get('fake') is before:  # in the queue before the next one comes
+                time.sleep(0.001)
+        self.assertTrue(first_in.wait(10))
+        self.assertEqual((said, rests), (['0 in'], []))
+        let_go.set()
+        for t in ts:
+            t.join(10)
+        self.assertEqual(said, [f'{n} {way}' for n in range(4) for way in ('in', 'out')])
+        self.assertEqual(rests, [4.0] * 3)
+
+    def test_two_requests_at_once_reach_a_paced_indexer_one_after_the_other(self):
+        s, base, now, rests = self.paced()
+        real, let_go, inside, most = indexer_standin.fetch_real_timed, threading.Event(), [], []
+        first_in = threading.Event()
+
+        def fetch_real_timed(url):
+            inside.append(url)
+            most.append(len(inside))
+            first_in.set()
+            let_go.wait(10)
+            try:
+                return real(url)
+            finally:
+                inside.remove(url)
+        got = []
+        ask = lambda q: threading.Thread(target=lambda: got.append(fetch(f'{base}/fake/api?t=search&q={q}&apikey=d')[0]))  # noqa: E731
+        with mock.patch.object(indexer_standin, 'fetch_real_timed', fetch_real_timed):
+            a, b = ask('a'), ask('b')
+            a.start()
+            self.assertTrue(first_in.wait(10))
+            before, end = s.state.turns.get('fake'), time.monotonic() + 5
+            b.start()
+            while s.state.turns.get('fake') is before and time.monotonic() < end:  # until the second one waits its turn
+                time.sleep(0.001)
+            let_go.set()
+            a.join(10)
+            b.join(10)
+        self.assertEqual((got, most, rests), ([200, 200], [1, 1], [4.0]))
+
+    def test_a_request_that_failed_gives_its_turn_on(self):
+        s, base, now, rests = self.paced()
+        with self.assertRaises(RuntimeError):
+            with s.state.turn('fake', 4):
+                raise RuntimeError
+        self.assertEqual(fetch(f'{base}/fake/api?t=search&q=a&apikey=d')[0], 200)
+        self.assertEqual(rests, [4.0])
 
     # ---- the dropped-parameter setting is fixed once answers exist (review fix 7)
     def test_a_different_dropped_parameter_setting_stops_with_one_sentence(self):

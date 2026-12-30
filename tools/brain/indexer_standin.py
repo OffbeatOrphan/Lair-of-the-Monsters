@@ -25,6 +25,9 @@ The dropped-parameter setting of an indexer is fixed once the list holds answers
 Dropped parameters (#73): an indexer entry may carry "drop_params": ["o"]; those query parameters are removed before the
 request is looked up or forwarded (for an indexer whose JSON answers the AltMount addon cannot read: o=json, as the owner's live proxy does). The list is saved as
 <store>/<list>/<slug>/indexer.json (no key in it) and replay reads it from there, so replay needs no key file.
+Pace: an indexer entry may carry "pace_s": <seconds> (testbed.py indexer pace). In record mode that indexer is then asked
+one request at a time, searches and NZBs alike, in the order they came, with that many seconds of rest from the end of one
+answer to the start of the next request (State.turn; anything but a number from 0 to PACE_MAX_S is no pace). A stored answer and the other indexers wait for nothing.
 Request log (#426): in record mode every request writes one JSON line to <store>/requests.jsonl (request_line: the
 indexer, search or nzb, the query without the key, its offset, when it was asked and answered, the status, the newznab
 error, whether the indexer timed out or said its limit was reached, whether it reached the indexer and so counted against
@@ -33,11 +36,11 @@ Untouched answers (#185): every answer goes out as the indexer sent it (only its
 no trimming and no filter: KaijuFlow's own filters choose, as at home. A search for a later page (offset > 0) is a request
 like any other: asked of the indexer when recording, stored, and replayed. tools/brain/archive/rules-retired.md, "What a run is".
 """
-import argparse, signal, base64, hashlib, html, http.server, json, os, re, sys, threading, time, urllib.error, urllib.request
+import argparse, contextlib, signal, base64, hashlib, html, http.server, json, os, re, sys, threading, time, urllib.error, urllib.request
 from urllib.parse import urlparse, parse_qsl, quote
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
-from common import DEFAULT_TEST_DIR  # noqa: E402
+from common import DEFAULT_TEST_DIR, pace_of  # noqa: E402
 
 KEY_PARAM = 'apikey'
 SAFE = re.compile(r'^[A-Za-z0-9._-]+$')
@@ -105,6 +108,12 @@ def scrub(body, key):
     return body
 
 
+class Turn:
+    """One request's turn at an indexer with a pace: when its answer ended, and the sign that it did."""
+    def __init__(self):
+        self.ended, self.done = None, threading.Event()
+
+
 class State:
     def __init__(self, cfg, store, mode, listname, wait=True):
         self.cfg, self.store, self.mode, self.listname, self.wait = cfg, store, mode, listname, wait
@@ -115,6 +124,8 @@ class State:
         self.request_locks = {}
         self.nzb_titles = {}  # indexer slug -> {link token: release title}, built on the first missed NZB
         self.clock = time.time  # seconds since the epoch: every time the stand-in writes
+        self.ticks, self.sleep = time.monotonic, time.sleep  # what the pace is kept by
+        self.turns = {}  # slug of an indexer with a pace -> the last Turn in its queue
         self.request_log = os.path.join(store, REQUEST_LOG) if mode == 'record' else None
 
     def now_ms(self):
@@ -137,6 +148,27 @@ class State:
     def request_lock(self, path):
         with self.lock:
             return self.request_locks.setdefault(path, threading.Lock())
+
+    @contextlib.contextmanager
+    def turn(self, slug, pace_s):
+        """Holds a request to the real indexer until the one before it was answered and `pace_s` seconds passed since. No
+        pace: at once."""
+        if not pace_s:
+            yield
+            return
+        mine = Turn()
+        with self.lock:
+            before, self.turns[slug] = self.turns.get(slug), mine
+        try:
+            if before:
+                before.done.wait()
+                rest = before.ended + pace_s - self.ticks()
+                if rest > 0:
+                    self.sleep(rest)
+            yield
+        finally:
+            mine.ended = self.ticks()
+            mine.done.set()
 
     def drop_params(self, slug):
         """Request parameters to remove for this indexer: from the key file when recording (and saved next to the
@@ -331,9 +363,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             st.log(f'REFUSED {slug} {shown} (token leads to another host){self.who()}')
             self.reply(403, 'text/plain', b'refused')
             return self.note(slug, shown, 403, b'refused', counted=False)
-        began = time.monotonic()
-        status, ctype, body, timed_out = fetch_real_timed(url)
-        took_ms = round((time.monotonic() - began) * 1000)
+        with st.turn(slug, pace_of(ix)):
+            began = time.monotonic()
+            status, ctype, body, timed_out = fetch_real_timed(url)
+            took_ms = round((time.monotonic() - began) * 1000)
         if is_limit(status, body):
             info = {'indexer': slug, 'time': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'status': status,
                     'answer': scrub(body[:300], ix['apikey']).decode('utf-8', 'replace'), 'request': shown}
