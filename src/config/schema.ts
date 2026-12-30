@@ -82,6 +82,8 @@ export interface ConfigData {
     whenToResolve?: 'on-results' | 'on-tile-selection';
     /** When odd names are looked up: before the list goes out (the default) or when a Source is about to play. */
     oddNamesLookedUp?: 'before-list' | 'at-play';
+    /** A clicked entry that fails: Pulse Hunt takes over (the default), or nothing else plays. */
+    clickedFails?: 'pulse-hunt' | 'stop';
   };
 }
 

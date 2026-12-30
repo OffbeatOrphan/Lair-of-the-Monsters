@@ -30,6 +30,15 @@ test('PUT /api/settings saves the Ambush choice', async () => {
   });
 });
 
+test('PUT /api/settings saves what a clicked entry that fails does, and refuses a value it does not have', async () => {
+  await withRoutes(async (ask, saves) => {
+    assert.equal(await ask('PUT', { play: { clickedFails: 'stop' } }), 200);
+    assert.deepEqual(saves, [{ play: { clickedFails: 'stop' } }]);
+    assert.notEqual(await ask('PUT', { play: { clickedFails: 'next-in-list' } }), 200);
+    assert.equal(saves.length, 1);
+  });
+});
+
 test('POST /api/settings is not a route: nothing is saved', async () => {
   await withRoutes(async (ask, saves) => {
     assert.equal(await ask('POST', { play: { whenToResolve: 'on-tile-selection' } }), 404);

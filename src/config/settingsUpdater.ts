@@ -20,6 +20,8 @@ function applySettings(settings: {
   play?: {
     whenToResolve?: 'on-results' | 'on-tile-selection';
     oddNamesLookedUp?: 'before-list' | 'at-play';
+    /** A clicked entry that fails: Pulse Hunt takes over (the default), or nothing else plays. */
+    clickedFails?: 'pulse-hunt' | 'stop';
   };
 }): void {
   // Before anything is changed: a style Codename: Kaiju doesn't have is refused.
