@@ -193,6 +193,10 @@ export interface Backend {
   /** Hear each hole the Backend finds ahead of a video that plays (`copy` is its mediaPath). Returns the listener's end. Optional. */
   onNotice?(listener: (n: DistributorNotice) => void): () => void;
 
+  /** This video would play: have every piece of it checked, behind everything else. Returns the check's end; a big hole
+   *  found until then marks the video dead only at that end. Optional. */
+  checkEveryPiece?(videoPath: string, release: { title: string; indexer?: string }): () => void;
+
   /** Provider pool health snapshot for Status connections. Optional. */
   reactorHealth?(): Promise<BackendHealth | null>;
 }

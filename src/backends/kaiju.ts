@@ -426,6 +426,10 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
   const loggedHoles = new Map<string, Set<string>>();
   /** Videos marked dead for a big hole. */
   const holed = new Set<string>();
+  /** The videos whose every piece is checked, and for how many Device profiles each: two can have the same one. */
+  const piecesChecked = new Map<string, number>();
+  /** A check's begin and end reach the program in the order they were asked for. */
+  let checkCalls: Promise<unknown> = Promise.resolve();
   /** Each video's length, for the log's playing times: the newest ones. */
   const lengths = new Map<string, number>();
   function noteLength(p: ReactorPrepared | null): void {
@@ -498,7 +502,8 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
     if (n.type !== 'big_hole') return;
     const showing = showingOf(n.copy);
     showing.bigHole ??= n;
-    if (showing.open > 0 || showing.over) return;
+    // Nor is the copy that would play changed under way: a press plays it, and the hole counts once its check ends.
+    if (showing.open > 0 || showing.over || piecesChecked.has(n.copy)) return;
     // Nobody watches it: it is dead at once. A video not yet remembered as ready is still being prepared, and there is
     // nothing to mark: the hole is kept for the end of its showing.
     if (readySourceOf(n.copy)) showingOver(n.copy, showing);
@@ -763,6 +768,33 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
   async function cancel(jobId: string): Promise<void> {
     if (!ready.path || !jobId) return;
     await socketCall(ready.path, 'DELETE', `/v1/jobs/${encodeURIComponent(jobId)}`, undefined, CANCEL_TIMEOUT_MS).catch(() => {});
+  }
+
+  function askCheck(method: 'POST' | 'DELETE', videoPath: string, body?: unknown): void {
+    // Without it nothing is worse than before: a playing film is checked by the program itself.
+    checkCalls = checkCalls.then(async () => {
+      if (ready.path) await socketCall(ready.path, method, `/v1/check/${encodeURIComponent(videoPath)}`, body, CANCEL_TIMEOUT_MS);
+    }).catch(() => {});
+  }
+
+  function checkEveryPiece(videoPath: string, release: { title: string; indexer?: string }): () => void {
+    const before = piecesChecked.get(videoPath) ?? 0;
+    piecesChecked.set(videoPath, before + 1);
+    if (before === 0) askCheck('POST', videoPath, { release });
+    let ended = false;
+    return () => {
+      if (ended) return;
+      ended = true;
+      const left = piecesChecked.get(videoPath)! - 1;
+      if (left > 0) {
+        piecesChecked.set(videoPath, left);
+        return;
+      }
+      piecesChecked.delete(videoPath);
+      const showing = showings.get(videoPath);
+      if (showing && showing.open === 0 && !showing.over) showingOver(videoPath, showing);
+      askCheck('DELETE', videoPath);
+    };
   }
 
   async function findPrepared(source: BackendSource): Promise<PreparedVideo | null> {
@@ -1063,6 +1095,7 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
     prepare,
     probe,
     cancel,
+    checkEveryPiece,
     mediaRequest,
     status,
     start,
