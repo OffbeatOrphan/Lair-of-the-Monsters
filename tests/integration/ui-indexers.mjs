@@ -297,10 +297,13 @@ try {
     const note = row('Limits indexer').getByText('Asked only when the indexers before it find nothing sure');
     assert.equal(await chosen(), 'Main');
     assert.equal(await note.count(), 0);
-    const n = (await api('/api/indexers')).json.length;
-    assert.ok(n >= 3, `${n} indexers`);
-    const all = ['Main', ...Array.from({ length: n - 1 }, (_, i) => `Backup ${i + 1}`)];
-    assert.deepEqual(await offered(), all);
+    assert.deepEqual(await offered(), ['Main', 'Backup 1'], 'with two indexers');
+    const third = { name: 'Third indexer', url: await limitsIndexer(), apiKey: 'synthetic-third-key' };
+    assert.equal((await api('/api/indexers', { method: 'POST', body: JSON.stringify(third) })).status, 201);
+    await page.reload();
+    await place('Third indexer').waitFor();
+    const all = ['Main', 'Backup 1', 'Backup 2'];
+    assert.deepEqual(await offered(), all, 'with three');
 
     await place().selectOption('Backup 1');
     await said();
@@ -342,6 +345,9 @@ try {
     await place().selectOption('Main');
     await said();
     assert.deepEqual(kept(), [false, undefined]);
+    assert.equal((await api('/api/indexers/Third%20indexer/remove', { method: 'POST', body: '{}' })).status, 200);
+    await page.reload();
+    await place().waitFor();
   });
 
   const limitsForm = () => page.getByRole('dialog', { name: 'Edit Limits indexer' }).getByRole('form', { name: 'Rate limits' });
