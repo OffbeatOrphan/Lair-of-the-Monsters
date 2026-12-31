@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { configData } from '../../src/config/schema.ts';
 import type { RequestFor, RequestKind } from '../../src/indexers/door.ts';
 import { line, NoTurnError } from '../../src/indexers/line.ts';
-import type { RateLimits } from '../../src/types.ts';
+import type { RateLimits } from '../../src/indexers/rateLimits.ts';
 import { captureLogs } from './capture-logs.ts';
 
 const saved = configData.indexers;

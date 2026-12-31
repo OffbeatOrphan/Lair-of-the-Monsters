@@ -6,7 +6,7 @@
  */
 
 import { userAgent } from '../userAgent.js';
-import { fetchThroughDoor, type RequestFor } from '../indexers/door.js';
+import { fetchThroughDoor, IndexerNotAskedError, type RequestFor } from '../indexers/door.js';
 import { NoTurnError } from '../indexers/line.js';
 import { namedIndexerIsLocal } from '../indexers/indexerPlace.js';
 import { reachIndexer } from '../indexers/lineDown.js';
@@ -110,7 +110,7 @@ export async function grabNzb(
       else status = { code: nzbResponse.status, text: `${nzbResponse.status} ${nzbResponse.statusText}`.trim() };
     } catch (err) {
       if (stop?.aborted) throw stopped();
-      if (err instanceof NoTurnError) throw err; // it was not asked: neither its fault nor the line's
+      if (err instanceof NoTurnError || err instanceof IndexerNotAskedError) throw err; // it was not asked: neither its fault nor the line's
       // An NZB past the limit is not read on: this Source is skipped, the viewer goes on to the next.
       if (err instanceof BodyTooLargeError) throw sourceFailure(`NZB from ${indexerForLog} is larger than the limit (${limits.nzbBytes} bytes), skipped`);
       // The indexer, not the Source, failed: no dead mark.
@@ -202,7 +202,7 @@ export async function walkGrab(nzbUrl: string, title: string, logPrefix = '', in
 }
 
 /** A stopped grab's indexer was never asked for the NZB (walkGrab): it still waited in its line. */
-export const neverAsked = (err: unknown): boolean => err instanceof NoTurnError || (err as { unsent?: boolean } | null)?.unsent === true;
+export const neverAsked = (err: unknown): boolean => err instanceof NoTurnError || err instanceof IndexerNotAskedError || (err as { unsent?: boolean } | null)?.unsent === true;
 
 /** The grabs under way, by link: a clicked entry and the title's hunt that want one NZB at the same moment share its
  *  download. It is cut off only when every one that waited for it was stopped. `pressed`: a press waits for it too. */

@@ -10,8 +10,8 @@
  * unsent (NoTurnError): the indexer was not asked, so that says nothing of it.
  */
 import { getIndexers } from '../config/index.js';
-import type { RateLimits } from '../types.js';
-import type { RequestFor, RequestKind } from './door.js';
+import { IndexerNotAskedError, type RequestFor, type RequestKind } from './door.js';
+import { rateLimitsOf, type RateLimits } from './rateLimits.js';
 
 export interface TurnAsked {
   indexer: string;
@@ -35,8 +35,7 @@ const MINUTE_MS = 60_000;
 /** The settings are looked at again this often while a request waits. */
 const LOOK_AGAIN_MS = 1_000;
 
-/** The one place the line reads an indexer's Rate limits from its saved entry. */
-const limitsOf = (indexer: string): RateLimits => getIndexers().find(i => i.name === indexer)?.rateLimits ?? {};
+const limitsOf = (indexer: string): RateLimits => rateLimitsOf(getIndexers().find(i => i.name === indexer)?.rateLimits);
 /** Whether a request of this kind takes a turn at all. */
 const takesTurn = (limits: RateLimits, kind: RequestKind): boolean =>
   (limits.perMinute !== undefined || limits.maxConcurrent !== undefined) && !(limits.searchesOnly && kind === 'grab');
@@ -77,8 +76,9 @@ class IndexerLine {
       };
       const onStop = () => {
         leave();
-        say(`was not sent, as nobody waits for it any more (${seconds()} in line)`);
-        reject(stop!.reason);
+        const { reason } = stop!;
+        say(reason instanceof IndexerNotAskedError ? `left the line after ${seconds()}: ${reason.message}` : `was not sent, as nobody waits for it any more (${seconds()} in line)`);
+        reject(reason);
         this.serve();
       };
       const mine: Waiting = {
