@@ -107,6 +107,7 @@ try {
     'POST /api/indexers/:name/update': [[422, { apiKey: 'typed-now' }, at('Refusing') + '/update'], [200, { apiKey: SECRET.answering }, at('Answering') + '/update'], [400, {}, at('Answering') + '/update']],
     'POST /api/indexers/:name/switch': [[200, { on: false }, at('Added') + '/switch'], [400, {}, at('Added') + '/switch'], [404, { on: true }, at('Nobody') + '/switch']],
     'POST /api/indexers/:name/backup': [[200, { on: true }, at('Added') + '/backup']],
+    'POST /api/indexers/:name/limits': [[200, { rateLimits: { perMinute: 25 } }, at('Added') + '/limits'], [400, {}, at('Added') + '/limits']],
     'POST /api/indexers/:name/remove': [[200, {}, at('Login in its address') + '/remove', (j) => { undo = j.undo; }]],
     'POST /api/indexers/restore': [[200, () => ({ undo })], [410, { undo: 'nothing' }]],
     'PUT /api/settings': [[200, { play: { whenToResolve: 'on-tile-selection' } }], [400, { play: { whenToResolve: 'never' } }]],

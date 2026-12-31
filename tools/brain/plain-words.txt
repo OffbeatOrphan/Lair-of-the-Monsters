@@ -16,3 +16,7 @@ Yamata Reactor
 Egress
 Forewatch
 Source
+Rate limits
+Cooldown
+Resting
+Key refused
