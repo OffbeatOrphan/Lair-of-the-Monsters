@@ -1,12 +1,14 @@
 // The door (src/indexers/door.ts): every request to an indexer goes through it, an answer that is no success leaves one
 // log line with what the indexer said and nothing secret, and a request waits for its turn before its time limit starts.
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/indexer-door.test.ts
+import './own-config.ts';
 import { test, after, before, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { grabNzb } from '../../src/backends/nzbGrab.ts';
+import { clearNzbCache } from '../../src/health/nzbContentCache.ts';
 import { cooldown } from '../../src/indexers/cooldown.ts';
 import { fetchThroughDoor } from '../../src/indexers/door.ts';
 import { line, type TurnAsked } from '../../src/indexers/line.ts';
@@ -44,6 +46,7 @@ before(async () => {
 });
 after(() => { indexer.closeAllConnections(); indexer.close(); });
 const kept = { cooldown: { ...cooldown }, line: { ...line } };
+afterEach(() => clearNzbCache()); // each step's download is asked for, not found on disk
 afterEach(() => {
   Object.assign(cooldown, kept.cooldown); Object.assign(line, kept.line);
   bindDetailedLog(() => true);
