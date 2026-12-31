@@ -5,17 +5,20 @@
  *
  * Each switched-on indexer is checked the way the Status page checks it (`checkIndexer`: its caps, and a failed search
  * since); a check is kept for CHECK_TTL_MS per address and key, so the page and the sidebar's failing count can be read
- * again and again without asking the indexers. A change to an indexer (switched on, a new key) checks it again.
+ * again and again without asking the indexers. One that rests or refused its key is not asked (cooldown.ts). A change to an indexer (switched on, a new key) checks it again.
  *
- * Removing keeps the indexer for UNDO_MS under a token, so "Removed. Undo" puts it back where it was, as it was.
+ * Removing keeps the indexer for UNDO_MS under a token, so "Removed. Undo" puts it back where it was, as it was,
+ * with its Cooldown, its refused key and the day's counts. That is in memory only: without Undo they are forgotten.
  */
 import { randomUUID } from 'crypto';
 import type { RateLimits, UsenetIndexer } from '../types.js';
 import { config, getIndexers, addIndexer, deleteIndexer, reorderIndexers, updateIndexer } from '../config/index.js';
-import { CHECK_TTL_MS, checkIndexer, checkLookups, noteIndexerChanged, type IndexerState, type Tone } from '../status/connections.js';
+import { CHECK_TTL_MS, checkIndexer, checkLookups, heldBackState, noteIndexerChanged, type IndexerState, type Tone } from '../status/connections.js';
 import { idWaysOf, type SearchWay } from '../addon/kaijuSearch.js';
 import { shownAddress } from '../config/savedSecrets.js';
+import { cooldown, type RestKind, type Standing } from './cooldown.js';
 import { RATE_LIMITS, RATE_LIMIT_NAMES, SEARCHES_ONLY_NAME, checkRateLimits, rateLimitsOf } from './rateLimits.js';
+import { entriesOf, putBackEntries, type IndexerEntries } from './state.js';
 import { forgetUsage, usageOf } from './usage.js';
 import type { ApiLimits } from '../parsers/newznabClient.js';
 
@@ -32,8 +35,16 @@ export interface IndexerRow {
   backup: boolean;
   /** Its Rate limits; one that is absent is not set. */
   rateLimits: RateLimits;
-  /** ok: answering; danger: failing (message says why); off: switched off. */
-  state: { tone: 'ok' | 'danger' | 'off'; message: string; checkedAt?: string };
+  /** ok: answering; warn: resting; danger: failing (message says why); off: switched off. */
+  state: {
+    tone: 'ok' | 'warn' | 'danger' | 'off'; message: string; checkedAt?: string;
+    keyRefused?: true;
+    /** What rests (absent: both kinds) and until when; no `until`: the next request of that kind shows whether it is open.
+     *  `own`: by the user's own daily limit. */
+    resting?: { only?: RestKind; until?: string; own?: true };
+  };
+  /** When its daily limit was last seen to be open again. */
+  lastReset?: string;
   /** What the indexer reported of today's use; absent when it doesn't report. */
   usage?: ApiLimits;
 }
@@ -70,6 +81,21 @@ function stateOf(ix: UsenetIndexer, fresh: boolean): Promise<IndexerState> {
   return state;
 }
 
+/** The state as the Cooldown has it now, whatever a kept check says; else the check. */
+async function liveStateOf(ix: UsenetIndexer, fresh: boolean): Promise<IndexerState> {
+  const heldBack = heldBackState(ix.name);
+  if (heldBack) return heldBack;
+  const kept = await stateOf(ix, fresh);
+  return heldBackState(ix.name) ?? (kept.is === 'open' ? kept : stateOf(ix, true));
+}
+
+const isoOf = (ms: number) => new Date(ms).toISOString();
+function restingOf(s: Standing): Pick<IndexerRow['state'], 'keyRefused' | 'resting'> {
+  if (s.is === 'open') return {};
+  if (s.is === 'key refused') return { keyRefused: true };
+  return { resting: { ...(s.only ? { only: s.only } : {}), ...(s.until ? { until: isoOf(s.until) } : {}), ...(s.own ? { own: true } : {}) } };
+}
+
 /** The indexer changed: check it again on the next read, here and on Status. */
 function changed(name: string): void {
   for (const k of checks.keys()) if (k.startsWith(name + '\u0000')) checks.delete(k);
@@ -94,8 +120,12 @@ export async function getIndexerTable({ fresh = false, withLookups = true } = {}
   const rows = await Promise.all(all.map(async (ix): Promise<IndexerRow> => {
     const base = { name: ix.name, url: shownAddress(ix.url), host: host(ix.url), enabled: ix.enabled !== false, askedBy: askedBy(ix), backup: ix.backup === true, rateLimits: rateLimitsOf(ix.rateLimits) };
     if (ix.enabled === false) return { ...base, state: { tone: 'off', message: 'Off' } };
-    const s = await stateOf(ix, fresh);
-    return { ...base, state: { tone: s.tone, message: s.message, checkedAt: s.checkedAt }, usage: usageOf(ix.name) };
+    const s = await liveStateOf(ix, fresh);
+    const standing = cooldown.standing(ix.name);
+    return {
+      ...base, state: { tone: s.tone, message: s.message, checkedAt: s.checkedAt, ...restingOf(standing) }, usage: usageOf(ix.name),
+      ...(standing.lastReset ? { lastReset: isoOf(standing.lastReset) } : {}),
+    };
   }));
   const failing = rows.filter((r) => r.state.tone === 'danger');
   return {
@@ -141,7 +171,7 @@ export function saveRateLimits(name: string, given: unknown): Reply {
 }
 
 const UNDO_MS = 10 * 60 * 1000;
-const removed = new Map<string, { at: number; indexer: UsenetIndexer; index: number }>();
+const removed = new Map<string, { at: number; indexer: UsenetIndexer; index: number; known: IndexerEntries }>();
 
 /** Remove an indexer, keeping it under a token for Undo. */
 export function removeIndexer(name: string): Reply & { undo?: string } {
@@ -150,7 +180,7 @@ export function removeIndexer(name: string): Reply & { undo?: string } {
   if (index === -1) return notFound(name);
   const token = randomUUID();
   for (const [k, r] of removed) if (Date.now() - r.at > UNDO_MS) removed.delete(k);
-  removed.set(token, { at: Date.now(), indexer: { ...all[index] }, index });
+  removed.set(token, { at: Date.now(), indexer: { ...all[index] }, index, known: entriesOf(name) });
   deleteIndexer(name);
   forgetUsage(name);
   changed(name);
@@ -161,11 +191,12 @@ export function removeIndexer(name: string): Reply & { undo?: string } {
 export function restoreIndexer(token: string): Reply {
   const r = removed.get(token);
   if (!r || Date.now() - r.at > UNDO_MS) return { ok: false, status: 410, message: 'This removal can no longer be undone. Add the indexer again.' };
-  const { indexer, index } = r;
+  const { indexer, index, known } = r;
   if (find(indexer.name)) return { ok: false, status: 409, message: `You already have an indexer called ${indexer.name}.` };
   const { enabled, ...rest } = indexer;
   addIndexer(rest);
-  updateIndexer(indexer.name, { enabled });
+  putBackEntries(indexer.name, known);
+  updateIndexer(indexer.name, { enabled }); // the day's counts follow its limits here (dayCounts.ts)
   const list = getIndexers();
   const back = list.pop()!;
   list.splice(Math.min(index, list.length), 0, back);
@@ -180,6 +211,17 @@ export function restoreIndexer(token: string): Reply {
 export function saveTestedIndexer(name: string, updates: Pick<UsenetIndexer, 'url' | 'apiKey' | 'local'> & { caps?: UsenetIndexer['caps'] }): Reply {
   if (!find(name)) return notFound(name);
   updateIndexer(name, { url: updates.url, apiKey: updates.apiKey, local: updates.local, ...(updates.caps ? { caps: updates.caps } : {}) });
+  cooldown.passedTest(name);
   changed(name);
   return { ok: true, message: 'Saved' };
+}
+
+/** What a passing Try now or Retry means, in words: the door told the Cooldown of its answer. The test search is the
+ *  indexer's check too, so the table read next asks nothing more. */
+export function triedIndexer(ix: UsenetIndexer): string {
+  changed(ix.name);
+  checks.set(checkKey(ix), { at: Date.now(), state: Promise.resolve({ name: ix.name, tone: 'ok', is: 'open', message: 'Answering', checkedAt: isoOf(Date.now()) }) });
+  const s = cooldown.standing(ix.name);
+  return s.is === 'resting' && s.only === 'grab'
+    ? `The test search worked. The next download shows whether ${ix.name} gives downloads again.` : `The test search worked: ${ix.name} is asked again.`;
 }

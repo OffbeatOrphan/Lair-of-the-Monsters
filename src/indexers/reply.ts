@@ -22,7 +22,7 @@ export interface IndexerReply {
   error?: { code?: string; description?: string };
 }
 
-const isSuccess = (status: number) => status >= 200 && status < 300;
+export const isSuccess = (status: number) => status >= 200 && status < 300;
 
 export function replyOf(status: number, headers: Map<string, string>, whole: string): IndexerReply {
   const body = whole.slice(0, REPLY_START);
@@ -60,10 +60,10 @@ function withoutWhatWasSent(text: string, url: string, params: Record<string, un
   return out;
 }
 
-const unescapeXml = (s: string) => s.replace(/&quot;/g, '"').replace(/&(?:apos|#0?39);/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+export const unescapeXml = (s: string) => s.replace(/&quot;/g, '"').replace(/&(?:apos|#0?39);/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
 /** What the indexer said in words: its error's text, a page's title, or an answer in plain text. */
-function wordsOf(reply: IndexerReply): string {
+export function wordsOf(reply: IndexerReply): string {
   if (reply.error) return reply.error.description ?? '';
   if (/^\s*</.test(reply.body)) return /<title>([^<]*)/i.exec(reply.body)?.[1] ?? '';
   return reply.body;

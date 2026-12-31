@@ -67,7 +67,7 @@ try {
   const before = { '/setup/connect': signIn, '/biomes': signIn, '/account': signIn, '/usenet': signIn, '/setup/biome': signIn, '/setup/try': signIn, '/install': withBiome, '/indexers': signIn, '/playback': signIn };
   // A page's extra states, each shot after the page itself as `<page>-<state>-<theme>-<width>`.
   // Indexers: a second indexer that refuses its key (the world's key-checking indexer), added once.
-  let refusing = false;
+  let refusing = false, restingUrl = null;
   // Biomes: the ones its `added` state adds, once, and a temporary answered Biome deleted before each base shot.
   let biomesAdded = false;
   let editBiomeKey = null;
@@ -427,6 +427,16 @@ try {
         }
         await page.reload();
         await page.getByRole('button', { name: /Update API key/ }).waitFor();
+      },
+      // One that asked to be left alone, beside the one whose key is refused.
+      resting: async (page) => {
+        if (!restingUrl) {
+          restingUrl = await world.restingIndexer();
+          await call('/api/indexers', { name: 'Quiet Harbour', url: restingUrl, apiKey: 'synthetic-resting-key' });
+          await call('/api/indexers/Quiet%20Harbour/try', {});
+        }
+        await page.reload();
+        await page.getByText('Resting', { exact: true }).waitFor();
       },
       edit: async (page) => {
         await page.getByRole('button', { name: /Update API key/ }).click();

@@ -13,6 +13,7 @@ import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import express from 'express';
 import { redirectConfigDir } from './redirect-config.ts';
 import { captureLogs } from './capture-logs.ts';
+import { noneRests } from './local-indexers.ts';
 import { badSource, standInReactor, until, type PrepareAnswer } from './stand-in-reactor.ts';
 
 const redirected = redirectConfigDir('ck-hunt-order-');
@@ -137,6 +138,7 @@ const hunting = (candidateCount: number, ambush = false) => {
   configData.play = { ...playDefaults, whenToResolve: ambush ? 'on-results' : 'on-tile-selection' };
 };
 beforeEach(() => {
+  noneRests();
   clearSearchCache();
   clearRegenerationGroups();
   forgetDeadSources();

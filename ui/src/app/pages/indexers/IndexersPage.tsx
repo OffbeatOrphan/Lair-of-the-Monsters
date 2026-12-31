@@ -11,7 +11,7 @@ import { SignInForm } from '@/auth/SignIn';
 import { AddIndexer } from '@/indexers/AddIndexer';
 import { setFailingIndexers } from '@/indexers/failing';
 import { cn } from '@/lib/utils';
-import { loadTable, markBackup, removeIndexer, restoreIndexer, switchIndexer, type IndexerRow, type IndexerTable, type RateLimits } from './api';
+import { loadTable, markBackup, removeIndexer, restoreIndexer, switchIndexer, tryIndexer, type IndexerRow, type IndexerTable, type RateLimits } from './api';
 import { IndexerItem, RemovedItem, cols } from './IndexerList';
 import { EditDialog, LookupDialog } from './Dialogs';
 
@@ -21,12 +21,13 @@ type Removed = { name: string; undo: string; at: number; busy: boolean; error?: 
 function summaryOf(t: IndexerTable): string {
   if (t.indexers.length === 0) return 'None yet. Add your first one from the list.';
   const on = t.indexers.filter((i) => i.enabled);
-  const parts = [`${on.length - t.failing} answering`, ...(t.failing ? [`${t.failing} failing`] : []), ...(on.length < t.indexers.length ? [`${t.indexers.length - on.length} off`] : [])];
+  const resting = on.filter((i) => i.state.tone === 'warn').length;
+  const parts = [`${on.length - t.failing - resting} answering`, ...(resting ? [`${resting} resting`] : []), ...(t.failing ? [`${t.failing} failing`] : []), ...(on.length < t.indexers.length ? [`${t.indexers.length - on.length} off`] : [])];
   return parts.join(', ');
 }
 
 function Indexers({
-  load, now, removed, removeError, onSwitch, onBackup, onEdit, onRemove, onUndo,
+  load, now, removed, removeError, onSwitch, onBackup, onTry, onEdit, onRemove, onUndo,
 }: {
   load: Load;
   now: number;
@@ -35,6 +36,7 @@ function Indexers({
   removeError: string | null;
   onSwitch: (ix: IndexerRow, on: boolean) => Promise<string | null>;
   onBackup: (ix: IndexerRow, on: boolean) => Promise<string | null>;
+  onTry: (ix: IndexerRow) => Promise<{ ok: boolean; message: string }>;
   onEdit: (ix: IndexerRow) => void;
   onRemove: (ix: IndexerRow) => void;
   onUndo: (r: Removed) => void;
@@ -75,6 +77,7 @@ function Indexers({
               now={now}
               onSwitch={(on) => onSwitch(ix, on)}
               onBackup={(on) => onBackup(ix, on)}
+              onTry={() => onTry(ix)}
               onEdit={() => onEdit(ix)}
               onRemove={() => onRemove(ix)}
             />
@@ -240,6 +243,12 @@ export function IndexersPage() {
     return null;
   };
 
+  const onTry = async (ix: IndexerRow) => {
+    const r = await tryIndexer(ix.name);
+    await reload();
+    return r;
+  };
+
   const onRemove = async (ix: IndexerRow) => {
     setRemoveError(null);
     const r = await removeIndexer(ix.name);
@@ -264,6 +273,14 @@ export function IndexersPage() {
   };
 
   const table = load.phase === 'ready' ? load.table : null;
+  // The first rest to end makes the table old: it is read again then. One that ends later than in an hour is not waited for.
+  const nextEnd = Math.min(...(table?.indexers ?? []).flatMap((i) => (i.enabled && i.state.resting?.until ? [Date.parse(i.state.resting.until)] : [])));
+  useEffect(() => {
+    const ms = nextEnd - Date.now();
+    if (!(ms < 3_600_000)) return;
+    const timer = window.setTimeout(() => void reload(), Math.max(1_000, ms + 500));
+    return () => window.clearTimeout(timer);
+  }, [nextEnd, reload]);
   useEffect(() => {
     if (landing.wanted === null || !table) return;
     const ix = table.indexers.find((i) => i.name === landing.wanted);
@@ -290,6 +307,7 @@ export function IndexersPage() {
             removeError={removeError}
             onSwitch={onSwitch}
             onBackup={onBackup}
+            onTry={onTry}
             onEdit={(ix) => openEdit(ix)}
             onRemove={(ix) => void onRemove(ix)}
             onUndo={(r) => void onUndo(r)}

@@ -140,6 +140,12 @@ export class WalkLimits {
     return !wasFull && this.isFull(indexer);
   }
 
+  /** The NZB just counted (`downloads`) was never asked of the indexer: it is no download. */
+  notAsked(indexer: string): void {
+    const count = this.downloaded.get(indexer) ?? 0;
+    if (count > 0) this.downloaded.set(indexer, count - 1);
+  }
+
   /** Grabs the Walk made. */
   get grabCount(): number { return this.grabs; }
 

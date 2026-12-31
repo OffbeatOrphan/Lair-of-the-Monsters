@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
+import { noneRests } from './local-indexers.ts';
 import { captureLogs } from './capture-logs.ts';
 import { redirectConfigDir } from './redirect-config.ts';
 import { until } from './stand-in-reactor.ts';
@@ -16,6 +17,7 @@ const { configData } = await import('../../src/config/index.ts');
 const { streamsFor, clearSearchCache } = await import('../../src/addon/index.ts');
 const { fetchThroughDoor } = await import('../../src/indexers/door.ts');
 const { line } = await import('../../src/indexers/line.ts');
+const { ListSearch } = await import('../../src/indexers/listSearch.ts');
 const { askSearchPage } = await import('../../src/indexers/searchPage.ts');
 const { clearKeptSearches, searchCacheHolds } = await import('../../src/indexers/searchCache.ts');
 const { usageOf, forgetUsage } = await import('../../src/indexers/usage.ts');
@@ -75,6 +77,7 @@ const interceptor = axios.interceptors.request.use((cfg: InternalAxiosRequestCon
 
 const saved = { ...configData }, savedLimits = { ...limits }, realLine = { ...line }, savedTimeout = process.env.SEARCH_TIMEOUT;
 beforeEach(() => {
+  noneRests();
   clearSearchCache();
   resetAllStats();
   for (const i of [one, two]) { i.asked.length = 0; i.held.length = 0; i.closed = 0; i.says = () => ({ body: rss([]) }); forgetUsage(i.name); }
@@ -97,7 +100,7 @@ const LIST: RequestFor = { what: 'list', list: 1 };
 const page = (indexer: { name: string; url: string; apiKey: string }, q = 'Quokka', more: Record<string, string | number> = {}, opts: { for?: RequestFor; stop?: AbortSignal } = {}) =>
   askSearchPage({ enabled: true, local: true, ...indexer } as never, { t: 'search', apikey: indexer.apiKey, q, ...more }, { for: LIST, timeoutMs: 5000, page: 1, ...opts });
 const search = async (q: string) => {
-  const s = new UsenetSearcher(one.entry as never, LIST);
+  const s = new UsenetSearcher(one.entry as never, new ListSearch());
   const found = await quiet(() => s.search(q));
   return { s, titles: found.map(r => r.title) };
 };
@@ -219,6 +222,7 @@ for (const [what, answer] of Object.entries(BAD)) {
     one.says = () => answer;
     assert.deepEqual((await search('Quokka')).titles, []);
     const before = one.asked.length;
+    noneRests(); // one that refused rests
     one.says = () => ({ body: rss(['Found']) });
     assert.deepEqual((await search('Quokka')).titles, ['Found']);
     assert.equal(one.asked.length, before + 1);
@@ -273,7 +277,8 @@ test('a kept answer does not hide an indexer that fails now', async () => {
   assert.deepEqual([s.answeredAny(), s.allAnswered(), s.askedNothing()], [false, false, false]);
 
   // The kept first page, and a further one it refuses.
-  const paged = new UsenetSearcher(one.entry as never, LIST);
+  noneRests();
+  const paged = new UsenetSearcher(one.entry as never, new ListSearch());
   const found = await quiet(() => paged.search('Quokka', undefined, { enabled: true, maxPages: 1 }));
   assert.deepEqual(found.map(r => r.title), ['First']);
   assert.match(paged.failure() ?? '', /answered 429/);
@@ -347,11 +352,24 @@ test('a newer list that joins a request in the line gives it its number', async 
   await until(() => waits !== undefined, 'the line');
   const b = page(one.entry, 'Quokka', {}, { for: { what: 'list', list: 9 } });
   const c = page(one.entry, 'Quokka', {}, { for: { what: 'list', list: 2 } });
-  assert.deepEqual(waits, { what: 'list', list: 9 });
+  assert.equal((waits as { list?: number }).list, 9);
   assert.equal(older.list, 4, 'the older list keeps its own number');
   turn();
   await Promise.all([a, b, c]);
   assert.equal(one.asked.length, 1);
+});
+
+test('everyone who shares a request is told while it waits in the line, who joins later too', async () => {
+  let its: Extract<RequestFor, { what: 'list' }> | undefined, turn = () => {};
+  line.waitForTurn = asked => { its = asked.for as typeof its; its!.inLine?.(true); return new Promise(go => { turn = () => { its!.inLine?.(false); go(() => {}); }; }); };
+  const told: string[] = [];
+  const asker = (who: string, list: number) => ({ for: { what: 'list' as const, list, inLine: (waits: boolean) => { told.push(`${who} ${waits}`); } } });
+  const a = page(one.entry, 'Quokka', {}, asker('older', 4));
+  await until(() => its !== undefined, 'the line');
+  const b = page(one.entry, 'Quokka', {}, asker('newer', 9));
+  turn();
+  await Promise.all([a, b]);
+  assert.deepEqual(told, ['older true', 'newer true', 'older false', 'newer false']);
 });
 
 test('a test search asks the indexer each time', async () => {

@@ -15,6 +15,7 @@
 
 import { config as globalConfig } from '../config/index.js';
 import { AMBUSH_GRABS, SEARCH_CACHE_TTL_SECONDS } from '../config/fixedValues.js';
+import { rateLimitsOf } from '../indexers/rateLimits.js';
 import { WalkLimits } from './walk.js';
 import type { ReleaseSource } from './types.js';
 
@@ -26,7 +27,7 @@ export const sourceKey = (c: { nzbUrl: string; title: string }): string => `${c.
 
 /** The most NZBs an Ambush downloads from this indexer before a press: its own number (0: no limit), else AMBUSH_GRABS. */
 export function ambushGrabsOf(indexer: string): number {
-  const own = (globalConfig.indexers ?? []).find(i => i.name === indexer)?.rateLimits?.ambushGrabs ?? AMBUSH_GRABS;
+  const own = rateLimitsOf((globalConfig.indexers ?? []).find(i => i.name === indexer)?.rateLimits).ambushGrabs ?? AMBUSH_GRABS;
   return own === 0 ? Infinity : own;
 }
 

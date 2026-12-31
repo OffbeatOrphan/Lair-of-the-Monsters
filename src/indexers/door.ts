@@ -15,11 +15,12 @@ import { logRefusal, replyOf, REPLY_START } from './reply.js';
 export type RequestKind = 'search' | 'grab' | 'caps' | 'test';
 
 /** What a request is for: a press; an Ambush, until its `pressed` aborts, as a press then waits on it; a list, the
- *  newest with the highest number; a page of the settings, or the app's own upkeep. */
+ *  newest with the highest number, told when its request begins to wait in the indexer's line and when it no longer does
+ *  (`inLine`, never called for one that gets its turn at once); a page of the settings, or the app's own upkeep. */
 export type RequestFor =
   | { what: 'press' }
   | { what: 'ambush'; pressed?: AbortSignal }
-  | { what: 'list'; list: number }
+  | { what: 'list'; list: number; inLine?: (waits: boolean) => void }
   | { what: 'page' };
 
 export interface DoorRequest {
@@ -29,6 +30,8 @@ export interface DoorRequest {
   /** Aborted: the caller no longer waits. The request is cut off, or never sent, and rejects with the stop's reason. */
   stop?: AbortSignal;
   headers?: Record<string, string>;
+  /** Asked with another key or address than the saved ones: the Cooldown is neither asked nor told. */
+  notAsSaved?: boolean;
   /** The owner added the indexer at a local address (indexerPlace.ts). */
   local?: boolean;
   /** How long it may take once it is sent (ms). */
@@ -43,26 +46,46 @@ export class IndexerNotAskedError extends Error {
 /** How long a refusal's words are waited for: its status has already said that it is one. */
 const REFUSAL_WORDS_MS = 1_000;
 
-/** Lets a request in: past the Cooldown and the line. `leave` gives its turn back; only the first call counts. */
+/**
+ * Lets a request in: past the Cooldown and the line. The Cooldown is asked again once the turn came, and one that begins
+ * while the request waits ends the waiting. `leave` gives the turn back; only the first call counts.
+ */
 async function enter(asked: DoorRequest): Promise<{ sentAt: number; leave: () => void }> {
   const { indexer, kind, stop, timeoutMs } = asked;
   stop?.throwIfAborted();
+  if (indexer === undefined) return { sentAt: Date.now(), leave: () => {} };
+  const heldBack = (hasTurn: boolean) => {
+    const may = asked.notAsSaved ? { go: true as const } : cooldown.mayAsk(indexer, kind, asked, hasTurn);
+    return may.go ? undefined : new IndexerNotAskedError(may.why);
+  };
   let done = () => {};
-  if (indexer !== undefined) {
-    const may = cooldown.mayAsk(indexer, kind);
-    if (!may.go) throw new IndexerNotAskedError(may.why);
-    done = await line.waitForTurn({ indexer, kind, for: asked.for, timeoutMs, stop });
-  }
   let left = false;
-  const leave = () => { if (!left) { left = true; done(); } };
-  if (stop?.aborted) { leave(); throw stop.reason; }
-  return { sentAt: Date.now(), leave };
+  const leave = () => { if (!left) { left = true; cooldown.ended(indexer, kind, asked); done(); } };
+  const wait = new AbortController();
+  const onStop = () => wait.abort(stop!.reason);
+  stop?.addEventListener('abort', onStop, { once: true });
+  const unhook = cooldown.onRefusal(indexer, () => { const held = heldBack(true); if (held) wait.abort(held); });
+  try {
+    const held = heldBack(false);
+    if (held) throw held;
+    done = await line.waitForTurn({ indexer, kind, for: asked.for, timeoutMs, stop: wait.signal });
+    wait.signal.throwIfAborted();
+    const heldNow = heldBack(true);
+    if (heldNow) throw heldNow;
+    return { sentAt: Date.now(), leave };
+  } catch (err) {
+    leave();
+    throw err;
+  } finally {
+    unhook();
+    stop?.removeEventListener('abort', onStop);
+  }
 }
 
 function heard(asked: DoorRequest & { names?: string[] }, sentAt: number, url: string, params: Record<string, unknown> | undefined, status: number, headers: Map<string, string>, body: string): void {
   const reply = replyOf(status, headers, body);
   logRefusal(reply, { indexer: asked.indexer, kind: asked.kind, names: asked.names, url, params });
-  if (asked.indexer !== undefined) cooldown.answered(asked.indexer, asked.kind, reply, sentAt);
+  if (asked.indexer !== undefined && !asked.notAsSaved) cooldown.answered(asked.indexer, asked.kind, reply, sentAt, url);
 }
 
 /** A signal that aborts with the stop, and with a TimeoutError after `ms`, counted from now. */
@@ -109,6 +132,8 @@ export type DoorFetchOptions = DoorRequest & {
   firstHopLocal?: boolean;
   /** Names the indexer's words could repeat (the release's). */
   names?: string[];
+  /** Told as it is sent, its wait in the line over. */
+  onSent?: () => void;
 };
 
 export interface DoorAnswer {
@@ -127,6 +152,7 @@ export interface DoorAnswer {
 export async function fetchThroughDoor(url: string, asked: DoorFetchOptions): Promise<DoorAnswer> {
   const { headers, maxBytes = Infinity, local, firstHopLocal, timeoutMs, stop } = asked;
   const { sentAt, leave } = await enter(asked);
+  asked.onSent?.();
   const cut = cutAfter(timeoutMs, stop);
   const end = () => { cut.end(); leave(); };
   cut.signal.addEventListener('abort', end, { once: true });

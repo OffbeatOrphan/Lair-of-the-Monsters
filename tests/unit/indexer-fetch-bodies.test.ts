@@ -12,7 +12,7 @@ import { fetchFromIndexer } from '../../src/indexerFetch.ts';
 import { grabNzb } from '../../src/backends/nzbGrab.ts';
 import { runTestSearch } from '../../src/parsers/indexerTestSearch.ts';
 import { captureLogs } from './capture-logs.ts';
-import { savedAsLocal } from './local-indexers.ts';
+import { noneRests, savedAsLocal } from './local-indexers.ts';
 
 const NZB = '<?xml version="1.0"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><file subject="x"><segments><segment bytes="1" number="1">a@b</segment></segments></file></nzb>';
 const RSS = '<?xml version="1.0"?><rss version="2.0"><channel><title>x</title><item><title>Synthetic.Film.2026.1080p.WEB-DL.H264-GRP</title></item></channel></rss>';
@@ -82,6 +82,7 @@ for (const how of ['raw-deflate', 'deflate']) {
 
 for (const status of [404, 429, 500]) {
   test(`an NZB grab answered ${status} stops reading at once and gives its connection back`, SOON, async () => {
+    noneRests();
     const path = `/nzb/trickle/${status}`;
     let err: Error | undefined;
     await captureLogs(async () => {

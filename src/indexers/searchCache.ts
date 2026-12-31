@@ -22,6 +22,9 @@ interface UnderWay {
   cut: AbortController;
   waiting: number;
   answer: Promise<Buffer>;
+  /** Whether it waits in the indexer's line, and who of its askers is told so (RequestFor's `inLine`). */
+  inLine: boolean;
+  tell: Set<(waits: boolean) => void>;
 }
 
 interface Kept { answer: Buffer; bytes: number; until: number; timer: NodeJS.Timeout }
@@ -65,15 +68,21 @@ function keptAnswer(key: string): Buffer | undefined {
 /**
  * THE PLACE where a newer list joins a request that may still wait in the line for an older one. `request.for` is the
  * object the door hands to the line (`TurnAsked.for`), so a line that reads it when it picks who goes next sees the
- * newer list's number. A line that sorts only when a request comes in has to be told from here.
+ * newer list's number.
  */
-function joinedBy(request: SharedRequest, asker: RequestFor): void {
-  if (request.for.what === 'list' && asker.what === 'list') request.for.list = Math.max(request.for.list, asker.list);
+function joinedBy({ request, inLine, tell }: UnderWay, asker: RequestFor): void {
+  if (asker.what !== 'list') return;
+  if (request.for.what === 'list') request.for.list = Math.max(request.for.list, asker.list);
+  if (!asker.inLine) return;
+  tell.add(asker.inLine);
+  if (inLine) asker.inLine(true);
 }
 
 function start<T>(key: string, asker: RequestFor, send: (request: SharedRequest) => Promise<{ answer: T; good: boolean }>): UnderWay {
   const cut = new AbortController();
-  const request: SharedRequest = { for: { ...asker }, stop: cut.signal };
+  const tell: UnderWay['tell'] = new Set(asker.what === 'list' && asker.inLine ? [asker.inLine] : []);
+  const inLine = (waits: boolean) => { shared.inLine = waits; for (const each of tell) each(waits); };
+  const request: SharedRequest = { for: asker.what === 'list' ? { ...asker, inLine } : { ...asker }, stop: cut.signal };
   const run = async () => {
     try {
       const { answer, good } = await send(request);
@@ -85,7 +94,7 @@ function start<T>(key: string, asker: RequestFor, send: (request: SharedRequest)
       if (underWay.get(key) === shared) underWay.delete(key);
     }
   };
-  const shared: UnderWay = { request, cut, waiting: 0, answer: Promise.resolve().then(run) };
+  const shared: UnderWay = { request, cut, waiting: 0, inLine: false, tell, answer: Promise.resolve().then(run) };
   shared.answer.catch(() => {}); // each asker hears of it by itself, and there may be none left
   underWay.set(key, shared);
   return shared;
@@ -122,7 +131,7 @@ export async function askOnce<T>(
   const had = keptAnswer(key);
   if (had) return { answer: deserialize(had) as T, from: 'kept' };
   const other = underWay.get(key);
-  if (other) joinedBy(other.request, asker.for);
+  if (other) joinedBy(other, asker.for);
   const answer = await answerFor(key, other ?? start(key, asker.for, send), asker.stop);
   return { answer: deserialize(answer) as T, from: other ? 'joined' : 'sent' };
 }

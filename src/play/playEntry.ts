@@ -16,9 +16,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 import { logPrepareStart, isVideoPathBroken, clearVideoPathBroken } from './streamCache.js';
 import { remember, recall, sourcesOf } from './sourceMemory.js';
-import { forgetShowings, showingOf, sourceKey, type Showing } from './showing.js';
+import { forgetShowings, isWaitedOn, showingOf, sourceKey, type Showing } from './showing.js';
 import { devSwitchOn, logPlayFailed, logStep } from '../utils/stepTiming.js';
-import { grabIsFree, grabRelease, heldBack, indexersLeft, markSourceAlone, refusedBy, linkGone, wasHeld } from './releaseGrab.js';
+import { grabIsFree, grabRelease, heldBack, indexersLeft, leftAfter, markSourceAlone, refusedBy, linkGone, wasHeld } from './releaseGrab.js';
 import { mergeLate, placesOf, shiftPlaces } from './lateSources.js';
 import { getActiveBackend, PrepareCancelledError, type Backend, type BackendSource, type WhoWaits } from '../backends/index.js';
 import { isBadForEveryEpisode, LinkGoneError } from '../backends/nzbGrab.js';
@@ -253,6 +253,10 @@ export function listAsked(manifestKey: string, sessionKey: string): void {
     run.all.abort();
   }
 }
+
+/** A press waits for this title's video: of Pulse Hunt, or of a list entry, which the hunt may still take over. */
+export const pressWaitsOn = (sessionKey: string): boolean =>
+  isWaitedOn(sessionKey) || (claimedSessions.has(sessionKey) && sessionPromises.get(sessionKey)?.resolvedData === undefined);
 
 /** A clicked entry's video arrived: the title's hunt starts nothing more, and what it learned is kept (its ready
  *  Source, its dead marks, what its checks found healthy). */
@@ -753,7 +757,7 @@ export async function playEntryFromCandidates(
               runOf(d.index).grabError = err;
               const held = wasHeld(err); // no indexer was asked: nothing failed
               if (!held) console.log(`${tag} ❌ Grab failed for ${named(name(d.index))}: ${err.message}`);
-              post({ type: 'grabFailed', index: d.index, badSource: isSourceFailure(err), refused: refusedBy(err), linkGone: linkGone(err), left: indexersLeft(c, play), ...(held ? { held } : {}) });
+              post({ type: 'grabFailed', index: d.index, badSource: isSourceFailure(err), refused: refusedBy(err), linkGone: linkGone(err), left: leftAfter(err, c, play), ...(held ? { held } : {}) });
             });
           return;
         }

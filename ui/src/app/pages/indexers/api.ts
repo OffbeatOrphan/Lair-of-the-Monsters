@@ -23,8 +23,17 @@ export interface IndexerRow {
   backup: boolean;
   /** Its Rate limits; one that is absent is not set. */
   rateLimits: RateLimits;
-  state: { tone: 'ok' | 'danger' | 'off'; message: string; checkedAt?: string };
+  /** warn: it rests, `resting` saying what (absent: everything) and until when (absent: the next request shows it). */
+  state: {
+    tone: 'ok' | 'warn' | 'danger' | 'off';
+    message: string;
+    checkedAt?: string;
+    keyRefused?: true;
+    resting?: { only?: 'search' | 'grab'; until?: string; own?: true };
+  };
   usage?: Usage;
+  /** When its daily limit was last seen to be open again. */
+  lastReset?: string;
 }
 
 export interface IndexerTable {
@@ -55,6 +64,8 @@ async function post<T extends object = object>(path: string, body: unknown = {})
 const at = (name: string) => `/api/indexers/${encodeURIComponent(name)}`;
 
 export const switchIndexer = (name: string, on: boolean) => post(`${at(name)}/switch`, { on });
+/** Try now and Retry: one small test search. */
+export const tryIndexer = (name: string) => post(`${at(name)}/try`);
 export const markBackup = (name: string, on: boolean) => post(`${at(name)}/backup`, { on });
 export const saveRateLimits = (name: string, rateLimits: RateLimits) => post(`${at(name)}/limits`, { rateLimits });
 export const removeIndexer = (name: string) => post<{ undo?: string }>(`${at(name)}/remove`);

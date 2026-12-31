@@ -1817,7 +1817,7 @@ export const playTimeFailureScenarios = [
   },
   {
     // A clicked list entry whose check cannot answer (the indexer does not hand out the NZB): the failure video,
-    // nothing is handed over, and the Source is not dead, so it plays once the indexer answers.
+    // nothing is handed over, and the Source is not dead, so it plays once the indexer's rest is over and it answers.
     id: 'list-entry-check-that-cannot-answer-is-not-dead',
     async run(w) {
       const { id, sources } = offerMovie(w, [{ tag: 'unanswered-a' }, { tag: 'unanswered-b' }]);
@@ -1830,6 +1830,7 @@ export const playTimeFailureScenarios = [
         w.backend.setIndexerDown(0);
       }
       assert.equal(w.backend.handed.length, before, 'nothing is handed over');
+      await w.noneRests();
       const again = await w.list('movie', id);
       const entry = again.find(s => !isPlayEntry(s) && entryTitle(s) === sources[0].title);
       assert.ok(entry, 'the Source is still offered');
@@ -2814,6 +2815,7 @@ export async function runPlayTimeParity(w, scenarios = playTimeScenarios) {
     const before = w.backend.calls.length;
     const start = Date.now();
     try {
+      await w.noneRests(); // an indexer that refused in the scenario before
       const out = await s.run(w);
       // A scenario's captured log lines (`capture`) ride in its result.
       results.push({ id: s.id, status: 'pass', ms: Date.now() - start, ...(out?.capture ? { capture: out.capture } : {}) });
