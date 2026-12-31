@@ -125,6 +125,9 @@ export class WalkLimits {
   /** A press: every indexer may be asked again. What was downloaded still counts in the WALK_MAX_GRABS. */
   lift(): void { this.most = undefined; }
 
+  /** Nobody pressed yet (`hold`). */
+  get holds(): boolean { return this.most !== undefined; }
+
   /** The indexer gave all it may before a press: it is passed by until then. */
   isFull(indexer: string): boolean {
     return this.most !== undefined && (this.downloaded.get(indexer) ?? 0) >= this.most(indexer);
@@ -519,13 +522,13 @@ export class Walk {
   waitsForPress(m: WalkMember): boolean { return m.again === true && this.isHeld(m.index); }
 
   private isHeld(index: number): boolean {
-    return this.opts.isHeld?.(index) === true && !this.hits.has(index) && !this.opts.isDead(index);
+    return this.limits.holds && this.opts.isHeld?.(index) === true && !this.hits.has(index) && !this.opts.isDead(index);
   }
 
   /** The first tier (`tierOf`) with a Release that waits for a press; Infinity when none does, or no grab is left. What
    *  comes after it in the hunt's order does not play before that press. */
   private heldTier(): number {
-    if (!this.opts.isHeld || this.limits.stopped) return Infinity;
+    if (!this.limits.holds || this.limits.stopped) return Infinity;
     let tier = Infinity;
     for (const m of this.members) if (this.waitsForPress(m)) tier = Math.min(tier, this.tierOfMember(m));
     for (const i of this.deferred) if (this.isHeld(i)) tier = Math.min(tier, this.tierOf(i));
