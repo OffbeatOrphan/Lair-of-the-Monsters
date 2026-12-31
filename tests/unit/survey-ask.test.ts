@@ -40,10 +40,10 @@ test('a season Main holds is one search, and nobody else is asked', async () => 
 });
 
 test('an episode the season does not show is asked by itself, then at the backups in their order', async () => {
-  const w = world({ Main: { season: [1], own: [2] }, B1: {}, B3: { season: [3] } });
-  const { episodes } = await w.survey([ix('B3', { backup: true, backupLevel: 3 }), ix('B1', { backup: true }), ix('Main')], [1, 2, 3, 4]);
+  const w = world({ Main: { season: [1], own: [2] }, B1: {}, B12: { season: [3] } });
+  const { episodes } = await w.survey([ix('B12', { backup: true, backupLevel: 12 }), ix('B1', { backup: true }), ix('Main')], [1, 2, 3, 4]);
   assert.deepEqual(episodes, { 1: 'yes', 2: 'yes', 3: 'yes', 4: 'no' });
-  assert.deepEqual(w.log, ['Main season', 'Main 2', 'Main 3', 'Main 4', 'B1 season', 'B1 3', 'B1 4', 'B3 season', 'B3 4']);
+  assert.deepEqual(w.log, ['Main season', 'Main 2', 'Main 3', 'Main 4', 'B1 season', 'B1 3', 'B1 4', 'B12 season', 'B12 4']);
 });
 
 test('an indexer that could not be asked ends it with unknown, and the backups are spared', async () => {

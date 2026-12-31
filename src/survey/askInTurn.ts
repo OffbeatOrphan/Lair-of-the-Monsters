@@ -67,9 +67,8 @@ export async function askInTurn(asked: SeasonAsked, indexers: UsenetIndexer[], s
     episodes: Object.fromEntries(asked.episodes.map(e => [String(e), missing.has(e) ? left : 'yes'])),
     searches, ...(retryAfterS === undefined ? {} : { retryAfterS }),
   });
-  for (const place of [0, 1, 2, 3]) {
+  for (const place of [...new Set(indexers.map(backupPlace))].sort((a, b) => a - b)) {
     const here = indexers.filter(i => backupPlace(i) === place);
-    if (here.length === 0) continue;
     for (const indexer of inTurn(place, here, asked.key)) {
       for (const { episode, search } of await asked.searchesAt(indexer)) {
         if (episode !== undefined && !missing.has(episode)) continue;
