@@ -98,7 +98,7 @@ export async function grabNzb(
         kind: 'grab',
         for: asker,
         stop,
-        onSent,
+        onSent: () => { sentAt = Date.now(); onSent?.(); },
         timeoutMs: downloadTimeoutMs,
         names: [title],
         headers: { 'User-Agent': downloadUserAgent },
@@ -106,7 +106,6 @@ export async function grabNzb(
         local: await namedIndexerIsLocal(indexerName),
       });
       began = true;
-      sentAt = nzbResponse.sentAt;
       if (nzbResponse.ok) body = await nzbResponse.text();
       else status = { code: nzbResponse.status, text: `${nzbResponse.status} ${nzbResponse.statusText}`.trim() };
     } catch (err) {

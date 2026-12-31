@@ -115,8 +115,6 @@ export type DoorFetchOptions = DoorRequest & {
 };
 
 export interface DoorAnswer {
-  /** When the request was sent, its wait in the line over. */
-  sentAt: number;
   ok: boolean;
   status: number;
   statusText: string;
@@ -144,10 +142,10 @@ export async function fetchThroughDoor(url: string, asked: DoorFetchOptions): Pr
       const start = await answer.start(Math.min(REPLY_START, maxBytes), REFUSAL_WORDS_MS);
       end();
       hear(start);
-      return { sentAt, ok, status, statusText, text: async () => start };
+      return { ok, status, statusText, text: async () => start };
     }
     return {
-      sentAt, ok, status, statusText,
+      ok, status, statusText,
       text: async () => {
         try {
           const body = await answer.text();
