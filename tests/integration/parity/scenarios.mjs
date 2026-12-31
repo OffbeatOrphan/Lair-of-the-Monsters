@@ -322,12 +322,12 @@ const failureScenarios = [
 scenarios.push(...failureScenarios);
 
 /** Run every scenario against one fake Backend. Returns per-scenario results. */
-export async function runParity({ kaiju, backend, playsEnded }) {
+export async function runParity({ kaiju, backend, playsEnded, noneRests }) {
   const results = [];
   for (const s of scenarios) {
     const before = backend.calls.length;
     try {
-      await s.run({ kaiju, backend, playsEnded });
+      await s.run({ kaiju, backend, playsEnded, noneRests });
       results.push({ id: s.id, status: 'pass' });
     } catch (e) {
       results.push({ id: s.id, status: 'fail', error: String(e), calls: backend.calls.slice(before).slice(-15) });
