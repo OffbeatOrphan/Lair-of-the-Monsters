@@ -21,6 +21,9 @@ savedAsLocal('FakeIndexer'); // the stand-in indexers here are on loopback: inde
 const VALID_NZB = `<?xml version="1.0"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><file subject="&quot;a.mkv&quot;"><segments><segment bytes="1" number="1">a@fake</segment></segments></file></nzb>`;
 
 // Fake indexer: the path picks the reply.
+const ERROR_WORDS: Record<string, string> = {
+  100: 'Incorrect user credentials', 102: 'Account suspended', 300: 'No such item', 500: 'Request limit reached', 501: 'Download limit reached', 900: 'Unknown error',
+};
 const indexer = http.createServer((req, res) => {
   const path = req.url ?? '';
   if (path.startsWith('/ok')) { res.writeHead(200, { 'Content-Type': 'application/x-nzb' }); res.end(VALID_NZB); return; }
@@ -31,9 +34,10 @@ const indexer = http.createServer((req, res) => {
   if (path.startsWith('/unclosed-quote')) { res.writeHead(200, { 'Content-Type': 'application/xml' }); res.end('<error description="' + 'a'.repeat(50_000)); return; }
   if (path.startsWith('/quoted-gt-300')) { res.writeHead(200, { 'Content-Type': 'application/xml' }); res.end('<?xml version="1.0"?><error description="age > 3000 days: item gone" code="300"/>'); return; }
   if (path.startsWith('/quoted-gt-100')) { res.writeHead(200, { 'Content-Type': 'application/xml' }); res.end('<?xml version="1.0"?><error code="100" description="requests > 100/day"/>'); return; }
-  // An error payload (200 with a Newznab <error>): /apierror/<code>/<description>.
-  const apiError = path.match(/^\/apierror\/(\d+)\/([^?]+)/);
-  if (apiError) { res.writeHead(200, { 'Content-Type': 'application/xml' }); res.end(`<?xml version="1.0"?><error code="${apiError[1]}" description="${decodeURIComponent(apiError[2])}"/>`); return; }
+  // An error payload (200 with a Newznab <error>): /apierror/<code>. Its words are not in the link: what a link holds is
+  // taken out of the indexer's words.
+  const apiError = path.match(/^\/apierror\/(\d+)/);
+  if (apiError) { res.writeHead(200, { 'Content-Type': 'application/xml' }); res.end(`<?xml version="1.0"?><error code="${apiError[1]}" description="${ERROR_WORDS[apiError[1]]}"/>`); return; }
   res.writeHead(404); res.end();
 });
 await new Promise<void>(r => indexer.listen(0, '127.0.0.1', () => r()));
@@ -175,7 +179,7 @@ test('an error tag whose quoted description contains ">" keeps both description 
 
 // A 200 with a Newznab error payload is sorted by its code, as an HTTP answer is by its status.
 test('an error payload with code 300 (no such item) is a Source failure: the link is gone', async () => {
-  const err = await failure('/apierror/300/No%20such%20item');
+  const err = await failure('/apierror/300');
   assert.equal(isSourceFailure(err), true, err.message);
   assert.match(err.message, /No such item/);
 });
@@ -183,7 +187,7 @@ test('an error payload with code 300 (no such item) is a Source failure: the lin
 // A code-300 mark has words of its own, so the load can drop the general words, which
 // a saved mark may hold for every error payload, a refusal included, and keep this one.
 test('a dead mark for an error payload with code 300 is kept when the dead cache loads', async () => {
-  const err = await failure('/apierror/300/No%20such%20item');
+  const err = await failure('/apierror/300');
   assert.equal(err.message, 'Indexer says the NZB is gone (code 300): No such item');
   const mark = { title: 't', indexerName: 'x', error: { message: err.message, isBadSource: true }, createdAt: 1, expiresAt: 0 };
   const { kept, dropped } = pruneIndexerUnavailableMarks({ 'https://indexer.example/getnzb/gone.nzb': mark });
@@ -191,9 +195,9 @@ test('a dead mark for an error payload with code 300 is kept when the dead cache
   assert.deepEqual(Object.keys(kept), ['https://indexer.example/getnzb/gone.nzb']);
 });
 
-for (const [code, description] of [['100', 'Incorrect user credentials'], ['102', 'Account suspended'], ['500', 'Request limit reached'], ['501', 'Download limit reached'], ['900', 'Unknown error']]) {
+for (const [code, description] of Object.entries(ERROR_WORDS).filter(([code]) => code !== '300')) {
   test(`an error payload with code ${code} (${description}) is a refusal: a plain error, not a Source failure`, async () => {
-    const err = await failure(`/apierror/${code}/${encodeURIComponent(description)}`);
+    const err = await failure(`/apierror/${code}`);
     assert.equal(isSourceFailure(err), false, err.message);
     assert.match(err.message, new RegExp(`FakeIndexer.*${description}`), 'the error names the indexer and its words');
   });
