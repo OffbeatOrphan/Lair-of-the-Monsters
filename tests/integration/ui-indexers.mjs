@@ -342,11 +342,14 @@ try {
       await field(label).fill('2.5');
       await save();
       for (const seen of [field(label), limitsForm().getByText('Type a whole number of'), limitsForm().getByText('Not saved: see the number marked above.'), limitsForm().getByRole('button', { name: 'Save rate limits' })]) {
-        const hidden = await seen.evaluate((e) => {
+        const hiddenBy = await seen.evaluate((e) => {
           const { left, top, bottom } = e.getBoundingClientRect();
-          return [top + 1, bottom - 1].some((y) => { const at = document.elementFromPoint(left + 4, y); return !at || !(e.contains(at) || at.contains(e)); });
+          return [top + 1, bottom - 1].flatMap((y) => {
+            const at = document.elementFromPoint(left + 4, y);
+            return at && (e.contains(at) || at.contains(e)) ? [] : [`${Math.round(y)} of ${Math.round(top)} to ${Math.round(bottom)}: ${at?.outerHTML.slice(0, 80)}`];
+          });
         });
-        assert.equal(hidden, false, `${label}: ${await seen.textContent()}`);
+        assert.deepEqual(hiddenBy, [], `${label}: ${await seen.textContent()}`);
       }
       await field(label).fill(before);
     }
