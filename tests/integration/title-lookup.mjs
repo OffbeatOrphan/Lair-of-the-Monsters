@@ -422,6 +422,7 @@ const scenarios = [
       w.tvdb.addShow(show, name, tvdb.map(([season, episode, absolute], i) => ({ season, episode, absolute, aired: `2026-08-${String(i + 1).padStart(2, '0')}` })));
       const own = await searched(w, 'series', `${show}:2:2`);
       assert.ok(own.names.includes(`${name} E07`) && !own.names.includes(`${name} E05`), `asked by TVDB's own number: ${JSON.stringify(own.names)}`);
+      w.forgetAnswers(); // both episodes are asked by the number 7
       const counted = await searched(w, 'series', `${show}:2:3`);
       assert.ok(counted.names.includes(`${name} E07`) && !counted.names.includes(`${name} E06`), `asked by TVDB's count: ${JSON.stringify(counted.names)}`);
       return { own: own.names, counted: counted.names };
@@ -1184,6 +1185,7 @@ const scenarios = [
       assert.equal(w.indexer.searches.length, saved, 'the saved list is served again');
       // Its next search (the list no longer saved: an indexer more or less searches a title anew) asks by the ID kept.
       w.configData.indexers = [first];
+      w.forgetAnswers();
       await listAndLate(w, 'movie', film);
       const next = idsSince(w.indexer, saved);
       assert.deepEqual(next, ['imdbid=0211915', 'tvdbid=863'], 'the next search asks by the late ID');
@@ -1279,6 +1281,7 @@ const scenarios = [
       for (const end = Date.now() + 10_000; episodesAsked() === 0 && Date.now() < end;) await new Promise(r => setTimeout(r, 25));
       await new Promise(r => setTimeout(r, 300));
       assert.deepEqual([w.tvdb.logins.length - logins, episodesAsked()], [1, 1], 'TVDB kept running: one login, one episode list');
+      w.forgetAnswers();
       const next = await timed(w, 'series', id);
       assert.ok(next.ms < SEARCH_MS, `the next list took ${next.ms} ms`);
       assert.ok(next.names.includes(`${title} S02E05`), `the same episode is searched again: ${JSON.stringify(next.names)}`);
@@ -1507,6 +1510,7 @@ try {
   const w = await createPlayTimeWorld({ root, listen, anime: [...Object.values(NO_IMDB), ...courEntries] });
   const results = [];
   for (const s of scenarios) {
+    w.forgetAnswers(); // another scenario may have searched the same title
     try { results.push({ name: s.name, status: 'pass', seen: await s.run(w) }); } catch (e) { results.push({ name: s.name, status: 'fail', error: String(e?.stack || e) }); }
   }
   Object.assign(report, { status: results.every(r => r.status === 'pass') ? 'pass' : 'fail', results });
