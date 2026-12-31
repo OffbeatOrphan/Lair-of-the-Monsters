@@ -6,7 +6,7 @@
 
 import { config } from '../config/index.js';
 import { SEARCH_SWITCHES } from '../config/searchSwitches.js';
-import { ListSearch, StillOut } from '../indexers/listSearch.js';
+import { ListSearch, runSearches, StillOut, type OneByOne } from '../indexers/listSearch.js';
 import { backupPlace } from '../indexers/backupLevel.js';
 import { UsenetSearcher } from '../parsers/usenetSearcher.js';
 import { withBuffer, flushBuffer, withSubBuffer, slog, type LogEntry } from '../parsers/searchLogger.js';
@@ -158,7 +158,13 @@ function stepsOf(indexers: UsenetIndexer[]): UsenetIndexer[][] {
  */
 export function indexerSearch(ctx: SearchContext, opts: IndexerSearchOptions): Promise<any[]> {
   const title = flowTitleOf(ctx);
-  const list = new ListSearch(opts.stop);
+  let isEnough = (_indexer?: string, _extra?: any[]) => false;
+  const ways = new Map<string, string>();
+  const oneByOne: OneByOne | undefined = config.survey ? {
+    enough: (indexer, extra) => isEnough(indexer, extra),
+    asWay: async (indexer, way, fn) => { ways.set(indexer, way); return fn(); },
+  } : undefined;
+  const list = new ListSearch(opts.stop, undefined, oneByOne);
   const dev = devSwitchOn();
   // The title's search: its Search Flow title and the names it asks by. A later ask of the backups runs in it again.
   const inSearch = <T>(fn: (memory: MemoryAsked) => T, record: boolean): T =>
@@ -211,6 +217,13 @@ export function indexerSearch(ctx: SearchContext, opts: IndexerSearchOptions): P
       notNeeded();
       return true;
     }, () => decide({ backup: 'asked', why: run.now().length > 0 ? 'no sure Source' : run.halves[0].searchers.some(s => s.answeredAny()) ? 'nothing found' : 'no answer' }));
+    isEnough = (indexer, extra) => {
+      if (run.gone) return true;
+      const add = extra?.length && indexer
+        ? extra.map(r => ({ ...r, indexerName: indexer, ...(r.foundBy ? {} : ways.get(indexer) ? { foundBy: [ways.get(indexer)] } : {}) }))
+        : [];
+      return holdsSure(add.length ? [...run.now(), ...add] : run.now());
+    };
     await run.whole();
     if (!run.gone && holdsSure(run.now())) notNeeded();
 
@@ -520,8 +533,15 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, list: ListSearch, ena
   const heldBack = new Set<string>();
   const cameIn = (name: string, search: number, found: any[], answersNow: boolean) => {
     if (found.length > 0) cameSoFar.push({ name, search, found: found.map(r => ({ ...r, indexerName: name })) });
+    if (list.oneByOne) return;
     if (!answersNow) { if (found.length > 0) heldBack.add(name); return; }
     if (heldBack.delete(name) || found.length > 0) half.tell();
+  };
+
+  const withWay = (indexer: string, way: () => string, fn: () => Promise<any[]>) => () => {
+    const w = way();
+    const run = () => fn().then(r => foundBy(r, w as any));
+    return list.oneByOne ? list.oneByOne.asWay(indexer, w, run) : run();
   };
 
   // Search across all enabled indexers, each with its own methods and resolved IDs
@@ -534,27 +554,27 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, list: ListSearch, ena
 
       const { result, lines } = await withBuffer(async (): Promise<any[]> => {
         try {
-          const tasks: Promise<any[]>[] = [];
+          const tasks: (() => Promise<any[]>)[] = [];
           for (let i = 0; i < methodArr.length; i++) {
             const method = methodArr[i];
             // The search by a TMDB or TVDB ID waits for that ID alone; every other search goes out at once, in its order.
             const byId = (search: (id?: ExternalId) => Promise<any[]>) => (isLookedUpId(method) ? half.waits.during(() => idOf(method)).then(search) : search());
 
-            const way = method === 'text' ? nameWay(title, type === 'movie' ? undefined : 'season') : idWay(method as Exclude<SearchWay, 'text'>);
+            const way = () => method === 'text' ? nameWay(title, type === 'movie' ? undefined : 'season') : idWay(method as Exclude<SearchWay, 'text'>);
             if (method === 'text' && !byName) {
               // No main name to ask by: the names held for the title are asked below.
             } else if (type === 'movie') {
-              tasks.push(withSubBuffer(`movie ${method} search`, () => byId(id => searcher.searchMovie(imdbId, title, year, country, id, method, additionalTitles, titleYear))).then(r => foundBy(r, way)));
+              tasks.push(withWay(indexer.name, way, () => withSubBuffer(`movie ${method} search`, () => byId(id => searcher.searchMovie(imdbId, title, year, country, id, method, additionalTitles, titleYear)))));
             } else if (type === 'series' && season !== undefined && episode !== undefined) {
-              tasks.push(withSubBuffer(`TV ${method} search S${season}E${episode}`, () => byId(id => searcher.searchTVShow(imdbId, title, season, episode, episodesInSeason, year, country, id, method, additionalTitles, titleYear, { includePacks: false }))).then(r => foundBy(r, way)));
+              tasks.push(withWay(indexer.name, way, () => withSubBuffer(`TV ${method} search S${season}E${episode}`, () => byId(id => searcher.searchTVShow(imdbId, title, season, episode, episodesInSeason, year, country, id, method, additionalTitles, titleYear, { includePacks: false })))));
             }
 
             if (method === 'text' && askAll && additionalTitles.length > 0) {
               for (const altTitle of additionalTitles) {
                 if (type === 'movie') {
-                  tasks.push(withSubBuffer(`movie text search [alt: "${named(altTitle)}"]`, () => searcher.searchMovie(imdbId, altTitle, year, country, undefined, 'text', additionalTitles, titleYear)).then(r => foundByName(r, altTitle)));
+                  tasks.push(withWay(indexer.name, () => nameWay(altTitle), () => withSubBuffer(`movie text search [alt: "${named(altTitle)}"]`, () => searcher.searchMovie(imdbId, altTitle, year, country, undefined, 'text', additionalTitles, titleYear))));
                 } else if (type === 'series' && season !== undefined && episode !== undefined) {
-                  tasks.push(withSubBuffer(`TV text search [alt: "${named(altTitle)}"]`, () => searcher.searchTVShow(imdbId, altTitle, season, episode, episodesInSeason, year, country, undefined, 'text', additionalTitles, titleYear, { includePacks: false })).then(r => foundByName(r, altTitle, 'season')));
+                  tasks.push(withWay(indexer.name, () => nameWay(altTitle, 'season'), () => withSubBuffer(`TV text search [alt: "${named(altTitle)}"]`, () => searcher.searchTVShow(imdbId, altTitle, season, episode, episodesInSeason, year, country, undefined, 'text', additionalTitles, titleYear, { includePacks: false }))));
                 }
               }
             }
@@ -564,22 +584,22 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, list: ListSearch, ena
           // through ("One Piece 1071"), and by its own cour's name in that cour's numbering ("Spy x Family Part 2 02").
           if (byAnyName && fromStart && season !== undefined && episode !== undefined) {
             const { absolute, own } = animeNumbers!;
-            const byNumber = (name: string, n: number, why: string) => withSubBuffer(`TV text search [${why}: "${named(name)} ${n}"]`, () => searcher.searchTVShow(
+            const byNumber = (name: string, n: number, why: string) => () => withSubBuffer(`TV text search [${why}: "${named(name)} ${n}"]`, () => searcher.searchTVShow(
               imdbId, name, season, episode, episodesInSeason, year, country, undefined, 'text', name === title ? additionalTitles : undefined, titleYear,
               { numberingScheme: 'number', absoluteEp: n }));
             if (absolute !== undefined) {
               for (const name of new Set([...(byName ? [title] : []), ...additionalTitles])) {
-                tasks.push(byNumber(name, absolute, 'absolute').then(r => foundByName(r, name, 'absolute')));
+                tasks.push(withWay(indexer.name, () => nameWay(name, 'absolute'), byNumber(name, absolute, 'absolute')));
               }
             }
-            if (own) tasks.push(byNumber(own.name, own.episode, 'own cour').then(r => foundBy(r, ownCourWay(own.name, own.from ?? 'manami'))));
+            if (own) tasks.push(withWay(indexer.name, () => ownCourWay(own.name, own.from ?? 'manami'), byNumber(own.name, own.episode, 'own cour')));
           }
 
           if (byAnyName && memory && season !== undefined && episode !== undefined) {
             const { name, numbering, absoluteEp } = memory;
-            tasks.push(withSubBuffer(`TV text search [Search memory: "${named(name)}" ${numbering}]`, () => searcher.searchTVShow(
+            tasks.push(withWay(indexer.name, () => nameWay(name, numbering), () => withSubBuffer(`TV text search [Search memory: "${named(name)}" ${numbering}]`, () => searcher.searchTVShow(
               imdbId, name, season, episode, episodesInSeason, year, country, undefined, 'text', undefined, titleYear,
-              absoluteEp === undefined ? { includePacks: false } : { numberingScheme: isAnime ? 'number' : 'absolute', absoluteEp })).then(r => foundByName(r, name, numbering)));
+              absoluteEp === undefined ? { includePacks: false } : { numberingScheme: isAnime ? 'number' : 'absolute', absoluteEp }))));
           }
 
           if (byName && type === 'series' && season !== undefined && episode !== undefined) {
@@ -590,11 +610,11 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, list: ListSearch, ena
               (includeMultiSeasonPacks && season > 1)
               || (includeSeasonPacks && !!episodesInSeason);
             if (anyPackFeatureEnabled) {
-              tasks.push(withSubBuffer('Pack queries', () => searcher.searchTVShowPacks(title, season, episode, episodesInSeason, year, country, additionalTitles, titleYear)).then(r => foundByName(r, title, 'season')));
+              tasks.push(withWay(indexer.name, () => nameWay(title, 'season'), () => withSubBuffer('Pack queries', () => searcher.searchTVShowPacks(title, season, episode, episodesInSeason, year, country, additionalTitles, titleYear))));
             }
           }
 
-          const allMethodResults = (await Promise.all(tasks.map((task, i) => task.then(found => { cameIn(indexer.name, i, found, searcher.answersNow()); return found; })))).flat();
+          const allMethodResults = (await runSearches(tasks.map((task, i) => () => task().then(found => { cameIn(indexer.name, i, found, searcher.answersNow()); return found; })), list.oneByOne)).flat();
 
           if (searcher.timedOut) timedOutIndexers.add(indexer.name);
           const responseTime = Date.now() - startTime;
@@ -648,19 +668,19 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, list: ListSearch, ena
       const useDateScheme = type === 'series' && typeof episodeAired === 'string' && /^\d{4}-\d{2}-\d{2}/.test(episodeAired);
       const aliasPromises = retryIndexers.map(async (indexer) => {
         const { result, lines } = await withBuffer(async (): Promise<any[]> => {
-          const subResults = await Promise.all(searchAliases.map(alias =>
+          const subResults = await runSearches(searchAliases.map(alias => () =>
             withSubBuffer(`Alias fallback: "${named(alias)}"`, async () => {
               const startTime = Date.now();
               const searcher = searcherFor(indexer);
               try {
                 let fbResults: any[] = [];
                 if (type === 'movie') {
-                  fbResults = foundByName(await searcher.searchMovie(imdbId, alias, year, country, undefined, 'text', undefined, titleYear), alias);
+                  fbResults = await withWay(indexer.name, () => nameWay(alias), () => searcher.searchMovie(imdbId, alias, year, country, undefined, 'text', undefined, titleYear))();
                 } else if (type === 'series' && season !== undefined && episode !== undefined) {
                   const tvOptions = useDateScheme
                     ? { numberingScheme: 'date' as const, airedDate: episodeAired }
                     : undefined;
-                  fbResults = foundByName(await searcher.searchTVShow(imdbId, alias, season, episode, episodesInSeason, year, country, undefined, 'text', undefined, titleYear, tvOptions), alias, useDateScheme ? 'date' : 'season');
+                  fbResults = await withWay(indexer.name, () => nameWay(alias, useDateScheme ? 'date' : 'season'), () => searcher.searchTVShow(imdbId, alias, season, episode, episodesInSeason, year, country, undefined, 'text', undefined, titleYear, tvOptions))();
                 }
                 if (searcher.timedOut) timedOutIndexers.add(indexer.name);
                 const responseTime = Date.now() - startTime;
@@ -675,7 +695,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, list: ListSearch, ena
                 return [];
               }
             })
-          ));
+          ), list.oneByOne, got => [indexer.name, got]);
           return subResults.flat();
         });
         return { result, lines, indexerName: indexer.name };
@@ -721,11 +741,11 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, list: ListSearch, ena
             const startTime = Date.now();
             const searcher = searcherFor(indexer);
             try {
-              const fbResults = foundByName(await searcher.searchTVShow(
+              const fbResults = await withWay(indexer.name, () => nameWay(title, 'absolute'), () => searcher.searchTVShow(
                 imdbId, title, season, episode, episodesInSeason, year, country,
                 undefined, 'text', additionalTitles, titleYear,
                 { numberingScheme: 'absolute', absoluteEp }
-              ), title, 'absolute');
+              ))();
               if (searcher.timedOut) timedOutIndexers.add(indexer.name);
               const responseTime = Date.now() - startTime;
               trackPass(indexer.name, searcher, responseTime, fbResults.length);
@@ -765,9 +785,9 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, list: ListSearch, ena
             try {
               let r: any[] = [];
               if (type === 'movie') {
-                r = foundByName(await searcher.searchMovie(imdbId, altTitle, year, country, undefined, 'text', undefined, titleYear), altTitle);
+                r = await withWay(indexer.name, () => nameWay(altTitle), () => searcher.searchMovie(imdbId, altTitle, year, country, undefined, 'text', undefined, titleYear))();
               } else if (type === 'series' && season !== undefined && episode !== undefined) {
-                r = foundByName(await searcher.searchTVShow(imdbId, altTitle, season, episode, episodesInSeason, year, country, undefined, 'text', undefined, titleYear), altTitle, 'season');
+                r = await withWay(indexer.name, () => nameWay(altTitle, 'season'), () => searcher.searchTVShow(imdbId, altTitle, season, episode, episodesInSeason, year, country, undefined, 'text', undefined, titleYear))();
               }
               if (searcher.timedOut) timedOutIndexers.add(indexer.name);
               const responseTime = Date.now() - startTime;

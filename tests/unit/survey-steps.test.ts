@@ -1,7 +1,9 @@
-// Survey as a harness over the ordinary search: with Survey on, each enabled indexer is a step of its own (Main in
-// settings order, then Backups in order), stopping at the first sure Source, saving no list, and giving AskAgainLater
-// (503, with Retry-After when known) when nothing sure came and an indexer could not be asked. With Survey off, steps
-// are grouped as before.
+// Survey as a harness over the ordinary search:
+// - Survey on: one indexer at a time (Main in settings order, then Backups in order), one search at a time within each
+//   (ID searches first, further pages stopped once sure), stopping at the first sure Source, saving no list, no 503 for
+//   searches held back, and 503 (AskAgainLater, with Retry-After when known) when nothing sure came and an indexer could
+//   not be asked.
+// - Survey off: same steps, concurrent searches, pagination and list caching as before.
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/survey-steps.test.ts
 import { test, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,6 +12,7 @@ import http from 'node:http';
 import path from 'node:path';
 import axios, { type InternalAxiosRequestConfig } from 'axios';
 import { redirectConfigDir } from './redirect-config.ts';
+import { until } from './stand-in-reactor.ts';
 
 const redirected = redirectConfigDir('ck-survey-steps-');
 const LAPTOP = 'laptop-key';
@@ -25,46 +28,89 @@ const { forgetIndexerState } = await import('../../src/indexers/state.ts');
 const { requestContext } = await import('../../src/requestContext.ts');
 
 const servers: http.Server[] = [];
-async function indexer(name: string, more: { backup?: boolean; backupLevel?: number } = {}) {
-  const asked: string[] = [];
-  const its = { name, asked, nothing: false, status: 200, retryAfter: '', entry: {} as object };
-  const server = http.createServer((req, res) => {
+type AskRec = { kind: 'imdb' | 'tmdb' | 'text' | 'yearless'; film: string; offset: number };
+async function indexer(name: string, {
+  caps = { version: 2, movieSearchParams: ['q', 'imdbid', 'tmdbid'], tvSearchParams: ['q', 'imdbid'] },
+  pagination, maxPages, backup, backupLevel,
+}: { caps?: object; pagination?: boolean; maxPages?: number; backup?: boolean; backupLevel?: number } = {}) {
+  const asked: AskRec[] = [];
+  const held: (() => void)[] = [];
+  const its = {
+    name, asked, open: 0, mostOpen: 0, holding: false, held,
+    release() { held.shift()?.(); },
+    releaseAll() { its.holding = false; while (held.length) held.shift()!(); },
+    /** Which search kinds answer with a sure Source; empty means none. */
+    sureOn: new Set<string>(['imdb', 'tmdb', 'text']),
+    /** Total items claimed on page 1 when `pagination` is on. */
+    pagedTotal: 0,
+    /** Page offset (0, 1, ...) that holds the sure Source when `pagedTotal > 0`. */
+    sureAtOffset: 0,
+    status: 200, retryAfter: '', entry: {} as object,
+  };
+  const server = http.createServer(async (req, res) => {
     const q = new URL(req.url ?? '', 'http://x').searchParams;
-    const film = /Film (\d+)/.exec(q.get('q') ?? '')?.[1] ?? '?';
-    asked.push(film);
+    const offset = Number(q.get('offset') ?? '0');
+    const imdb = q.get('imdbid'), tmdb = q.get('tmdbid'), text = q.get('q') ?? '';
+    const kind: AskRec['kind'] = imdb ? 'imdb' : tmdb ? 'tmdb' : /\b2020\b/.test(text) ? 'text' : 'yearless';
+    const film = imdb ? imdb.slice(-4) : tmdb ? tmdb.slice(-4) : (/Film (\d+)/.exec(text)?.[1] ?? '?');
+    asked.push({ kind, film, offset });
+    its.mostOpen = Math.max(its.mostOpen, ++its.open);
+    if (its.holding) await new Promise<void>(r => held.push(r));
+    its.open--;
     if (its.status !== 200) {
       res.writeHead(its.status, its.retryAfter ? { 'Retry-After': its.retryAfter } : undefined).end();
       return;
     }
-    const item = its.nothing || film === '?' ? ''
-      : `<item><title>Synthetic.Film.${film}.2020.1080p.WEB.H264-${name.toUpperCase()}</title><guid>${name}${film}</guid><link>http://127.0.0.1/${name}/${film}.nzb</link>`
-        + `<pubDate>Mon, 01 Jan 2024 00:00:00 +0000</pubDate><newznab:attr name="size" value="8000000000"/></item>`;
-    res.end(`<?xml version="1.0"?><rss version="2.0" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/"><channel><newznab:response offset="0" total="${item ? 1 : 0}"/>${item}</channel></rss>`);
+    const sure = its.sureOn.has(kind) && (its.pagedTotal === 0 || offset === its.sureAtOffset);
+    const total = its.pagedTotal > 0 && kind === 'imdb' ? its.pagedTotal : sure ? 1 : 0;
+    const item = sure
+      ? `<item><title>Synthetic.Film.${film}.2020.1080p.WEB.H264-${name.toUpperCase()}${offset}</title><guid>${name}${film}${offset}</guid><link>http://127.0.0.1/${name}/${film}-${offset}.nzb</link>`
+        + `<pubDate>Mon, 01 Jan 2024 00:00:00 +0000</pubDate><newznab:attr name="size" value="8000000000"/></item>`
+      : its.pagedTotal > 0 && kind === 'imdb' && offset < its.pagedTotal
+        ? `<item><title>Unrelated.Junk.${offset}.1999.1080p.WEB.H264-NOPE</title><guid>${name}junk${offset}</guid><link>http://127.0.0.1/${name}/junk-${offset}.nzb</link>`
+          + `<pubDate>Mon, 01 Jan 2024 00:00:00 +0000</pubDate><newznab:attr name="size" value="8000000000"/></item>`
+        : '';
+    res.end(`<?xml version="1.0"?><rss version="2.0" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/"><channel><newznab:response offset="${offset}" total="${total}"/>${item}</channel></rss>`);
   });
   servers.push(server);
   await new Promise<void>(r => server.listen(0, '127.0.0.1', () => r()));
-  its.entry = { name, url: `http://127.0.0.1:${(server.address() as { port: number }).port}/api`, apiKey: 'k', enabled: true, local: true, caps: { version: 2, movieSearchParams: ['q'], tvSearchParams: ['q'] }, ...more };
+  its.entry = {
+    name, url: `http://127.0.0.1:${(server.address() as { port: number }).port}/api`, apiKey: 'k', enabled: true, local: true, caps,
+    ...(pagination !== undefined ? { pagination } : {}), ...(maxPages !== undefined ? { maxPages } : {}),
+    ...(backup !== undefined ? { backup } : {}), ...(backupLevel !== undefined ? { backupLevel } : {}),
+  };
   return its;
 }
 
-const cinemeta = axios.interceptors.request.use((cfg: InternalAxiosRequestConfig) => {
+const lookups = axios.interceptors.request.use((cfg: InternalAxiosRequestConfig) => {
   const url = new URL(cfg.url ?? '');
   if (url.hostname === '127.0.0.1') return cfg;
   const id = /tt\d+/.exec(url.pathname)?.[0];
-  cfg.adapter = async () => (id && url.host === 'v3-cinemeta.strem.io'
-    ? { data: { meta: { id, imdb_id: id, type: 'movie', name: `Synthetic Film ${id.slice(-4)}`, year: '2020', releaseInfo: '2020' } }, status: 200, statusText: 'OK', headers: {}, config: cfg }
-    : { data: {}, status: 404, statusText: 'Not Found', headers: {}, config: cfg });
+  if (id && url.host === 'v3-cinemeta.strem.io') {
+    cfg.adapter = async () => ({
+      data: { meta: { id, imdb_id: id, type: 'movie', name: `Synthetic Film ${id.slice(-4)}`, year: '2020', releaseInfo: '2020' } },
+      status: 200, statusText: 'OK', headers: {}, config: cfg,
+    });
+  } else if (id && url.host === 'api.themoviedb.org' && url.pathname.startsWith('/3/find/')) {
+    const n = Number(id.slice(-4));
+    cfg.adapter = async () => ({
+      data: { movie_results: [{ id: 500000 + n, title: `Synthetic Film ${id.slice(-4)}`, release_date: '2020-01-01', original_language: 'en' }], tv_results: [] },
+      status: 200, statusText: 'OK', headers: {}, config: cfg,
+    });
+  } else {
+    cfg.adapter = async () => ({ data: {}, status: 404, statusText: 'Not Found', headers: {}, config: cfg });
+  }
   return cfg;
 });
 
 const saved = { ...configData };
 beforeEach(() => {
   clearSearchCache();
-  for (const name of ['MainA', 'MainB', 'Spare']) forgetIndexerState(name);
-  Object.assign(configData, { survey: false, searchConfig: {}, devDiagnostics: false, play: { ...saved.play, whenToResolve: 'on-tile-selection' } });
+  for (const name of ['MainA', 'MainB', 'Spare', 'Paged']) forgetIndexerState(name);
+  Object.assign(configData, { survey: false, searchConfig: { tmdbApiKey: 'test-tmdb-key' }, devDiagnostics: false, play: { ...saved.play, whenToResolve: 'on-tile-selection' } });
 });
 after(() => {
-  axios.interceptors.request.eject(cinemeta);
+  axios.interceptors.request.eject(lookups);
   for (const s of servers) { s.closeAllConnections(); s.close(); }
   Object.assign(configData, saved);
   redirected.restore();
@@ -74,41 +120,80 @@ let films = 2000;
 const newFilm = () => { const n = String(++films); return { n, id: `tt880${n}` }; };
 const ask = (id: string) => requestContext.run({ baseUrl: 'http://127.0.0.1:7000', pathPrefix: '', manifestKey: LAPTOP }, () => streamsFor('movie', id));
 
-test('Survey on: each indexer is its own step in Main-then-Backup order and stops at the first sure Source; nothing saved', async () => {
+test('Survey on: sure in 1st search = 1 request, in 3rd = 3 (IDs first, one at a time); nothing sure walks all of 1st then 2nd; no 503 for held back', async () => {
   const [a, b, c] = await Promise.all([indexer('MainA'), indexer('MainB'), indexer('Spare', { backup: true })]);
   configData.indexers = [c.entry, a.entry, b.entry] as never;
   configData.survey = true;
 
-  const first = newFilm();
-  const got = await ask(first.id);
-  assert.ok(got.streams.length > 0);
-  assert.equal(searchCacheCount().titles, 0, 'the list is not saved');
-  assert.deepEqual([a.asked, b.asked, c.asked], [[first.n], [], []]);
+  // Sure in first search (imdb): 1 request total, others unasked, no 503, list unsaved.
+  const f1 = newFilm();
+  assert.ok((await ask(f1.id)).streams.length > 0);
+  assert.equal(searchCacheCount().titles, 0);
+  assert.deepEqual(a.asked.map(r => r.kind), ['imdb']);
+  assert.equal(a.mostOpen, 1);
+  assert.deepEqual([b.asked, c.asked], [[], []]);
 
-  // First main has nothing: asks second main, still spares the backup.
-  a.nothing = true;
-  const second = newFilm();
-  assert.ok((await ask(second.id)).streams.length > 0);
-  assert.deepEqual(a.asked.filter(x => x === second.n).length > 0, true);
-  assert.deepEqual(b.asked.filter(x => x === second.n), [second.n]);
+  // Sure in third search (text, after imdb + tmdb miss): hold each response to prove only 1 is in flight at a time, IDs first.
+  a.asked.length = 0; a.mostOpen = 0;
+  a.sureOn = new Set(['text']);
+  a.holding = true;
+  const f2 = newFilm();
+  const pending = ask(f2.id);
+  for (const expected of [1, 2, 3]) {
+    await until(() => a.held.length === 1, `search ${expected} arrives`);
+    assert.equal(a.asked.length, expected);
+    assert.equal(a.open, 1);
+    a.release();
+  }
+  a.holding = false;
+  assert.ok((await pending).streams.length > 0);
+  assert.deepEqual(a.asked.map(r => r.kind), ['imdb', 'tmdb', 'text']);
+  assert.equal(a.mostOpen, 1);
+  assert.deepEqual([b.asked, c.asked], [[], []]);
+
+  // Nothing sure on MainA: all of MainA's searches (imdb, tmdb, text, yearless) one at a time, then MainB's 1st.
+  a.asked.length = 0; a.mostOpen = 0;
+  a.sureOn = new Set();
+  const f3 = newFilm();
+  assert.ok((await ask(f3.id)).streams.length > 0);
+  assert.deepEqual(a.asked.map(r => r.kind), ['imdb', 'tmdb', 'text', 'yearless']);
+  assert.equal(a.mostOpen, 1);
+  assert.deepEqual(b.asked.map(r => r.kind), ['imdb']);
+  assert.equal(b.mostOpen, 1);
   assert.deepEqual(c.asked, []);
-
-  // Neither main has it: asks the backup.
-  b.nothing = true;
-  const third = newFilm();
-  assert.ok((await ask(third.id)).streams.length > 0);
-  assert.deepEqual(c.asked, [third.n]);
 });
 
-test('Survey off: main indexers are asked together as before, and the list is saved', async () => {
-  const [a, b, c] = await Promise.all([indexer('MainA'), indexer('MainB'), indexer('Spare', { backup: true })]);
-  configData.indexers = [a.entry, b.entry, c.entry] as never;
+test('Survey on: further pages stop as soon as a page holds a sure Source; Survey off fetches them and asks searches at once', async () => {
+  const p = await indexer('Paged', { pagination: true, maxPages: 2 });
+  p.pagedTotal = 3;
+  p.sureOn = new Set(['imdb']);
+  configData.indexers = [p.entry] as never;
 
-  const film = newFilm();
-  const got = await ask(film.id);
-  assert.ok(got.streams.length > 0);
-  assert.equal(searchCacheCount().titles, 1, 'the list is saved');
-  assert.deepEqual([a.asked, b.asked, c.asked], [[film.n], [film.n], []]);
+  // Survey on, sure on page 1 (offset 0): 1 request only, no page 2, no tmdb/text, no 503.
+  configData.survey = true;
+  p.sureAtOffset = 0;
+  assert.ok((await ask(newFilm().id)).streams.length > 0);
+  assert.deepEqual(p.asked.map(r => `${r.kind}@${r.offset}`), ['imdb@0']);
+
+  // Survey on, sure on page 2 (offset 1): 2 requests only, no page 3, no tmdb/text.
+  p.asked.length = 0;
+  p.sureAtOffset = 1;
+  assert.ok((await ask(newFilm().id)).streams.length > 0);
+  assert.deepEqual(p.asked.map(r => `${r.kind}@${r.offset}`), ['imdb@0', 'imdb@1']);
+
+  // Survey off: asks imdb, tmdb and text at once, and fetches all pages; list saved.
+  configData.survey = false;
+  p.asked.length = 0; p.mostOpen = 0; p.sureAtOffset = 0; p.holding = true;
+  const f3 = newFilm();
+  const opened = ask(f3.id);
+  await until(() => p.open >= 2, 'Survey off sends searches at once');
+  p.releaseAll();
+  assert.ok((await opened).streams.length > 0);
+  await until(() => p.asked.length === 5, 'Survey off fetches every search and page');
+  assert.ok(p.mostOpen >= 2, `Survey off sends searches at once (mostOpen=${p.mostOpen})`);
+  assert.deepEqual(p.asked.filter(r => r.kind === 'imdb').map(r => r.offset), [0, 1, 2], 'Survey off fetches every page');
+  assert.ok(p.asked.some(r => r.kind === 'tmdb') && p.asked.some(r => r.kind === 'text'));
+  assert.equal(searchCacheCount().titles, 1);
 });
 
 test('Survey on: an indexer that could not be asked goes on to the next; 503 with Retry-After only when none has a sure Source', async () => {
@@ -118,14 +203,11 @@ test('Survey on: an indexer that could not be asked goes on to the next; 503 wit
   configData.indexers = [a.entry, b.entry] as never;
   configData.survey = true;
 
-  // Main refuses (429), Backup has a sure Source: goes on and serves the list.
   const found = newFilm();
   assert.ok((await ask(found.id)).streams.length > 0);
-  assert.deepEqual(b.asked, [found.n]);
+  assert.deepEqual(b.asked.map(r => r.kind), ['imdb']);
 
-  // Main rests, Backup has nothing: AskAgainLater (503) with Retry-After.
-  b.nothing = true;
+  b.sureOn = new Set();
   const missing = newFilm();
-  await assert.rejects(ask(missing.id), (err: unknown) => err instanceof AskAgainLater && typeof err.retryAfterS === 'number' && err.retryAfterS >= 60 && err.retryAfterS <= 120);
-  assert.ok(b.asked.includes(missing.n), 'Backup was asked even while Main rested');
+  await assert.rejects(ask(missing.id), (e: unknown) => e instanceof AskAgainLater && typeof e.retryAfterS === 'number' && e.retryAfterS >= 60 && e.retryAfterS <= 120);
 });

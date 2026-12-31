@@ -13,6 +13,32 @@ let lists = 0;
 /** Told when a request begins to wait in an indexer's line, and when it no longer does. */
 export type InLine = (waits: boolean) => void;
 
+/** Survey's one-search-at-a-time gate: stops further pages and searches once a sure Source is in hand. */
+export interface OneByOne {
+  /** Whether a sure Source is already in hand (optionally with results just read from `indexer`). */
+  enough(indexer?: string, found?: any[]): boolean;
+  /** Run `fn` with `way` as `indexer`'s active search way, so page-level checks see how results were found. */
+  asWay<T>(indexer: string, way: string, fn: () => Promise<T>): Promise<T>;
+}
+
+/** Run searches all at once, or one at a time while `oneByOne` is set, stopping as soon as it has enough. */
+export async function runSearches<T>(
+  tasks: (() => Promise<T>)[],
+  oneByOne?: OneByOne,
+  found?: (each: T) => [string, any[]] | undefined,
+): Promise<T[]> {
+  if (!oneByOne) return Promise.all(tasks.map(t => t()));
+  const out: T[] = [];
+  for (const t of tasks) {
+    if (oneByOne.enough()) break;
+    const got = await t();
+    out.push(got);
+    const seen = found?.(got);
+    if (seen && oneByOne.enough(seen[0], seen[1])) break;
+  }
+  return out;
+}
+
 export class ListSearch {
   /** A request got no turn in an indexer's line in time, or was dropped as the list was stopped. */
   unasked = false;
@@ -20,7 +46,7 @@ export class ListSearch {
 
   /** `stop`: nobody waits for this list any more. `number`: the newest list has the highest; the later ask of its backups
    *  keeps the list's own. */
-  constructor(private readonly stop?: AbortSignal, readonly number = ++lists) {}
+  constructor(private readonly stop?: AbortSignal, readonly number = ++lists, readonly oneByOne?: OneByOne) {}
 
   /**
    * One request of this list to an indexer, made by `ask`. A stopped list drops only what waits in a line, or may have
