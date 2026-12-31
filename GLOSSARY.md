@@ -260,7 +260,7 @@ The login Codename: Kaiju's settings always need; there is no way to turn it off
 _Avoid_: optional login, no-login mode, authentication
 
 **Play history**:
-The saved plays behind Recent plays and Today. The Status page's button for it (security work, part T2), after asking, empties them: Recent plays and Today go empty, and stay so after a restart. It touches nothing else: settings, install links and a video that is playing stay; the log, the saved searches, the remembered **Sources** and any copy or backup of the settings folder keep what they hold (Clear cache and the log's own rotation empty some of those).
+The saved plays behind Recent plays and Today. The Status page's button for it (security work, part T2), after asking, empties them: Recent plays and Today go empty, and stay so after a restart. It touches nothing else: settings, install links and a video that is playing stay; the log, the saved searches, the remembered **Sources** and any copy or backup of the settings folder keep what they hold (the buttons under Caches and the log's own rotation empty some of those).
 _Avoid_: wipe, reset
 
 **Reading limit**:
@@ -352,6 +352,10 @@ _Avoid_: Play context, play params, episode info, session data
 **Source memory**:
 What Codename: Kaiju remembers of Sources across showings and restarts: the ready ones (the Backend made their video, so a later showing reuses it) and the dead ones (bad Sources, ADR 0004, kept out of lists and hunts). A showing remembers what it learned and recalls a Source as its showing context asks for it; the memory alone decides how a Source is keyed, so a Source remembered by one showing is found by another for the same episode, a dated one included (#247). A dead mark is the Source's for every episode when its link is gone or the check blocked it, otherwise its episode's, unless a season pack fails whole before any episode of it played. A dead mark on a Release covers its Source on every indexer, except a link one indexer says is gone (#300) and a hole in one indexer's NZB (#872), which are that Source's alone.
 _Avoid_: NZB database, healthy cache, stream cache (the prepares under way)
+
+**Status page caches**:
+What the Status page shows under Caches, each with what is in it and a button that clears it alone, and Clear all (#1480): the Video cache (the Backend's video on disk; left out for a Backend that keeps none), the Search cache (the saved titles, and the indexers' answers kept for 30 minutes), the NZB file cache (downloaded NZBs, kept 7 days) and the **Source memory**. Clearing the Video cache alone leaves what the Backend prepared, as the healthy Sources lead to it; Clear all takes that too. No clearing touches a setting, the **Play history**, a Cooldown or a day's count.
+_Avoid_: saved searches (say titles or searches), stream cache
 
 **Disc image**:
 A Source whose content is a disc image file (`.iso`, `.img`) that the Backends cannot play; the Health check blocks it.

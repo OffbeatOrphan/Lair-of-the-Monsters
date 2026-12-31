@@ -87,14 +87,22 @@ try {
   assert.equal(searches().length, before, 'another user\'s list of the title is made from the indexer\'s kept answers');
   report.results.push({ id: 'the same search is sent once, for another user too', status: 'pass' });
   const token = jwt.sign({ userId: user.id, username: user.username }, SECRET, { expiresIn: '1h' });
-  const clear = await fetch(`http://127.0.0.1:${port}/api/status/clear-cache`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+  const authorized = { Authorization: `Bearer ${token}` };
+  const alone = await (await fetch(`http://127.0.0.1:${port}/api/status/clear-cache`, { method: 'POST', headers: { ...authorized, 'Content-Type': 'application/json' }, body: '{"cache":"search"}' })).json();
+  assert.ok(alone.cleared.search.titles >= 1 && alone.cleared.search.searches >= 1, `the saved titles and the kept searches are counted: ${JSON.stringify(alone)}`);
+  assert.deepEqual([Object.keys(alone.cleared), alone.caches.search], [['search'], { titles: 0, searches: 0 }]);
+  assert.equal(reactor.calls.filter(c => c.path === '/v1/cache/clear').length, 0, 'the video is not touched');
+  assert.equal(await list('tt0133093'), 200);
+  const again = searches().length;
+  assert.ok(again > before, 'after clearing the Search cache alone the list searches the indexer again');
+  const clear = await fetch(`http://127.0.0.1:${port}/api/status/clear-cache`, { method: 'POST', headers: authorized });
   const cleared = await clear.json();
   assert.equal(clear.status, 200, JSON.stringify(cleared));
-  assert.ok(cleared.searches >= 1, 'Clear cache forgot the saved search');
+  assert.ok(cleared.cleared.search.titles >= 1, 'Clear all forgot the saved title');
   assert.equal(reactor.calls.filter(c => c.path === '/v1/cache/clear').length, 1, 'and had the Reactor free its saved video');
   assert.equal(await list('tt0133093'), 200);
-  assert.ok(searches().length > before, 'after Clear cache the list searches the indexer again');
-  report.results.push({ id: 'the search cache is on, and Clear cache makes the next list search again', status: 'pass' });
+  assert.ok(searches().length > again, 'after Clear all the list searches the indexer again');
+  report.results.push({ id: 'the search cache is on, and clearing it, alone or with all, makes the next list search again', status: 'pass' });
   await stopServer();
 
   // The env override replaces Codename: Kaiju's User-Agent on every indexer request.

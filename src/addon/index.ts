@@ -21,7 +21,7 @@ import { config } from '../config/index.js';
 import { SEARCH_CACHE_TTL_SECONDS } from '../config/fixedValues.js';
 import { FAILED_LOOKUP_S, onFailedLookup } from '../utils/failedLookups.js';
 import { setRelist } from '../play/streamHandler.js';
-import { clearRegenerationGroups, addToRegenerationGroup, clearTimeoutEntries, headStart, listAsked, isPlayEntryActive, clearResolvedSessions, offerBackups, clearBackupAsks, type RegenerationCandidate } from '../play/index.js';
+import { clearRegenerationGroups, addToRegenerationGroup, headStart, listAsked, isPlayEntryActive, clearResolvedSessions, offerBackups, clearBackupAsks, type RegenerationCandidate } from '../play/index.js';
 import { sessionKeyOf, type PlayContext } from '../play/playContext.js';
 import { resolveTitle, resolveNamedAnime, LOOKUP_LIMIT_MS, type ResolvedTitleInfo } from './titleResolver.js';
 import { within } from '../lookups/nameLookup.js';
@@ -39,7 +39,7 @@ import { isDatabaseLoaded, lookupByImdbId } from '../anime/animeDatabase.js';
 import { animeNumbers } from '../anime/animeNumbering.js';
 import { resolveTmdbExternalIds, resolveEpisodeRuntimeFromTmdb, tmdbFilmId } from '../idResolver.js';
 import { named } from '../utils/appLog.js';
-import { clearKeptSearches } from '../indexers/searchCache.js';
+import { clearKeptSearches, searchCacheHolds } from '../indexers/searchCache.js';
 
 // Create cache for search results
 // Use stdTTL: 0 (no expiry) and manage TTL per-entry via cache.set() so runtime changes take effect
@@ -67,18 +67,19 @@ type Releases = any[];
  *  again (`listRuleForTitle`), with the dead marks and the viewer's settings of its time. */
 interface SavedSearch { found: Releases; facts: TitleFacts }
 
-/** Forget every saved search (and what hangs on them) and the indexers' kept answers; returns how many searches were saved. */
-export function clearSearchCache(): number {
-  const searches = cache.keys().length;
+/** What the search cache holds: the saved searches, one for each title asked for, and the indexers' kept answers. */
+export const searchCacheCount = (): { titles: number; searches: number } =>
+  ({ titles: cache.keys().length, searches: searchCacheHolds().answers });
+
+/** Forget every saved search (and what hangs on them) and the indexers' kept answers. */
+export function clearSearchCache(): void {
   cache.flushAll();
   clearKeptSearches();
   pendingLate.clear();
   backupAsks.clear();
   clearRegenerationGroups();
-  clearTimeoutEntries();
   clearResolvedSessions();
   clearBackupAsks();
-  return searches;
 }
 
 // Define addon manifest - tells Stremio what we support
