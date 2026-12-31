@@ -33,11 +33,11 @@ const givenOf = (typed: Typed) =>
     return [k, v === '' ? undefined : /^\d+$/.test(v) ? Number(v) : v];
   }));
 
-/** "None set, 3 downloads before a press": that last limit is on without being set. */
+/** "None set, at most 3 downloads before a press": that last limit is on without being set. */
 function inShort(limits: RateLimits): string {
   const set = RATE_LIMITS.filter((k) => k !== 'ambushGrabs' && limits[k] !== undefined).length;
   const before = limits.ambushGrabs ?? AMBUSH_GRABS;
-  return `${set || 'None'} set, ${before === 0 ? 'no limit on' : before} ${before === 1 ? 'download' : 'downloads'} before a press`;
+  return `${set || 'None'} set, ${before === 0 ? 'no limit on' : `at most ${before.toLocaleString('en-US')}`} ${before === 1 ? 'download' : 'downloads'} before a press`;
 }
 
 function MaxInSixty({ typed }: { typed: Typed }) {
@@ -70,11 +70,11 @@ function NumberRow({ id, name, value, onChange, error }: { id: string; name: Rat
         autoComplete="off"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder={name === 'cooldownMinutes' ? undefined : 'No limit'}
+        placeholder={name === 'cooldownMinutes' ? 'Auto' : 'No limit'}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-hint ${id}-error` : `${id}-hint`}
         className={cn(
-          'h-9 w-full min-w-0 rounded-sm border border-border-strong bg-surface px-3 text-[14px] text-text tabular-nums placeholder:text-text-muted',
+          'h-9 w-full min-w-0 scroll-my-4 rounded-sm border border-border-strong bg-surface px-3 text-[14px] text-text placeholder:text-text-muted',
           error && 'border-danger',
         )}
       />

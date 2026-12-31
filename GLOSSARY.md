@@ -184,6 +184,10 @@ _Avoid_: index manager, synced indexer, Prowlarr, NZBHydra, EasyNews
 An indexer whose Backup switch is on (the Indexers page; off by default): Kaiju Search asks it for a title only when the other indexers, asked first, found no sure Source the list keeps (only maybes, nothing, an error, "limit reached" or no answer in their time), and then asks it the ingredients they were asked. It is never switched to because another runs low on its allowance. A title never gives up while a backup has not been asked: when the list did not need them and every sure Source of the hunt failed, the hunt asks them then, once for the showing, and their sure Sources are hunted before the list's maybes (#537). The list a Device profile gets from the shared search cache asks them the same way: when the saved answer went out without them and holds no sure Source that profile keeps, the backups alone are asked, once for every profile, and their answer joins the saved one (#1054). With every indexer a backup, or none, all are asked at once (ADR 0014).
 _Avoid_: fallback indexer, secondary indexer, tier
 
+**Rate limits**:
+The numbers an indexer may be held to, in its Edit on the Indexers page and saved on its own entry in the settings: Burst, Requests per minute, Most at once, Cooldown (minutes), Searches per day, Downloads per day and Downloads before a press. All are off until filled in, but the last, which is 3 (0: no limit). "Max in 60 s" is Burst (1 when blank) plus Requests per minute. They hold for the whole app, every Biome together. The section saves them; each number begins to count with its own ticket: #1478 the line and the day counts, #1477 the Cooldown, #1475 the downloads before a press.
+_Avoid_: throttle, quota, "limit reached" (that is the indexer's own answer)
+
 **Healthy Source**:
 A Source that passed the Health check, so its articles are believed to be available.
 _Avoid_: verified result, good source

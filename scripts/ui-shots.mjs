@@ -431,6 +431,7 @@ try {
       edit: async (page) => {
         await page.getByRole('button', { name: /Update API key/ }).click();
         await page.getByRole('dialog').waitFor();
+        await page.waitForFunction(() => getComputedStyle(document.querySelector('[role=dialog]')).opacity === '1'); // its fade-in
       },
       // Edit's Rate limits, open: some set, then a number refused.
       'rate-limits': async (page) => {
