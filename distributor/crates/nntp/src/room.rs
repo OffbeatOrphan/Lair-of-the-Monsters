@@ -70,6 +70,19 @@ impl Room {
         let taken: usize = sent.iter().map(|r| self.cost(r.command)).sum();
         taken + self.cost(next) <= self.places()
     }
+
+    /// Whether `next` fits alongside the reply currently being read (`head`) and those still in `sent`.
+    pub(crate) fn fits_more(self, head: Command, sent: &VecDeque<Request>, next: Command) -> bool {
+        let taken = self.cost(head) + sent.iter().map(|r| self.cost(r.command)).sum::<usize>();
+        taken + self.cost(next) <= self.places()
+    }
+
+    /// Whether at least one more request could fit alongside `head` and `sent`.
+    pub(crate) fn has_room(self, head: Command, sent: &VecDeque<Request>) -> bool {
+        let taken = self.cost(head) + sent.iter().map(|r| self.cost(r.command)).sum::<usize>();
+        let smallest = self.cost(Command::Body).min(self.cost(Command::Stat));
+        taken + smallest <= self.places()
+    }
 }
 
 /// What is asked of one connection, sent or still in line for it.

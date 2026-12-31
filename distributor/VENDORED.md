@@ -121,6 +121,16 @@ What differs from upstream, all of it:
     background work until promoted in place via `Demand::block()`, and `Demand::wait_connected` hears when a connection
     took it).
   - `src/room.rs`: `background_most`, how many connections of a plan such work may use. `src/lib.rs`: it is public.
+- `crates/nntp/`: newly arrived requests are flushed while a connection waits for a reply. Upstream's `run_loop` only
+  checked `state.rx` between replies, so any burst that split across the initial flush waited a full round trip and
+  locked into alternating partial waves. All of the change:
+  - `src/room.rs`: `Room::fits_more` and `Room::has_room` count the popped head request alongside `in_flight`.
+  - `src/connection.rs`: `Pipeline`, `NoopPipeline`, `Connection::flush_within`, `Connection::wait_for_read`,
+    `Connection::read_stat_pumping`, `Connection::read_body_pumping`, `Connection::read_status_pumping`, and
+    `bounded_with`; `read_line_budget` and `read_body_pumping` flush newly arrived requests whenever
+    `DrainOutcome::NeedRead` blocks on TCP, keeping the `DRAIN_STALL` deadline across flushes.
+  - `src/pool.rs`: `WorkerPipeline` implements `Pipeline` in `run_loop`, preserving owner boundaries and parking any
+    request that does not fit or belongs to another owner.
 - `crates/stream/src/lib.rs`: `start_prewarm` opens at most `client.playback_most()` ahead of need.
 - `vendor/simd-yenc/`: its `Cargo.lock`, `fuzz/`, `CHANGELOG.md` and `rust-toolchain.toml` are left out.
 - The workspace's own `Cargo.toml` is ours. Its `Cargo.lock` began as upstream's, so shared packages have the versions upstream tests.

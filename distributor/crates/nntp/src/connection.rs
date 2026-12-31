@@ -737,6 +737,40 @@ pub struct Connection {
     answer: Option<Duration>,
 }
 
+/// Lets a connection worker enqueue and flush newly arrived requests while waiting for
+/// TCP bytes of an in-flight reply, rather than holding them until the reply returns.
+pub(crate) trait Pipeline {
+    type Item;
+
+    /// Whether another request can be accepted right now (room left, nothing parked, channel open).
+    fn wants_more(&self) -> bool;
+
+    /// Waits for the next queued request (or `None` if the channel closed). Must be cancel-safe.
+    fn recv(&mut self) -> impl Future<Output = Option<Self::Item>> + Send;
+
+    /// Queues `first` and any other immediately-ready requests into `conn`.
+    /// Returns `true` if any command was queued and needs [`Connection::flush`].
+    fn enqueue_ready(&mut self, conn: &mut Connection, first: Option<Self::Item>) -> bool;
+}
+
+struct NoopPipeline;
+
+impl Pipeline for NoopPipeline {
+    type Item = ();
+
+    fn wants_more(&self) -> bool {
+        false
+    }
+
+    async fn recv(&mut self) -> Option<()> {
+        std::future::pending().await
+    }
+
+    fn enqueue_ready(&mut self, _conn: &mut Connection, _first: Option<()>) -> bool {
+        false
+    }
+}
+
 /// Where the last body read spent its time.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Timing {
@@ -1050,9 +1084,18 @@ impl Connection {
 
     /// Reads the reply to the oldest pending STAT request: `Ok` when the article exists.
     pub async fn read_stat(&mut self) -> Result<(), Error> {
+        self.read_stat_pumping(&mut NoopPipeline).await
+    }
+
+    /// [`read_stat`](Self::read_stat), while also flushing newly arrived requests from `pipeline`
+    /// whenever the socket read blocks waiting for the provider's reply.
+    pub(crate) async fn read_stat_pumping(
+        &mut self,
+        pipeline: &mut impl Pipeline,
+    ) -> Result<(), Error> {
         let requested = self.take_pending()?;
         let reply_limit = self.reply_timeout();
-        match self.read_status_timeout(reply_limit).await? {
+        match self.read_status_pumping(reply_limit, pipeline).await? {
             223 => check_reply_id(&self.line, &requested),
             423 | 430 | 451 => Err(Error::NotFound),
             code => Err(self.unexpected(code)),
@@ -1122,11 +1165,15 @@ impl Connection {
 
     /// Sends all queued commands in one write.
     pub async fn flush(&mut self) -> Result<(), Error> {
+        self.flush_within(self.timeout).await
+    }
+
+    async fn flush_within(&mut self, limit: Duration) -> Result<(), Error> {
         if self.write_buf.is_empty() {
             return Ok(());
         }
         let stream = &mut self.stream;
-        timeout(self.timeout, stream.write_all_flushed(&self.write_buf))
+        timeout(limit, stream.write_all_flushed(&self.write_buf))
             .await
             .map_err(|_| Error::Timeout)??;
         self.write_buf.clear();
@@ -1165,6 +1212,20 @@ impl Connection {
         progress: Option<&Progress>,
         expect: Option<Expect>,
         replied: impl FnOnce(Duration),
+    ) -> Result<Body, Error> {
+        self.read_body_pumping(workload, progress, expect, replied, &mut NoopPipeline)
+            .await
+    }
+
+    /// [`read_body_for`](Self::read_body_for), while also flushing newly arrived requests from
+    /// `pipeline` whenever the socket read blocks waiting for reply bytes.
+    pub(crate) async fn read_body_pumping(
+        &mut self,
+        workload: Workload,
+        progress: Option<&Progress>,
+        expect: Option<Expect>,
+        replied: impl FnOnce(Duration),
+        pipeline: &mut impl Pipeline,
     ) -> Result<Body, Error> {
         let requested = self.take_pending()?;
         self.timing = Timing::default();
@@ -1351,29 +1412,31 @@ impl Connection {
                         return Err(Error::Timeout);
                     }
                     let started = Instant::now();
-                    let res = if outcome == DrainOutcome::NeedFlush {
-                        timeout(budget, self.stream.flush_tx())
+                    let (waited, res) = if outcome == DrainOutcome::NeedFlush {
+                        let res = timeout(budget, self.stream.flush_tx())
                             .await
                             .map_err(|_| Error::Timeout)
-                            .and_then(|r| r.map_err(Error::from))
+                            .and_then(|r| r.map_err(Error::from));
+                        (started.elapsed(), res)
                     } else {
-                        bounded(&link, budget, self.stream.read_tcp_more())
-                            .await
-                            .map(|_| ())
+                        match self.wait_for_read(&link, budget, pipeline).await {
+                            Ok(waited) => (waited, Ok(())),
+                            Err(err) => (started.elapsed(), Err(err)),
+                        }
                     };
-                    let waited = started.elapsed();
+                    let total = started.elapsed();
                     match wait_kind {
                         WaitKind::Reply { .. } => {
-                            line_remaining = line_remaining.saturating_sub(waited);
+                            line_remaining = line_remaining.saturating_sub(total);
                         }
                         WaitKind::Preamble => {
-                            preamble_remaining = preamble_remaining.saturating_sub(waited);
+                            preamble_remaining = preamble_remaining.saturating_sub(total);
                         }
                         WaitKind::Peek => {
-                            peek_remaining = peek_remaining.saturating_sub(waited);
+                            peek_remaining = peek_remaining.saturating_sub(total);
                         }
                         WaitKind::Body => {
-                            body_remaining = body_remaining.saturating_sub(waited);
+                            body_remaining = body_remaining.saturating_sub(total);
                             window_wait += waited;
                         }
                     }
@@ -1425,15 +1488,63 @@ impl Connection {
         Ok(code)
     }
 
+    /// Waits for TCP bytes (up to `budget` / `DRAIN_STALL`), while accepting and flushing
+    /// newly arrived pipelined requests whenever `pipeline.wants_more()`. Returns the time
+    /// spent waiting on the socket (excluding local command flushes).
+    async fn wait_for_read(
+        &mut self,
+        link: &Link,
+        budget: Duration,
+        pipeline: &mut impl Pipeline,
+    ) -> Result<Duration, Error> {
+        let deadline = tokio::time::Instant::now() + budget;
+        let mut drain_deadline = None;
+        let mut read_wait = Duration::ZERO;
+        loop {
+            let Some(rem) = deadline.checked_duration_since(tokio::time::Instant::now()) else {
+                return Err(Error::Timeout);
+            };
+            let started = Instant::now();
+            if !pipeline.wants_more() {
+                let _ = bounded_with(link, rem, &mut drain_deadline, self.stream.read_tcp_more())
+                    .await?;
+                read_wait += started.elapsed();
+                return Ok(read_wait);
+            }
+            let arrived = tokio::select! {
+                biased;
+                res = bounded_with(link, rem, &mut drain_deadline, self.stream.read_tcp_more()) => {
+                    let _ = res?;
+                    read_wait += started.elapsed();
+                    return Ok(read_wait);
+                }
+                req = pipeline.recv() => req,
+            };
+            read_wait += started.elapsed();
+            if pipeline.enqueue_ready(self, arrived) {
+                let Some(flush_rem) = deadline.checked_duration_since(tokio::time::Instant::now())
+                else {
+                    return Err(Error::Timeout);
+                };
+                self.flush_within(flush_rem).await?;
+            }
+        }
+    }
+
     /// Reads one full line, including its `\n`, into `self.line`, timing out after `limit`.
     async fn read_line_timeout(&mut self, limit: Duration) -> Result<(), Error> {
         let mut remaining = limit;
-        self.read_line_budget(&mut remaining).await
+        self.read_line_budget(&mut remaining, &mut NoopPipeline)
+            .await
     }
 
     /// Reads one full line while debiting active socket wait from `remaining` (strictly
     /// excluding local bandwidth pacing in [`pay`](Self::pay)).
-    async fn read_line_budget(&mut self, remaining: &mut Duration) -> Result<(), Error> {
+    async fn read_line_budget(
+        &mut self,
+        remaining: &mut Duration,
+        pipeline: &mut impl Pipeline,
+    ) -> Result<(), Error> {
         self.pay().await;
         if remaining.is_zero() {
             return Err(Error::Timeout);
@@ -1493,7 +1604,7 @@ impl Connection {
                         return Err(Error::Timeout);
                     }
                     let started = Instant::now();
-                    let res = bounded(&link, *remaining, self.stream.read_tcp_more()).await;
+                    let res = self.wait_for_read(&link, *remaining, pipeline).await;
                     *remaining = remaining.saturating_sub(started.elapsed());
                     let _ = res?;
                 }
@@ -1558,6 +1669,16 @@ impl Connection {
         parse_status(&self.line)
     }
 
+    async fn read_status_pumping(
+        &mut self,
+        limit: Duration,
+        pipeline: &mut impl Pipeline,
+    ) -> Result<u16, Error> {
+        let mut remaining = limit;
+        self.read_line_budget(&mut remaining, pipeline).await?;
+        parse_status(&self.line)
+    }
+
     /// [`Error::Status`] with the text of the status line just read.
     fn unexpected(&self, code: u16) -> Error {
         Error::Status {
@@ -1595,9 +1716,21 @@ impl Connection {
 /// Waits for one socket read: [`Error::Timeout`] after `limit`, or after
 /// [`DRAIN_STALL`] without a byte once the caller of the reply being read left,
 /// whichever comes first. A line still trickling in keeps its read.
+#[cfg_attr(not(test), allow(dead_code))]
 async fn bounded<T>(
     link: &Link,
     limit: Duration,
+    read: impl Future<Output = io::Result<T>>,
+) -> Result<T, Error> {
+    bounded_with(link, limit, &mut None, read).await
+}
+
+/// [`bounded`], keeping `drain_deadline` across restarts within one read wait so
+/// pipelined flushes never extend [`DRAIN_STALL`].
+async fn bounded_with<T>(
+    link: &Link,
+    limit: Duration,
+    drain_deadline: &mut Option<tokio::time::Instant>,
     read: impl Future<Output = io::Result<T>>,
 ) -> Result<T, Error> {
     let mut read = std::pin::pin!(read);
@@ -1625,7 +1758,8 @@ async fn bounded<T>(
     leaving.as_mut().enable();
     if link.left.load(Ordering::Relaxed) {
         capped = true;
-        deadline = deadline.min(tokio::time::Instant::now() + DRAIN_STALL);
+        let cap = *drain_deadline.get_or_insert_with(|| tokio::time::Instant::now() + DRAIN_STALL);
+        deadline = deadline.min(cap);
         sleep.as_mut().reset(deadline);
     }
     std::future::poll_fn(|cx| {
@@ -1639,7 +1773,9 @@ async fn bounded<T>(
                 && (leaving.as_mut().poll(cx).is_ready() || link.left.load(Ordering::Relaxed))
             {
                 capped = true;
-                let next = budget.min(tokio::time::Instant::now() + DRAIN_STALL);
+                let cap = *drain_deadline
+                    .get_or_insert_with(|| tokio::time::Instant::now() + DRAIN_STALL);
+                let next = budget.min(cap);
                 if next < deadline {
                     deadline = next;
                     sleep.as_mut().reset(deadline);
@@ -1656,6 +1792,7 @@ async fn bounded<T>(
                     }
                     return Poll::Ready(Err(Error::Timeout));
                 }
+                *drain_deadline = Some(next);
                 deadline = next;
                 sleep.as_mut().reset(deadline);
                 continue;
