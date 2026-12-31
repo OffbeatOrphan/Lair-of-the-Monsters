@@ -2129,7 +2129,8 @@ async fn prepare(
         by_gate: &HashSet::new(),
         at_once: gate::at_once(config),
         random: false,
-        few: !app.prepares.unlike().contains(&asked.key),
+        // Always open every archive volume via BODY rather than partial opening.
+        few: false,
         other: &AtomicBool::new(false),
     };
     let (target, volumes, mut ready) = search.settle(app, who, targets).await?;
