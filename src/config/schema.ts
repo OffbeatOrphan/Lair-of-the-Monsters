@@ -105,7 +105,7 @@ function indexerNameOf(name: unknown): string {
   return '(unknown)';
 }
 
-/** Drops retired `rateLimits.searchesOnly` (#1492) so it never writes back to config.json on save. */
+/** Drops retired `rateLimits.searchesOnly` so it never writes back to config.json on save. */
 function withoutLegacySearchesOnly(entry: UsenetIndexer): UsenetIndexer {
   const raw = entry.rateLimits as Record<string, unknown> | undefined;
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !Object.hasOwn(raw, 'searchesOnly')) return entry;
