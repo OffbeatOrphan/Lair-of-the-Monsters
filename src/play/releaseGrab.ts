@@ -15,6 +15,7 @@
  */
 
 import { config as globalConfig } from '../config/index.js';
+import type { RequestFor } from '../indexers/door.js';
 import { walkGrab, nzbNeedsNoDownload, LinkGoneError } from '../backends/nzbGrab.js';
 import { isSourceFailure, type sourceFailure } from '../backends/types.js';
 import { LineDownError } from '../indexers/lineDown.js';
@@ -88,9 +89,9 @@ export type GrabbedRelease = RememberedSource & { indexerName?: string };
  */
 export async function grabRelease(
   release: GrabbedRelease,
-  opts: { play?: PlayContext; skips?: (indexer: string) => boolean; logPrefix?: string; stop?: AbortSignal } = {},
+  opts: { play?: PlayContext; skips?: (indexer: string) => boolean; logPrefix?: string; stop?: AbortSignal; asker?: RequestFor } = {},
 ): Promise<ReleaseGrabbed> {
-  const { play, skips, logPrefix = '', stop } = opts;
+  const { play, skips, logPrefix = '', stop, asker } = opts;
   const all = sourcesOf(release).map(s => ({ ...s, indexerName: s.indexerName ?? '' }));
   const order = nzbOrder(all, appOrder());
   const refused: string[] = [];
@@ -101,7 +102,7 @@ export async function grabRelease(
     if (all.length > 1 && recall(s, play).dead) { passedBy = true; continue; }
     if (skips?.(s.indexerName) || refused.includes(s.indexerName)) { passedBy = true; continue; }
     try {
-      await walkGrab(s.nzbUrl, s.title, logPrefix, s.indexerName, stop);
+      await walkGrab(s.nzbUrl, s.title, logPrefix, s.indexerName, stop, asker);
       return { source: s, refused };
     } catch (err) {
       // A stop: no other Source is tried, but one found bad as it came is still marked.

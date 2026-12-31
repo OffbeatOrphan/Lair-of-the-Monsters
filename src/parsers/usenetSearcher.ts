@@ -7,17 +7,16 @@
  */
 
 import { nameKeeps, withSearchIndexer, mainName, yearlessFilmKeeps, episodesInRun } from './searchFlow.js';
-import axios from 'axios';
 import { UsenetIndexer, NZBSearchResult, DEFAULT_INDEXER_TIMEOUT_SECONDS } from '../types.js';
 import { config } from '../config/index.js';
 import { SEARCH_SWITCHES } from '../config/searchSwitches.js';
-import { userAgent } from '../userAgent.js';
-import { indexerAxiosOptions, indexerLimitWords } from '../indexerFetch.js';
-import { indexerIsLocal } from '../indexers/indexerPlace.js';
+import { indexerLimitWords } from '../indexerFetch.js';
+import type { RequestFor } from '../indexers/door.js';
+import { askSearchPage } from '../indexers/searchPage.js';
 import { parseNewznabXmlWithMeta, NewznabErrorReply } from './newznabClient.js';
 import { stripDiacritics, tagSeasonPack, normalizeTitle, extractTitleFromRelease, buildSeriesPackPaginationMaxPages, buildSeasonPackPaginationMaxPages, extractSeasonTokens } from './titleMatching.js';
 import { slog, withSubBuffer } from './searchLogger.js';
-import { timeIndexerPage, logStep } from '../utils/stepTiming.js';
+import { logStep } from '../utils/stepTiming.js';
 import { inLatinLetters } from '../anime/otherNames.js';
 import { noteApiLimits } from '../indexers/usage.js';
 import { named } from '../utils/appLog.js';
@@ -56,7 +55,8 @@ export class UsenetSearcher {
   private answered = 0;
   private firstFailure: string | undefined;
 
-  constructor(private indexer: UsenetIndexer) {}
+  /** `asker`: what its requests are for, as the door knows them. */
+  constructor(private indexer: UsenetIndexer, private asker: RequestFor = { what: 'page' }) {}
 
   /** A request of this search got no answer (Search memory's miss): true when it timed out, false when it failed. */
   private missedAnswer(error: { code?: string }): boolean {
@@ -120,6 +120,33 @@ export class UsenetSearcher {
     return `[timeout=${this.getTimeoutSeconds()}s]`;
   }
 
+  /** A search's releases: its first page, whose failure is the search's, and the further ones while the indexer says
+   *  there are more; one of those that fails ends the paging, with what came kept. */
+  private async askPages(params: Record<string, string | number>, further = this.indexer.pagination === true, maxExtraPages = this.indexer.maxPages ?? 3): Promise<NZBSearchResult[]> {
+    const ask = (page: number, offset?: number) => askSearchPage(this.indexer, offset === undefined ? params : { ...params, offset }, { for: this.asker, timeoutMs: this.getTimeoutMs(), page });
+    const first = await ask(1);
+    slog('✅ Response received, parsing...');
+    const { results, total } = await this.parseReply(first);
+    slog(`   📦 Found ${results.length} results${total ? ` (total: ${total})` : ''}`);
+    if (!further || !total) return results;
+    for (let page = 2; page <= maxExtraPages + 1 && results.length < total; page++) {
+      slog(`   📄 Fetching page ${page} (offset ${results.length})...`);
+      try {
+        const pageData = await this.parseReply(await ask(page, results.length));
+        if (pageData.results.length === 0) break;
+        results.push(...pageData.results);
+        slog(`   📄 Page ${page}: +${pageData.results.length} (total so far: ${results.length})`);
+      } catch (pageError: any) {
+        if (this.missedAnswer(pageError)) {
+          slog(`⏱️  ${this.indexer.name} pagination page ${page} timed out after ${this.getTimeoutSeconds()}s`);
+        }
+        slog(`   ⚠️  Pagination page ${page} failed: ${pageError.message}`);
+        break;
+      }
+    }
+    return results;
+  }
+
   async search(query: string, category?: string, paginationOverride?: { enabled: boolean; maxPages: number }): Promise<NZBSearchResult[]> {
     // Every name query leaves for the indexer here, and only in Latin letters: one
     // with another script's letter is dropped, with a step line naming it.
@@ -144,54 +171,7 @@ export class UsenetSearcher {
       slog(`🔍 Searching ${this.indexer.name}: ${effectiveUrl} ${this.timeoutLabel()}`);
       slog(`   Query: "${named(query)}", Category: ${category || 'all'}`);
 
-      const ua = userAgent();
-      const local = await indexerIsLocal(this.indexer);
-
-      const response = await timeIndexerPage(this.indexer.name, 1, () => axios.get(effectiveUrl, {
-        params,
-        timeout: this.getTimeoutMs(),
-        headers: { 'User-Agent': ua },
-        ...indexerAxiosOptions(this.indexer.url, local),
-      }));
-
-      slog(`✅ Response received (${response.status}), parsing...`);
-
-      const { results, total } = await this.parseReply(response.data);
-      slog(`   📦 Found ${results.length} results${total ? ` (total: ${total})` : ''}`);
-
-      // Pagination: fetch additional pages if enabled and more results available
-      const paginationEnabled = paginationOverride?.enabled ?? (this.indexer.pagination === true);
-      const maxExtraPages = paginationOverride?.maxPages ?? (this.indexer.maxPages ?? 3);
-      if (paginationEnabled && total && results.length < total) {
-        let currentOffset = results.length;
-
-        for (let page = 2; page <= maxExtraPages + 1 && currentOffset < total; page++) {
-          slog(`   📄 Fetching page ${page} (offset ${currentOffset})...`);
-          try {
-            const pageResponse = await timeIndexerPage(this.indexer.name, page, () => axios.get(effectiveUrl, {
-              params: { ...params, offset: currentOffset },
-              timeout: this.getTimeoutMs(),
-              headers: { 'User-Agent': ua },
-              ...indexerAxiosOptions(this.indexer.url, local),
-            }));
-
-            const pageData = await this.parseReply(pageResponse.data);
-            if (pageData.results.length === 0) break;
-
-            results.push(...pageData.results);
-            currentOffset += pageData.results.length;
-            slog(`   📄 Page ${page}: +${pageData.results.length} (total so far: ${results.length})`);
-          } catch (pageError: any) {
-            if (this.missedAnswer(pageError)) {
-              slog(`⏱️  ${this.indexer.name} pagination page ${page} timed out after ${this.getTimeoutSeconds()}s`);
-            }
-            slog(`   ⚠️  Pagination page ${page} failed: ${pageError.message}`);
-            break;
-          }
-        }
-      }
-
-      return results;
+      return await this.askPages(params, paginationOverride?.enabled ?? (this.indexer.pagination === true), paginationOverride?.maxPages ?? (this.indexer.maxPages ?? 3));
     } catch (error: any) {
       if (this.missedAnswer(error)) {
         slog(`⏱️  ${this.indexer.name} timed out after ${this.getTimeoutSeconds()}s`);
@@ -258,54 +238,7 @@ export class UsenetSearcher {
       }
       slog(`🔍 Searching ${this.indexer.name}: ${effectiveUrl}`);
 
-      const ua = userAgent();
-      const local = await indexerIsLocal(this.indexer);
-
-      const response = await timeIndexerPage(this.indexer.name, 1, () => axios.get(effectiveUrl, {
-        params,
-        timeout: this.getTimeoutMs(),
-        headers: { 'User-Agent': ua },
-        ...indexerAxiosOptions(this.indexer.url, local),
-      }));
-
-      slog(`✅ Response received (${response.status}), parsing...`);
-
-      const { results, total } = await this.parseReply(response.data);
-      slog(`   📦 Found ${results.length} results${total ? ` (total: ${total})` : ''}`);
-
-      // Pagination: fetch additional pages if enabled and more results available
-      const paginationEnabled = this.indexer.pagination === true;
-      const maxExtraPages = this.indexer.maxPages ?? 3;
-      if (paginationEnabled && total && results.length < total) {
-        let currentOffset = results.length;
-
-        for (let page = 2; page <= maxExtraPages + 1 && currentOffset < total; page++) {
-          slog(`   📄 Fetching page ${page} (offset ${currentOffset})...`);
-          try {
-            const pageResponse = await timeIndexerPage(this.indexer.name, page, () => axios.get(effectiveUrl, {
-              params: { ...params, offset: currentOffset },
-              timeout: this.getTimeoutMs(),
-              headers: { 'User-Agent': ua },
-              ...indexerAxiosOptions(this.indexer.url, local),
-            }));
-
-            const pageData = await this.parseReply(pageResponse.data);
-            if (pageData.results.length === 0) break;
-
-            results.push(...pageData.results);
-            currentOffset += pageData.results.length;
-            slog(`   📄 Page ${page}: +${pageData.results.length} (total so far: ${results.length})`);
-          } catch (pageError: any) {
-            if (this.missedAnswer(pageError)) {
-              slog(`⏱️  ${this.indexer.name} pagination page ${page} timed out after ${this.getTimeoutSeconds()}s`);
-            }
-            slog(`   ⚠️  Pagination page ${page} failed: ${pageError.message}`);
-            break;
-          }
-        }
-      }
-
-      return results;
+      return await this.askPages(params);
     } catch (error: any) {
       if (this.missedAnswer(error)) {
         slog(`⏱️  ${this.indexer.name} timed out after ${this.getTimeoutSeconds()}s`);
@@ -539,68 +472,20 @@ export class UsenetSearcher {
       }
       slog(`🔍 Searching ${this.indexer.name}: ${effectiveUrl}`);
 
-      const ua = userAgent();
-      const local = await indexerIsLocal(this.indexer);
-
       // Absorb timeout on the main request so the outer flow still reaches the
       // season-pack block below. A season-pack query is semantically a different
       // search (`S01` vs `S01E01`), not a retry, it deserves its own attempt
       // even when the episode search timed out. Pack queries below recurse
       // through `this.search()`.
       let results: NZBSearchResult[] = [];
-      let total: number | undefined;
       try {
-        const response = await timeIndexerPage(this.indexer.name, 1, () => axios.get(effectiveUrl, {
-          params,
-          timeout: this.getTimeoutMs(),
-          headers: { 'User-Agent': ua },
-          ...indexerAxiosOptions(this.indexer.url, local),
-        }));
-
-        slog(`✅ Response received (${response.status}), parsing...`);
-
-        const parsed = await this.parseReply(response.data);
-        results = parsed.results;
-        total = parsed.total;
-        slog(`   📦 Found ${results.length} results${total ? ` (total: ${total})` : ''}`);
+        results = await this.askPages(params);
       } catch (error: any) {
         if (this.missedAnswer(error)) {
           slog(`⏱️  ${this.indexer.name} timed out after ${this.getTimeoutSeconds()}s`);
-          // results stays []; outer flow continues to pagination + season-pack
+          // results stays []; outer flow continues to season-pack
         } else {
           throw error; // bubble non-timeout errors to the outer catch
-        }
-      }
-
-      // Pagination: fetch additional pages if enabled and more results available
-      const paginationEnabled = this.indexer.pagination === true;
-      const maxExtraPages = this.indexer.maxPages ?? 3;
-      if (paginationEnabled && total && results.length < total) {
-        let currentOffset = results.length;
-
-        for (let page = 2; page <= maxExtraPages + 1 && currentOffset < total; page++) {
-          slog(`   📄 Fetching page ${page} (offset ${currentOffset})...`);
-          try {
-            const pageResponse = await timeIndexerPage(this.indexer.name, page, () => axios.get(effectiveUrl, {
-              params: { ...params, offset: currentOffset },
-              timeout: this.getTimeoutMs(),
-              headers: { 'User-Agent': ua },
-              ...indexerAxiosOptions(this.indexer.url, local),
-            }));
-
-            const pageData = await this.parseReply(pageResponse.data);
-            if (pageData.results.length === 0) break;
-
-            results.push(...pageData.results);
-            currentOffset += pageData.results.length;
-            slog(`   📄 Page ${page}: +${pageData.results.length} (total so far: ${results.length})`);
-          } catch (pageError: any) {
-            if (this.missedAnswer(pageError)) {
-              slog(`⏱️  ${this.indexer.name} pagination page ${page} timed out after ${this.getTimeoutSeconds()}s`);
-            }
-            slog(`   ⚠️  Pagination page ${page} failed: ${pageError.message}`);
-            break;
-          }
         }
       }
 

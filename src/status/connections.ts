@@ -102,7 +102,10 @@ export async function checkIndexer(ix: { name: string; url: string; apiKey: stri
   const now = new Date().toISOString();
   let state: IndexerState;
   try {
-    await withTimeout(indexerIsLocal(ix).then(local => fetchIndexerCaps(ix.url, ix.apiKey, local)), LOOKUP_TIMEOUT_MS, ix.name);
+    const local = await withTimeout(indexerIsLocal(ix), LOOKUP_TIMEOUT_MS, ix.name);
+    await fetchIndexerCaps(ix.url, ix.apiKey, local, { indexer: ix.name, wholeMs: LOOKUP_TIMEOUT_MS }).catch((err: Error) => {
+      throw err.name === 'TimeoutError' ? new Error(`${ix.name} did not answer in ${LOOKUP_TIMEOUT_MS / 1000} s`) : err;
+    });
     state = { name: ix.name, tone: 'ok', message: 'Answering', checkedAt: now };
   } catch (err) {
     state = { name: ix.name, tone: 'danger', message: indexerWords(words(err)), checkedAt: now };

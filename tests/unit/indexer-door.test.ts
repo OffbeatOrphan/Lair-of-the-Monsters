@@ -1,0 +1,190 @@
+// The door (src/indexers/door.ts): every request to an indexer goes through it, an answer that is no success leaves one
+// log line with what the indexer said and nothing secret, and a request waits for its turn before its time limit starts.
+// Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/indexer-door.test.ts
+import { test, after, before, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { grabNzb } from '../../src/backends/nzbGrab.ts';
+import { cooldown } from '../../src/indexers/cooldown.ts';
+import { fetchThroughDoor } from '../../src/indexers/door.ts';
+import { line, type TurnAsked } from '../../src/indexers/line.ts';
+import type { IndexerReply } from '../../src/indexers/reply.ts';
+import { fetchIndexerCaps } from '../../src/parsers/newznabClient.ts';
+import { runTestSearch } from '../../src/parsers/indexerTestSearch.ts';
+import { UsenetSearcher } from '../../src/parsers/usenetSearcher.ts';
+import { checkIndexer } from '../../src/status/connections.ts';
+import { bindDetailedLog } from '../../src/utils/appLog.ts';
+import { captureLogs } from './capture-logs.ts';
+import { savedAsLocal } from './local-indexers.ts';
+
+const SRC = path.resolve('src');
+const sourceFiles = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>
+  e.isDirectory() ? sourceFiles(path.join(dir, e.name)) : e.name.endsWith('.ts') ? [path.join(dir, e.name)] : []);
+
+const NZB = '<?xml version="1.0"?><nzb><file subject="x"><segments><segment bytes="1" number="1">a@b</segment></segments></file></nzb>';
+const RSS = '<?xml version="1.0"?><rss><channel><item><title>An &lt;error code="1"/&gt; <![CDATA[<error code="2" description="no"/>]]></title></item></channel></rss>';
+const KEY = 'unsaved-key-123';
+type Answer = { status?: number; headers?: Record<string, string>; body?: string; never?: boolean };
+let answer: Answer = {};
+let asked: string[] = [];
+let sawClosed = () => {};
+const indexer = http.createServer((req, res) => {
+  asked.push(req.url ?? '');
+  res.once('close', () => sawClosed());
+  res.writeHead(answer.status ?? 200, answer.headers);
+  if (answer.never) res.write(answer.body ?? ' '); else res.end(answer.body);
+});
+let base = '';
+before(async () => {
+  await new Promise<void>(r => indexer.listen(0, '127.0.0.1', () => r()));
+  base = `http://127.0.0.1:${(indexer.address() as { port: number }).port}`;
+  savedAsLocal('Door');
+});
+after(() => { indexer.closeAllConnections(); indexer.close(); });
+const kept = { cooldown: { ...cooldown }, line: { ...line } };
+afterEach(() => {
+  Object.assign(cooldown, kept.cooldown); Object.assign(line, kept.line);
+  bindDetailedLog(() => true);
+  answer = {}; asked = [];
+});
+
+const searcher = () => new UsenetSearcher({ name: 'Door', url: `${base}/api`, apiKey: KEY, enabled: true, local: true });
+/** Each kind of request, made by the code that makes it. */
+const KINDS: Record<string, () => Promise<unknown>> = {
+  search: () => searcher().search('Quokkazilla Returns'),
+  grab: () => grabNzb(`${base}/getnzb/0123456789abcdef0123&uid=one&r=${KEY}`, 'Quokkazilla Returns', undefined, '', 'Door').catch(() => {}),
+  caps: () => fetchIndexerCaps(`${base}/api`, KEY, true, { indexer: 'Door' }).catch(() => {}),
+  test: () => runTestSearch(fetchThroughDoor, `${base}/api`, KEY, 'ua', true, 'Door'),
+};
+const refusalLines = async (fn: () => Promise<unknown>) => (await captureLogs(fn)).split('\n').filter(l => l.startsWith('🚧'));
+
+test('only the door sends a request to an indexer', () => {
+  // Each of these asks a place that is no indexer (the title services, the Yamata Reactor's socket, the app itself). A
+  // new file that sends requests joins them only when it never asks an indexer.
+  const others = ['addon/titleResolver.ts', 'anime/animeDatabase.ts', 'anime/anilist.ts', 'backends/kaiju.ts', 'distributor/ipc.ts', 'idResolver.ts',
+    'lookups/keyTests.ts', 'lookups/nameLookup.ts', 'routes/install.ts', 'routes/play.ts', 'setup/helperRepair.ts', 'status/connections.ts'];
+  const sends = /\baxios(?:\.\w+)?(?:<[^>]*>)?\((?!\))|(?<![.\w])fetch\(|\bhttps?\.(?:get|request)\(/;
+  const wrong: string[] = [];
+  for (const file of sourceFiles(SRC)) {
+    const rel = path.relative(SRC, file).split(path.sep).join('/');
+    const code = fs.readFileSync(file, 'utf8').split('\n').filter(l => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n').replace(/\baxios\.isAxiosError\(/g, '');
+    if (rel === 'indexers/door.ts' || rel === 'indexerFetch.ts') continue;
+    if (/\bindexerAxiosOptions\b|import[^;]*\bfetchFromIndexer\b/.test(code)) wrong.push(`${rel}: sends by itself with src/indexerFetch.ts`);
+    if (sends.test(code) && !others.includes(rel)) wrong.push(`${rel}: sends a request`);
+  }
+  assert.deepEqual(wrong, [], 'ask an indexer through src/indexers/door.ts');
+});
+
+for (const [kind, ask] of Object.entries(KINDS)) {
+  test(`a refused ${kind} leaves one line: status, Retry-After, cf-ray and the error's words`, async () => {
+    answer = { status: 429, headers: { 'Retry-After': '60', 'CF-Ray': '8f1-AMS' }, body: '<error code="500" description="Request limit reached (1000/1000)"/>' };
+    assert.deepEqual(await refusalLines(ask), [
+      `🚧 Door answered a ${kind} request with status 429, Retry-After 60, cf-ray 8f1-AMS, error 500, "Request limit reached (1000/1000)"`]);
+  });
+
+  test(`a Newznab error sent with status 200 to a ${kind} leaves the line too, cut to 200 characters`, async () => {
+    answer = { body: `<?xml version="1.0"?><error code="910" description="${'a'.repeat(300)}"/>` };
+    assert.deepEqual(await refusalLines(ask), [`🚧 Door answered a ${kind} request with status 200, error 910, "${'a'.repeat(200)}"`]);
+  });
+
+  test(`the line of a ${kind} repeats no key, and no title with Detailed log off`, async () => {
+    bindDetailedLog(() => false);
+    // The key stands across the 200th character: half of one is not shown either.
+    answer = { status: 403, headers: { 'Retry-After': KEY }, body: `<error code="100" description="${KEY} 0123456789abcdef0123 Quokkazilla Returns ${'b'.repeat(140)} ${KEY}"/>` };
+    const [said, ...more] = await refusalLines(ask);
+    assert.equal(more.length, 0);
+    assert.match(said, /error 100/);
+    assert.doesNotMatch(said, /unsaved|key-123/);
+    if (kind === 'grab') assert.doesNotMatch(said, /0123456789abcdef0123/);
+    if (kind === 'search') assert.doesNotMatch(said, /quokkazilla/i);
+  });
+}
+
+test('a good answer leaves no line, though a title in it reads as an error', async () => {
+  answer = { body: RSS };
+  assert.deepEqual(await refusalLines(KINDS.search), []);
+  answer = { body: NZB };
+  assert.deepEqual(await refusalLines(KINDS.grab), []);
+});
+
+test('a page of the indexer\'s protection is said by its title, on one line', async () => {
+  answer = { status: 503, body: '<!DOCTYPE html><html><head><title>Just a\n moment...</title></head><body>Your IP: 192.0.2.7</body></html>' };
+  assert.deepEqual(await refusalLines(KINDS.search), ['🚧 Door answered a search request with status 503, "Just a moment..."']);
+});
+
+test('a refused download that never ends is let go of, its words kept', { timeout: 10_000 }, async () => {
+  const closed = new Promise<void>(r => { sawClosed = r; });
+  answer = { status: 429, never: true, body: '<error code="501" description="Download limit reached"/>' };
+  let err: Error | undefined;
+  const logs = await captureLogs(async () => { await grabNzb(`${base}/1.nzb`, 'Never', undefined, '', 'Door').catch(e => { err = e; }); });
+  await closed;
+  assert.match(err?.message ?? '', /429.*Source kept/);
+  assert.match(logs, /🚧 Door .*error 501, "Download limit reached"/);
+});
+
+test('the Cooldown is asked before each request and told each answer; one it holds back is never sent', async () => {
+  const told: [string, string, IndexerReply][] = [];
+  cooldown.answered = (name, kind, reply) => { told.push([name, kind, reply]); };
+  answer = { status: 429, headers: { 'Retry-After': '5' }, body: 'Slow down' };
+  await captureLogs(async () => { for (const ask of Object.values(KINDS)) await ask(); });
+  assert.deepEqual(told.map(([name, kind]) => [name, kind]), Object.keys(KINDS).map(kind => ['Door', kind]));
+  for (const [, , reply] of told) {
+    assert.deepEqual([reply.status, reply.headers.get('retry-after')], [429, '5']);
+    assert.equal(reply.body, 'Slow down');
+  }
+
+  asked = [];
+  cooldown.mayAsk = () => ({ go: false, why: 'Door rests' });
+  await captureLogs(async () => {
+    for (const ask of Object.values(KINDS)) await ask();
+    await assert.rejects(grabNzb(`${base}/1.nzb`, 'Held', undefined, '', 'Door'), (e: any) => /Door rests/.test(e.message) && !e.isBadSource);
+    const s = searcher();
+    await s.search('Held');
+    assert.equal(s.failure(), 'Door rests');
+  });
+  assert.deepEqual(asked, []);
+});
+
+test('an indexer not saved yet goes straight through: no Cooldown, no line, its refusal logged', async () => {
+  cooldown.mayAsk = () => ({ go: false, why: 'never asked' });
+  line.waitForTurn = async () => { throw new Error('never asked'); };
+  answer = { status: 401, body: 'no' };
+  const lines = await refusalLines(async () => { await runTestSearch(fetchThroughDoor, `${base}/api`, KEY, 'ua', true); });
+  assert.deepEqual(lines, ['🚧 An indexer not saved yet answered a test request with status 401, "no"']);
+});
+
+test('the time limit starts when the request is sent, and its turn is given back once', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const turns: TurnAsked[] = [];
+  let given = 0;
+  // Far longer in the line than each may take once sent.
+  line.waitForTurn = async (a) => { turns.push(a); t.mock.timers.tick(10 * 60_000); return () => { given++; }; };
+  answer = { body: NZB };
+  await captureLogs(async () => { assert.equal(await grabNzb(`${base}/1.nzb`, 'Waited', undefined, '', 'Door', undefined, { what: 'ambush' }), NZB); });
+  answer = { body: '<caps><searching><search available="yes"/></searching></caps>' };
+  let state: Awaited<ReturnType<typeof checkIndexer>> | undefined;
+  await captureLogs(async () => { state = await checkIndexer({ name: 'Door', url: `${base}/api`, apiKey: KEY }); });
+  assert.equal(state?.message, 'Answering');
+  assert.deepEqual(turns.map(a => [a.indexer, a.kind, a.for.what]), [['Door', 'grab', 'ambush'], ['Door', 'caps', 'page']]);
+  assert.equal(given, 2);
+});
+
+test('a caller\'s stop ends a request that is waiting in the line or was sent', async () => {
+  const waiting = new AbortController();
+  let given = 0;
+  line.waitForTurn = async () => { waiting.abort(new Error('nobody waits')); return () => { given++; }; };
+  const options = { indexer: 'Door', kind: 'grab', for: { what: 'press' }, local: true, timeoutMs: 60_000 } as const;
+  await assert.rejects(fetchThroughDoor(`${base}/1.nzb`, { ...options, stop: waiting.signal }), /nobody waits/);
+  assert.deepEqual([asked.length, given], [0, 1]);
+
+  line.waitForTurn = async () => () => { given++; };
+  const sent = new AbortController();
+  answer = { never: true };
+  const reply = await fetchThroughDoor(`${base}/2.nzb`, { ...options, stop: sent.signal });
+  const body = assert.rejects(reply.text(), /changed/);
+  sent.abort(new Error('changed'));
+  await body;
+  assert.equal(given, 2);
+});
