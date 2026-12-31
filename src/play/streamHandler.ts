@@ -679,12 +679,14 @@ export async function handleStream(
   const fresh = redirectCount === 0 && ci === 0;
   // The time this request may keep the player waiting, and its self-redirect.
   const keep = keepAlive(req, redirectCount, streamStartTime);
-  // The Survey is on: a press plays nothing, and leads to the video that says so. What plays, or was pressed before, goes on.
+  // The Survey is on: a press plays nothing, and leads to the video that says so. What already plays, or was pressed before, goes on;
+  // an entry from a list built while Survey is on always leads to the Survey video.
   if (globalConfig.survey) {
+    const fromSurveyList = group?.forSurvey === true;
     const key = clicked && dedupKey(backend, clicked, play, routeKey);
-    const given = key && (givenTo.get(`${key}|${regenerationGroupId ?? ''}`) ?? recentDeliveries.get(key));
+    const given = key && givenTo.get(`${key}|${regenerationGroupId ?? ''}`);
     const title = sessionKey || play?.sessionKey;
-    if (!playsNow(given ? given.streamData.videoPath : title && sessionVideo(title)) && !(title && pressWaitsOn(title))) {
+    if (fromSurveyList || (!playsNow(given ? given.streamData.videoPath : title && sessionVideo(title)) && !(title && pressWaitsOn(title)))) {
       res.redirect(302, `${resolveBaseUrl(req)}${req.baseUrl}/v?survey=1`);
       return;
     }

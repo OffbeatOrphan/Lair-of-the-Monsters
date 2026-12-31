@@ -69,7 +69,10 @@ function renew(): void {
 /** A play's video began being sent: the file is there until every video being sent has ended. Returns its end, which
  *  counts once however often it is called. */
 export function videoSending(videoPath?: string): () => void {
-  if (videoPath) sentAt.set(videoPath, Infinity);
+  if (videoPath) {
+    openStreams.set(videoPath, (openStreams.get(videoPath) ?? 0) + 1);
+    sentAt.delete(videoPath);
+  }
   if (sending++ === 0) {
     renew();
     renewing = setInterval(renew, RENEW_MS);
@@ -81,7 +84,17 @@ export function videoSending(videoPath?: string): () => void {
     if (ended) return;
     ended = true;
     endStream?.();
-    if (videoPath) sentAt.set(videoPath, Date.now());
+    if (videoPath) {
+      const left = (openStreams.get(videoPath) ?? 0) - 1;
+      if (left > 0) {
+        openStreams.set(videoPath, left);
+      } else {
+        openStreams.delete(videoPath);
+        const now = Date.now();
+        sentAt.set(videoPath, now);
+        pruneSentAt(now);
+      }
+    }
     if (--sending > 0) return;
     clearInterval(renewing);
     renewing = undefined;
@@ -93,11 +106,25 @@ export function videoSending(videoPath?: string): () => void {
   };
 }
 
-/** When each video was last sent; Infinity while it is. */
+const RECENT_PLAY_MS = 5 * 60_000;
+/** Open streams currently sending each videoPath. */
+const openStreams = new Map<string, number>();
+/** When each videoPath last finished its last open stream (ms). */
 const sentAt = new Map<string, number>();
-/** Whether this video plays: it is being sent, or was a moment ago (a player asks for it in parts). */
-export const playsNow = (videoPath: string | undefined): boolean =>
-  videoPath !== undefined && Date.now() - (sentAt.get(videoPath) ?? 0) < 5 * 60_000;
+
+function pruneSentAt(now: number): void {
+  for (const [key, at] of sentAt) if (now - at >= RECENT_PLAY_MS) sentAt.delete(key);
+}
+
+/** Whether this video plays: at least one stream is open for it, or its last stream closed a moment ago (a player asks for it in parts). */
+export function playsNow(videoPath: string | undefined): boolean {
+  if (videoPath === undefined) return false;
+  if ((openStreams.get(videoPath) ?? 0) > 0) return true;
+  const now = Date.now();
+  pruneSentAt(now);
+  const last = sentAt.get(videoPath);
+  return last !== undefined && now - last < RECENT_PLAY_MS;
+}
 
 /** Whether this Codename: Kaiju is sending a video now: unlike the file, nothing of an earlier start counts. */
 export function videoBeingSent(): boolean {
