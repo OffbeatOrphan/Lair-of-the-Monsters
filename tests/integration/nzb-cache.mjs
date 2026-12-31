@@ -54,8 +54,10 @@ try {
     assert.ok(r.ok, `it plays: ${r.status}`);
     assert.equal(await r.text(), 'synthetic bytes of the film');
   };
-  /** The app off, with nothing remembered of the film's Sources, and on again. */
+  /** The app off, with nothing prepared or remembered of the film's Sources, and on again. What is still prepared
+   *  would play without its NZB. */
   const nextDay = async () => {
+    backend.forgetPrepared();
     await world.kill();
     for (const file of ['healthy-nzbs.json', 'dead-nzbs.json', 'search-memory.json']) fs.rmSync(`${root}/config/${file}`, { force: true });
     await world.restart();
