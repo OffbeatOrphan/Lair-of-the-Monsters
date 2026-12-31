@@ -73,10 +73,10 @@ export class UsenetSearcher {
 
   /** A request of this search got no answer (Search memory's miss): how, in words, when the indexer did not fail: it
    *  timed out, or the request was never sent. It is not asked again in this search then (`timedOut`). */
-  private missedAnswer(error: { code?: string }): string | undefined {
+  private missedAnswer(error: { code?: string; name?: string }): string | undefined {
     this.unanswered = true;
     const dropped = this.list?.droppedBy(error);
-    if (!dropped && error?.code !== 'ECONNABORTED') return undefined;
+    if (!dropped && error?.code !== 'ECONNABORTED' && error?.name !== 'TimeoutError') return undefined;
     this.timedOut = true;
     if (dropped) {
       this.unsent = true;

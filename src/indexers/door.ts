@@ -91,6 +91,10 @@ function heard(asked: DoorRequest & { names?: string[] }, sentAt: number, url: s
 /** A signal that aborts with the stop, and with a TimeoutError after `ms`, counted from now. */
 function cutAfter(ms: number | undefined, stop: AbortSignal | undefined) {
   const cut = new AbortController();
+  if (stop?.aborted) {
+    cut.abort(stop.reason);
+    return { signal: cut.signal, end: () => {} };
+  }
   const onStop = () => cut.abort(stop!.reason);
   stop?.addEventListener('abort', onStop, { once: true });
   const timer = ms === undefined ? undefined : setTimeout(() => cut.abort(new DOMException(`no answer in ${ms / 1000} s`, 'TimeoutError')), ms);
@@ -101,13 +105,15 @@ const headerMap = (headers: object) => new Map(Object.entries(headers).map(([k, 
 
 /**
  * A search page or the capabilities: the body of a good answer. Any other answer, and a request that got none, rejects
- * as axios says it. `wholeMs`: the most the whole answer may take, past which it rejects with a TimeoutError.
+ * as axios says it. `wholeMs`: the most the whole answer may take (defaults to `timeoutMs`), past which it rejects with
+ * a TimeoutError.
  */
 export async function askThroughDoor(url: string, asked: DoorRequest & { params: Record<string, unknown>; wholeMs?: number }): Promise<string> {
   const { params, headers, timeoutMs, wholeMs, local = false, stop } = asked;
   const { sentAt, leave } = await enter(asked);
-  const cut = cutAfter(wholeMs, stop);
+  const cut = cutAfter(wholeMs ?? timeoutMs, stop);
   try {
+    cut.signal.throwIfAborted();
     const response = await axios.get<string>(url, {
       params, headers, timeout: timeoutMs, signal: cut.signal,
       transformResponse: (body: unknown) => body, // as it was sent: axios would make an object of JSON
@@ -157,13 +163,13 @@ export async function fetchThroughDoor(url: string, asked: DoorFetchOptions): Pr
   const end = () => { cut.end(); leave(); };
   cut.signal.addEventListener('abort', end, { once: true });
   try {
+    cut.signal.throwIfAborted();
     const answer = await fetchFromIndexer(url, { headers, maxBytes, local, firstHopLocal, signal: cut.signal });
     const { ok, status, statusText } = answer;
     const hear = (body: string) => heard(asked, sentAt, url, undefined, status, answer.headers, body);
     if (!ok) {
       const start = await answer.start(Math.min(REPLY_START, maxBytes), REFUSAL_WORDS_MS);
-      end();
-      hear(start);
+      try { hear(start); } finally { end(); }
       return { ok, status, statusText, text: async () => start };
     }
     return {
