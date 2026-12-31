@@ -16,7 +16,7 @@ import { askThroughDoor, fetchThroughDoor } from '../../src/indexers/door.ts';
 import { line, type TurnAsked } from '../../src/indexers/line.ts';
 import { forgetIndexerState } from '../../src/indexers/state.ts';
 import { clearKeptSearches } from '../../src/indexers/searchCache.ts';
-import type { IndexerReply } from '../../src/indexers/reply.ts';
+import { cleanIndexerWords, type IndexerReply } from '../../src/indexers/reply.ts';
 import { fetchIndexerCaps } from '../../src/parsers/newznabClient.ts';
 import { runTestSearch } from '../../src/parsers/indexerTestSearch.ts';
 import { UsenetSearcher } from '../../src/parsers/usenetSearcher.ts';
@@ -323,6 +323,19 @@ test('a refusal line cleans titles, braced passwords, case-folded and entity-enc
     const [encodedLine] = await refusalLines(() =>
       grabNzb(`${base}/get/Secret%2BPathKey123456?apikey=${mixedKey}&r=nzbToken987654321#frag`, 'Film', { indexerName: 'Door' }).catch(() => {}));
     assert.doesNotMatch(encodedLine, /abcdef1234567890|AbCdEf1234567890|nzbToken987654321|Secret\+PathKey123456|&#x41;|&#65;/i);
+
+    forgetIndexerState('Door');
+    const rawSig = 'AbCdEf+GhIj/KlMn==';
+    const rawSigUrl = `${base}/getnzb?id=1&sig=${rawSig}`;
+    answer = { status: 403, body: `<error code="100" description="Bad signature ${rawSig}"/>` };
+    const [rawSigLine] = await refusalLines(() =>
+      grabNzb(rawSigUrl, 'Film', { indexerName: 'Door' }).catch(() => {}));
+    assert.ok(rawSigLine, 'expected a refusal log line');
+    assert.doesNotMatch(rawSigLine, /AbCdEf\+GhIj\/KlMn==/);
+    assert.doesNotMatch(
+      cleanIndexerWords(`Bad signature ${rawSig}`, { url: rawSigUrl, maxChars: 200 }),
+      /AbCdEf\+GhIj\/KlMn==/,
+    );
 
     forgetIndexerState('Door');
     bindDetailedLog(() => false);

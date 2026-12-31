@@ -6,7 +6,7 @@
  */
 import { pathKeysOf, shownAddress, withoutSavedSecrets } from '../config/savedSecrets.js';
 import { parseNewznabErrorTag } from '../parsers/newznabError.js';
-import { alone, cleanLog, formsOf, HIDDEN, HIDDEN_NAME, named, stripBracedPasswords, urlSecrets, withoutBracedPasswords } from '../utils/appLog.js';
+import { alone, cleanLog, formsOf, HIDDEN, HIDDEN_NAME, named, rawQueryPairs, stripBracedPasswords, urlSecrets, withoutBracedPasswords } from '../utils/appLog.js';
 
 /** How much of a body is looked at for what the indexer says. */
 export const REPLY_START = 16 * 1024;
@@ -75,7 +75,12 @@ function withoutWhatWasSent(
   // Some indexers begin the query with `&`.
   const at = noFrag.search(/[?&]/);
   const address = at < 0 ? noFrag : noFrag.slice(0, at);
-  const sent = [...new URLSearchParams(at < 0 ? '' : noFrag.slice(at + 1)), ...Object.entries(params).map(([k, v]) => [k, String(v)])];
+  const query = at < 0 ? '' : noFrag.slice(at + 1);
+  const sent = [
+    ...new URLSearchParams(query),
+    ...rawQueryPairs(query),
+    ...Object.entries(params).map(([k, v]) => [k, String(v)]),
+  ];
   const login = urlSecrets(address);
   const secrets = [...login.secrets, ...login.usernames, ...pathKeysOf(address)];
   let out = text;
