@@ -468,9 +468,38 @@ def _bare(url):
         return "(unreadable address)"
 
 
+PACING_LIMITS = (
+    ("burst", "burst"),
+    ("perMinute", "requests per minute"),
+    ("maxConcurrent", "most at once"),
+)
+
+
+def _rate_limits(entry):
+    """The numeric Rate limits on an indexer entry, with no strings or secrets copied."""
+    rl = entry.get("rateLimits") if isinstance(entry, dict) else None
+    if not isinstance(rl, dict):
+        return {}
+    return {k: v for k, v in rl.items() if type(v) in (int, float) and v >= 0}
+
+
+def pacing_limits_of(indexer):
+    """The pacing Rate limits set on a Codename: Kaiju indexer entry (burst, perMinute, maxConcurrent):
+    [(field_name, plain_label, value)]. Cooldown, daily limits and ambushGrabs do not pace requests."""
+    rl = indexer.get("rateLimits") if isinstance(indexer, dict) else None
+    if not isinstance(rl, dict):
+        return []
+    return [(k, label, rl[k]) for k, label in PACING_LIMITS if type(rl.get(k)) in (int, float) and rl[k] > 0]
+
+
+def pacing_limits_text(limits):
+    """Plain text listing pacing limits from pacing_limits_of, e.g. 'burst 5, requests per minute 20'."""
+    return ", ".join("%s %s" % (label, value) for _k, label, value in limits)
+
+
 def read_indexers(test_dir):
     """{side: [{"name", "url", "enabled"}] or None when the config cannot be read}; no keys, no queries. KaijuFlow's rows
-    also say whether the indexer is a backup (`backup`, #448).
+    also say whether the indexer is a backup (`backup`, #448) and any numeric Rate limits (`rateLimits`).
 
     Also lists any other route to an indexer that is switched on (AltMount's Prowlarr), under its own name.
     """
@@ -480,9 +509,16 @@ def read_indexers(test_dir):
         if not isinstance(data, dict):
             out[side] = None
             continue
-        rows = [{"name": str(i.get("name", "?")), "url": _bare(i.get("url", "")), "enabled": bool(i.get("enabled")),
-                 "backup": i.get("backup") is True}  # a backup indexer (#448): asked only when the others found no sure Source
-                for i in data.get("indexers", []) if isinstance(i, dict)]
+        rows = []
+        for i in data.get("indexers", []):
+            if not isinstance(i, dict):
+                continue
+            row = {"name": str(i.get("name", "?")), "url": _bare(i.get("url", "")), "enabled": bool(i.get("enabled")),
+                   "backup": i.get("backup") is True}  # a backup indexer (#448): asked only when the others found no sure Source
+            rl = _rate_limits(i)
+            if rl:
+                row["rateLimits"] = rl
+            rows.append(row)
         out[side] = rows
     for side in YAML_CONFIGS:
         text = _read_text(os.path.join(test_dir, side, "config/config.yaml"))
@@ -1043,6 +1079,7 @@ def indexer_command(test_dir, args, stamp=None):
         raise IndexerError("name the indexer by its slug (lower-case letters, digits and dashes)\n" + INDEXER_USAGE)
     slug, n = args[1], _kf_index(kf_list, args[1])
     entry = keys["indexers"].get(slug)
+    warning = None
     if verb == "add":
         opts = _parse_add(args[2:])
         entry_name, text = stash_entry(opts["stash"])
@@ -1083,6 +1120,12 @@ def indexer_command(test_dir, args, stamp=None):
             entry.pop("pace_s", None)
             if seconds:
                 entry["pace_s"] = int(seconds) if seconds.is_integer() else seconds
+                pacing = pacing_limits_of(kf_list[n])
+                if pacing:
+                    warning = ("Warning: %s already has Rate limits set in Codename: Kaiju (%s): the preflight refuses "
+                               "a check while both are set, so either take the stand-in pace away "
+                               "(python3 -I tools/brain/testbed.py indexer pace %s 0) or clear those Rate limits on "
+                               "Codename: Kaiju's Indexers page.") % (slug, pacing_limits_text(pacing), slug)
             said = _summary(slug, entry, "pace set" if seconds else "pace taken away")
         else:
             entry["enabled"] = kf_list[n]["enabled"] = verb == "on"
@@ -1108,6 +1151,8 @@ def indexer_command(test_dir, args, stamp=None):
             out.append("AltMount's test copy: its indexers are switched off (Codename: Kaiju searches; AltMount only streams).")
     if len(out) == 1:
         out.append("Nothing changed: the files already say so.")
+    if warning:
+        out.append(warning)
     return out
 
 

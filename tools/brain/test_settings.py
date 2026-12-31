@@ -134,6 +134,26 @@ class ReaderTest(unittest.TestCase):
         rep = testbed.settings_report(make_copies(self), limit=100)
         self.assertIn('| Backup indexers (asked only when the others found no sure Source) | - | - |', testbed.render_settings(rep))
 
+    def test_indexers_with_rate_limits_are_read_and_keys_stay_hidden(self):
+        td = make_copies(self)
+        path = os.path.join(td, 'config', 'config.json')
+        with open(path) as f:
+            data = json.load(f)
+        limits = {'burst': 5, 'perMinute': 20, 'maxConcurrent': 2, 'cooldownMinutes': 30,
+                  'searchesPerDay': 1000, 'grabsPerDay': 100, 'ambushGrabs': 3}
+        data['indexers'][1]['rateLimits'] = limits
+        with open(path, 'w') as f:
+            json.dump(data, f)
+        rep = testbed.settings_report(td, limit=100)
+        by_name = {r['name']: r for r in rep['indexers']['kaijuflow']}
+        self.assertEqual(by_name['DrunkenSlug']['rateLimits'], limits)
+        self.assertNotIn('rateLimits', by_name['NinjaCentral'])
+        self.assertEqual(rep['settings']['kaijuflow']['indexers[DrunkenSlug].rateLimits.perMinute'], 20)
+        self.assertEqual(rep['settings']['kaijuflow']['indexers[DrunkenSlug].apiKey'], '***')
+        self.assertNotIn(SECRET, json.dumps(rep))
+        self.assertNotIn(SECRET, testbed.render_settings(rep))
+        self.assertNotIn(SECRET, json.dumps(brainrun.snapshot_settings(td)))
+
     def test_caps_sum_per_copy_and_no_secret_anywhere(self):
         td = make_copies(self)
         rep = testbed.settings_report(td, limit=100)
