@@ -284,3 +284,84 @@ test('a non-2xx refusal on a download reaches the Cooldown before its turn is gi
     configData.indexers = prevIndexers;
   }
 });
+
+test('a refusal line cleans titles, braced passwords, case-folded and entity-encoded keys, fragments, encoded paths and saved secrets before cutting', async () => {
+  const prevIndexers = configData.indexers;
+  const mixedKey = 'AbCdEf1234567890';
+  const savedOtherKey = 'SavedOtherKey987654';
+  configData.indexers = [
+    { name: 'Door', url: `${base}/api`, apiKey: mixedKey, enabled: true, local: true },
+    { name: 'Other', url: `${base}/other`, apiKey: savedOtherKey, enabled: true, local: true },
+  ];
+  try {
+    bindDetailedLog(() => false);
+    const longTitle = 'The Lord of the Rings The Fellowship of the Ring';
+    answer = {
+      status: 500,
+      headers: { 'Retry-After': `${'x'.repeat(55)}${savedOtherKey}` },
+      body: `${'A'.repeat(175)}${longTitle}`,
+    };
+    const [grabTitleLine] = await refusalLines(() =>
+      grabNzb(`${base}/get?r=nzbToken987654321#frag`, longTitle, undefined, '', 'Door').catch(() => {}));
+    assert.doesNotMatch(grabTitleLine, /Lord of the Rings|SavedOtherKey|987654/i);
+
+    bindDetailedLog(() => true);
+    answer = { status: 500, body: `${'B'.repeat(188)}{{SuperSecretPass}}` };
+    const [bracedLine] = await refusalLines(() =>
+      grabNzb(`${base}/get?id=1&name=Show{{SuperSecretPass}}`, 'Show{{SuperSecretPass}}', undefined, '', 'Door').catch(() => {}));
+    assert.doesNotMatch(bracedLine, /SuperSecre/);
+
+    answer = {
+      status: 403,
+      body: `<error code="100" description="bad abcdef1234567890 &#x41;bCdEf1234567890 &#65;bCdEf1234567890 nzbToken987654321 Secret+PathKey123456"/>`,
+    };
+    const [encodedLine] = await refusalLines(() =>
+      grabNzb(`${base}/get/Secret%2BPathKey123456?apikey=${mixedKey}&r=nzbToken987654321#frag`, 'Film', undefined, '', 'Door').catch(() => {}));
+    assert.doesNotMatch(encodedLine, /abcdef1234567890|AbCdEf1234567890|nzbToken987654321|Secret\+PathKey123456|&#x41;|&#65;/i);
+
+    forgetIndexerState('Door');
+    bindDetailedLog(() => false);
+    answer = { status: 200, body: '<error code="900" description="No match for The%20Matrix%201999 or The+Matrix+1999"/>' };
+    const [searchLine] = await refusalLines(() =>
+      new UsenetSearcher(configData.indexers[0]).search('The Matrix 1999'));
+    assert.ok(searchLine, 'expected a refusal log line');
+    assert.doesNotMatch(searchLine, /Matrix/i);
+  } finally {
+    configData.indexers = prevIndexers;
+  }
+});
+
+test('error descriptions from search, grab and test search are single-line, bounded, entity-decoded and clean', async () => {
+  bindDetailedLog(() => false);
+  const longDesc = `Line one\nLine two ${'z'.repeat(400)}`;
+  answer = { status: 200, body: `<?xml version="1.0"?><error code="500" description="${longDesc}"/>` };
+  const s = searcher();
+  await captureLogs(() => s.search('Bounded Search'));
+  const failMsg = s.failure() ?? '';
+  assert.ok(!failMsg.includes('\n'), `search failure must be one line: ${failMsg}`);
+  assert.ok(failMsg.length <= 260, `search failure must be bounded: ${failMsg.length}`);
+
+  const grabDesc = `Denied\nfor nzbToken555666777 Show{{GrabSecretPw}} &#x41;ccount&#39;s Quokkazilla Film ${'q'.repeat(400)}`;
+  answer = { status: 200, body: `<?xml version="1.0"?><error code="900" description="${grabDesc}"/>` };
+  let grabErr: Error | undefined;
+  await captureLogs(async () => {
+    await grabNzb(`${base}/get?r=nzbToken555666777`, 'Quokkazilla Film', undefined, '', 'Door').catch(e => { grabErr = e; });
+  });
+  assert.ok(grabErr, 'grab should reject');
+  assert.ok(!grabErr!.message.includes('\n'), `grab error must be one line: ${grabErr!.message}`);
+  assert.ok(grabErr!.message.length <= 320, `grab error must be bounded: ${grabErr!.message.length}`);
+  assert.doesNotMatch(grabErr!.message, /nzbToken555666777|GrabSecretPw|Quokkazilla/);
+  assert.match(grabErr!.message, /Account's/);
+
+  answer = { status: 200, body: `<?xml version="1.0"?><error code="100" description="Account&#39;s\nlimit for unsavedQuerySecret ${'w'.repeat(400)}"/>` };
+  let tested: Awaited<ReturnType<typeof runTestSearch>> | undefined;
+  const testLines = await refusalLines(async () => {
+    tested = await runTestSearch(fetchThroughDoor, `${base}/api?key=unsavedQuerySecret`, 'typedKey99887766', 'ua', true);
+  });
+  assert.equal(tested?.ok, false);
+  assert.match(tested?.message ?? '', /Account's limit/);
+  assert.ok(!(tested?.message ?? '').includes('\n'));
+  assert.ok((tested?.message ?? '').length <= 280);
+  assert.doesNotMatch(tested?.message ?? '', /unsavedQuerySecret/);
+  assert.doesNotMatch(testLines.join('\n'), /unsavedQuerySecret/);
+});

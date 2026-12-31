@@ -10,6 +10,7 @@
 
 import { BodyTooLargeError, limits } from '../limits.js';
 import type { DoorAnswer, DoorFetchOptions } from '../indexers/door.js';
+import { cleanIndexerWords } from '../indexers/reply.js';
 import { parseNewznabErrorTag } from './newznabError.js';
 
 /** The door's fetchThroughDoor, or a test's stand-in. */
@@ -21,10 +22,22 @@ const host = (url: string) => {
   try { return new URL(url).host; } catch { return url; }
 };
 
-const unescapeXml = (s: string) => s.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+function testSearchUrl(url: string, apiKey: string): string {
+  try {
+    const u = new URL(url);
+    u.searchParams.set('t', 'search');
+    u.searchParams.set('apikey', apiKey);
+    u.searchParams.set('q', 'test');
+    u.searchParams.set('limit', '10');
+    return u.href;
+  } catch {
+    const join = url.includes('?') ? '&' : '?';
+    return `${url}${join}t=search&apikey=${encodeURIComponent(apiKey)}&q=test&limit=10`;
+  }
+}
 
 export async function runTestSearch(fetchFn: FetchLike, url: string, apiKey: string, userAgent: string, local = false, indexer?: string, notAsSaved = false): Promise<TestSearch> {
-  const searchUrl = `${url}?t=search&apikey=${encodeURIComponent(apiKey)}&q=test&limit=10`;
+  const searchUrl = testSearchUrl(url, apiKey);
   let status: number, statusText: string, body: string;
   try {
     const r = await fetchFn(searchUrl, {
@@ -47,7 +60,10 @@ export async function runTestSearch(fetchFn: FetchLike, url: string, apiKey: str
     return { ok: false, message: `Test search failed: couldn't reach ${host(url)} (${why}). Check the API address.` };
   }
   const error = parseNewznabErrorTag(body);
-  if (error?.description !== undefined) return { ok: false, message: `Test search failed: the indexer answered “${unescapeXml(error.description)}”.` };
+  if (error?.description !== undefined) {
+    const said = cleanIndexerWords(error.description, { url: searchUrl, maxChars: 200 });
+    return { ok: false, message: `Test search failed: the indexer answered “${said}”.` };
+  }
   if (status < 200 || status >= 300) {
     return { ok: false, message: `Test search failed: the indexer answered ${status}${statusText ? ` ${statusText}` : ''}.` };
   }

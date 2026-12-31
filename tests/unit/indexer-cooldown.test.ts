@@ -242,6 +242,31 @@ test('why it refused the key is kept in its own words, over a restart, without t
   assert.deepEqual([state.tone, state.message], ['danger', 'It refused the API key: Account of ••• suspended & closed']);
 });
 
+test('a refused key keeps no link tokens, braced passwords, URL logins, path keys, or case/entity-encoded keys on disk or in status', async () => {
+  pass(1000 * HOUR);
+  const mixedKey = 'AbCdEf1234567890';
+  const port = (server.address() as { port: number }).port;
+  configData.indexers = [{
+    name: 'Rests',
+    url: `http://myurluser:myurlpass@127.0.0.1:${port}/SecretPathKey123456/api`,
+    apiKey: mixedKey,
+    enabled: true,
+    local: true,
+  }];
+  refuses = {
+    grab: error(
+      '100',
+      'Denied https://ix.example/get?r=nzbToken987654321 Show{{SuperSecretPass}} user=myurluser path=SecretPathKey123456 key=abcdef1234567890 enc=&#x41;bCdEf1234567890',
+    ),
+  };
+  await quietly(() => ask.grab(`http://127.0.0.1:${port}/getnzb/SecretPathKey123456?r=nzbToken987654321`));
+  const onDisk = fs.readFileSync(indexerStateFile.path, 'utf8');
+  const state = await checkIndexer(configData.indexers[0]);
+  for (const text of [onDisk, state.message]) {
+    assert.doesNotMatch(text, /nzbToken987654321|SuperSecretPass|myurluser|myurlpass|SecretPathKey123456|abcdef1234567890|AbCdEf1234567890/i);
+  }
+});
+
 test('a test search with another key neither asks nor tells the Cooldown', async () => {
   refuses = { search: { status: 401 } };
   await quietly(() => runTestSearch(fetchThroughDoor, `${base}/api`, 'wrong', 'ua', true, 'Rests', true));

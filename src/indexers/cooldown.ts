@@ -11,12 +11,11 @@
  * out. The user's own daily
  * limits rest here too (`rest`): they are no refusal, and no answer ends them.
  */
-import { withoutSavedSecrets } from '../config/savedSecrets.js';
 import { configData } from '../config/schema.js';
 import { formsOf } from '../utils/appLog.js';
 import type { RequestKind } from './door.js';
 import { rateLimitsOf } from './rateLimits.js';
-import { isSuccess, unescapeXml, wordsOf, type IndexerReply } from './reply.js';
+import { cleanIndexerWords, isSuccess, wordsOf, type IndexerReply } from './reply.js';
 import { statePart } from './state.js';
 
 /** `why`, in words, is the failure the caller gets when the request may not go. */
@@ -170,14 +169,14 @@ function keep(indexer: string, entry: Entry): void {
   state.set(indexer, tidy(entry));
 }
 
-function refusedKey(indexer: string, reply: IndexerReply, sentAt: number, url: string | undefined): void {
+function refusedKey(indexer: string, reply: IndexerReply, sentAt: number, url: string | undefined, params: Record<string, unknown> | undefined): void {
   const old = oldKeys.get(indexer);
   if (old && (sentAt <= old.at || (url && [...old.keys].some(key => formsOf(key).some(form => url.includes(form)))))) return;
   const entry = state.get(indexer) ?? {};
   if (entry.keyRefused) return;
   console.warn(`🔑 ${indexer} refused the API key: not asked until a new key is saved or Retry is clicked`);
-  const said = unescapeXml(reply.error?.description ?? '').replace(/[\s\p{Cc}]+/gu, ' ').trim();
-  keep(indexer, { ...entry, keyRefused: Date.now(), keyWords: said ? withoutSavedSecrets(said, KEY_WORDS_MAX) : undefined });
+  const said = cleanIndexerWords(reply.error?.description ?? '', { url, params, maxChars: KEY_WORDS_MAX });
+  keep(indexer, { ...entry, keyRefused: Date.now(), keyWords: said || undefined });
 }
 
 function refused(indexer: string, kind: RequestKind, said: Extract<Said, { what: 'rest' }>, sentAt: number): void {
@@ -247,12 +246,12 @@ export const cooldown = {
   },
 
   /** Every answer, good ones too. `sentAt`: when its request was sent (ms), as several can be under way at a refusal. */
-  answered(indexer: string, kind: RequestKind, reply: IndexerReply, sentAt: number, url?: string): void {
+  answered(indexer: string, kind: RequestKind, reply: IndexerReply, sentAt: number, url?: string, params?: Record<string, unknown>): void {
     const said = whatItSays(reply);
     if (said.what === 'good') {
       if (kind === 'test') cooldown.passedTest(indexer);
       else if (kind !== 'caps') answeredWell(indexer, kind, sentAt);
-    } else if (said.what === 'key') refusedKey(indexer, reply, sentAt, url);
+    } else if (said.what === 'key') refusedKey(indexer, reply, sentAt, url, params);
     else if (said.what === 'rest') refused(indexer, kind, said, sentAt);
     if (said.what === 'key' || said.what === 'rest') for (const tell of [...waiting.get(indexer) ?? []]) tell();
   },

@@ -85,7 +85,7 @@ async function enter(asked: DoorRequest): Promise<{ sentAt: number; leave: () =>
 function heard(asked: DoorRequest & { names?: string[] }, sentAt: number, url: string, params: Record<string, unknown> | undefined, status: number, headers: Map<string, string>, body: string): void {
   const reply = replyOf(status, headers, body);
   logRefusal(reply, { indexer: asked.indexer, kind: asked.kind, names: asked.names, url, params });
-  if (asked.indexer !== undefined && !asked.notAsSaved) cooldown.answered(asked.indexer, asked.kind, reply, sentAt, url);
+  if (asked.indexer !== undefined && !asked.notAsSaved) cooldown.answered(asked.indexer, asked.kind, reply, sentAt, url, params);
 }
 
 /** A signal that aborts with the stop, and with a TimeoutError after `ms`, counted from now. */
