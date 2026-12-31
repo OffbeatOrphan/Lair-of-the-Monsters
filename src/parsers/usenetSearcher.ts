@@ -12,6 +12,7 @@ import { config } from '../config/index.js';
 import { SEARCH_SWITCHES } from '../config/searchSwitches.js';
 import { indexerLimitWords } from '../indexerFetch.js';
 import type { RequestFor } from '../indexers/door.js';
+import { IndexerNotAskedError } from '../indexers/door.js';
 import { askSearchPage } from '../indexers/searchPage.js';
 import { parseNewznabXmlWithMeta, NewznabErrorReply } from './newznabClient.js';
 import { stripDiacritics, tagSeasonPack, normalizeTitle, extractTitleFromRelease, buildSeriesPackPaginationMaxPages, buildSeasonPackPaginationMaxPages, extractSeasonTokens } from './titleMatching.js';
@@ -54,6 +55,8 @@ export class UsenetSearcher {
   /** Requests whose reply was read, and why the first failed request failed. */
   private answered = 0;
   private firstFailure: string | undefined;
+  /** Why the first request the indexer was not asked (it rests, or refused the key) was held back. */
+  private heldBack: string | undefined;
 
   /** `asker`: what its requests are for, as the door knows them. */
   constructor(private indexer: UsenetIndexer, private asker: RequestFor = { what: 'page' }) {}
@@ -85,11 +88,23 @@ export class UsenetSearcher {
    * read (these errors were once swallowed as "no results").
    */
   failure(): string | undefined {
-    return this.answered === 0 ? this.firstFailure : undefined;
+    return this.answered === 0 ? this.firstFailure ?? this.heldBack : undefined;
   }
 
-  private noteFailure(error: any): void {
+  /** The indexer was asked nothing, as it rests or refused the key: no search of it, failed or not. */
+  notAsked(): boolean {
+    return this.answered === 0 && !this.timedOut && this.firstFailure === undefined && this.heldBack !== undefined;
+  }
+
+  /** Keeps why a request failed; true when it was never sent, which is no error to log. */
+  private noteFailure(error: any): boolean {
+    if (error instanceof IndexerNotAskedError) {
+      if (this.heldBack === undefined) slog(`🧊 ${error.message}`);
+      this.heldBack ??= error.message;
+      return true;
+    }
     this.firstFailure ??= failureWords(error);
+    return false;
   }
 
   /** A search reply's releases. The day's use the indexer reports in it is kept for the Indexers page. */
@@ -175,8 +190,7 @@ export class UsenetSearcher {
     } catch (error: any) {
       if (this.missedAnswer(error)) {
         slog(`⏱️  ${this.indexer.name} timed out after ${this.getTimeoutSeconds()}s`);
-      } else {
-        this.noteFailure(error);
+      } else if (!this.noteFailure(error)) {
         console.error(`❌ Search error for ${this.indexer.name}:`);
         if (error.response) {
           console.error(`   Status: ${error.response.status}`);
@@ -242,8 +256,7 @@ export class UsenetSearcher {
     } catch (error: any) {
       if (this.missedAnswer(error)) {
         slog(`⏱️  ${this.indexer.name} timed out after ${this.getTimeoutSeconds()}s`);
-      } else {
-        this.noteFailure(error);
+      } else if (!this.noteFailure(error)) {
         console.error(`❌ Movie search error for ${this.indexer.name}:`);
         if (error.response) {
           console.error(`   Status: ${error.response.status}`);
@@ -537,8 +550,7 @@ export class UsenetSearcher {
     } catch (error: any) {
       if (this.missedAnswer(error)) {
         slog(`⏱️  ${this.indexer.name} timed out after ${this.getTimeoutSeconds()}s`);
-      } else {
-        this.noteFailure(error);
+      } else if (!this.noteFailure(error)) {
         console.error(`❌ TV search error for ${this.indexer.name}:`);
         if (error.response) {
           console.error(`   Status: ${error.response.status}`);
