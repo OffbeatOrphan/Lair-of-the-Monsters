@@ -21,11 +21,11 @@ import { config } from '../config/index.js';
 import { SEARCH_CACHE_TTL_SECONDS } from '../config/fixedValues.js';
 import { FAILED_LOOKUP_S, onFailedLookup } from '../utils/failedLookups.js';
 import { setRelist } from '../play/streamHandler.js';
-import { clearRegenerationGroups, addToRegenerationGroup, headStart, listAsked, isPlayEntryActive, clearResolvedSessions, offerBackups, clearBackupAsks, type RegenerationCandidate } from '../play/index.js';
+import { clearRegenerationGroups, addToRegenerationGroup, headStart, listAsked, isPlayEntryActive, clearResolvedSessions, offerBackups, clearBackupAsks, type AskOffered, type RegenerationCandidate } from '../play/index.js';
 import { sessionKeyOf, type PlayContext } from '../play/playContext.js';
 import { resolveTitle, resolveNamedAnime, LOOKUP_LIMIT_MS, type ResolvedTitleInfo } from './titleResolver.js';
 import { within } from '../lookups/nameLookup.js';
-import { kaijuSearch, backupFields, type BackupFields, type KaijuListAnswer, type SearchContext } from './searchOrchestrator.js';
+import { kaijuSearch, backupFields, type AskBackups, type BackupFields, type KaijuAnswer, type KaijuListAnswer, type SearchContext } from './searchOrchestrator.js';
 import { listRuleForTitle, titleFactsOf, type ListRule, type TitleFacts, type TitleRule } from './listRule.js';
 import { waysOf } from './kaijuSearch.js';
 import { buildStreams, neverPlaysEntry } from './streamBuilder.js';
@@ -53,12 +53,21 @@ const cache = new NodeCache({ stdTTL: 0 });
 const pendingLate = new Map<string, Promise<Releases | undefined>>();
 
 /**
- * The backup indexers' ask of a saved search they were not needed for, by search cache key: one ask, shared by every
- * profile of the user (its answer, every indexer's Releases, replaces the saved search). A list from the cache that holds
- * no sure Source its profile keeps asks them, as a first search does when it finds nothing sure; so does a hunt whose
- * every sure Source failed (`offerBackups`). Gone once they answered.
+ * The ask of the backup steps a saved search did not need, by search cache key: shared by every profile of the user (its
+ * answer, every indexer's Releases, replaces the saved search, and the ask of what is still left replaces it). A list from
+ * the cache that holds no sure Source its profile keeps asks them, as a first search does when it finds nothing sure; so
+ * does a hunt whose every sure Source failed (`offerBackups`). Gone once every step has answered.
  */
-const backupAsks = new Map<string, () => Promise<Releases>>();
+const backupAsks = new Map<string, AskBackups>();
+
+/** The backups' later ask as a showing's hunts use it: each answer as the list's rule keeps it. `took` gets it too. */
+const offered = (ask: AskBackups, rule: ListRule, took: (candidates: RegenerationCandidate[]) => void = () => {}): AskOffered => async () => {
+  const { indexer, askBackups } = await ask(rule);
+  await rule.lookUp(indexer);
+  const candidates = rule.candidates(indexer);
+  took(candidates);
+  return { candidates, ...(askBackups ? { next: offered(askBackups, rule, took) } : {}) };
+};
 
 /** Releases as Kaiju Search answers them (`mergeReleases`): each with its Source on every indexer that has it. */
 type Releases = any[];
@@ -385,12 +394,9 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
 
     // The backups' later ask, offered to a list's hunts: their answer as this list's rule keeps it, joined to its
     // Regeneration group.
-    const offerLater = (ask: () => Promise<Releases>, { play, rule }: TitleRule, regenerationGroupId: string | undefined) =>
-      offerBackups(play.sessionKey, () => ask().then(async found => {
-        await rule.lookUp(found);
-        const candidates = rule.candidates(found);
+    const offerLater = (ask: AskBackups, { play, rule }: TitleRule, regenerationGroupId: string | undefined) =>
+      offerBackups(play.sessionKey, offered(ask, rule, candidates => {
         if (regenerationGroupId) addToRegenerationGroup(regenerationGroupId, candidates, { backups: true });
-        return candidates;
       }));
 
     // Check cache first (always on, a fixed time)
@@ -402,24 +408,24 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
         // The list's whole order again, with the current dead marks and settings, and streams built; its odd names'
         // answers are remembered, so the name lookup asks nothing again within the day
         const titleRule = ruleFor(cached.facts);
-        // The saved search went out without the backups, but this profile keeps no sure Source of it: the backups
-        // alone are asked now (the other indexers' answer stays as saved), and their answer is saved for every profile.
-        let found = cached.found, askedNow = false;
-        const backups = backupAsks.get(cacheKey);
-        if (backups && !titleRule.rule.holdsSure(found)) {
+        // The saved search went out without some backups, but this profile keeps no sure Source of it: they alone are asked
+        // now, step by step (the other indexers' answer stays as saved), and their answer is saved for every profile.
+        // Another profile may have asked them for a Source of its own, so what they brought is looked at again.
+        let found = cached.found, ask = backupAsks.get(cacheKey);
+        while (ask && !titleRule.rule.holdsSure(found)) {
           console.log(`🛟 ${type} ${imdbId} from the cache holds no sure Source for this profile: asking the backup indexers`);
-          askedNow = true;
-          found = await backups().catch(err => {
+          const whole: KaijuAnswer | undefined = await ask(titleRule.rule).catch(err => {
             console.warn(`⚠️ The backup indexers' answer for ${type} ${imdbId} failed: ${(err as Error).message}`);
-            return cached.found;
+            return undefined;
           });
+          if (whole) found = whole.indexer;
+          ask = whole?.askBackups;
         }
         await titleRule.rule.lookUp(found);
         const { streams, regenerationCandidates, regenerationGroupId } = listFrom(found, titleRule);
-        // Still not asked: this list's hunt asks them once every sure Source of it failed, as the first list's does. One
+        // Those still not asked: this list's hunt asks them once every sure Source of it failed, as the first list's does. One
         // that did not answer just now is asked again by the next list.
-        const backupsLeft = backupAsks.get(cacheKey);
-        if (backupsLeft && !askedNow) offerLater(backupsLeft, titleRule, regenerationGroupId);
+        if (ask) offerLater(ask, titleRule, regenerationGroupId);
 
         // The cache holds only the fast indexer's answer while a slower one is still out: its Sources join this
         // list's Regeneration group and its Walk when they come.
@@ -510,28 +516,35 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     const { streams, regenerationCandidates, regenerationGroupId } = listFrom(answer.indexer, titleRule);
     cacheList(answer.indexer, answer);
 
-    // The backups were not needed: a hunt of this showing whose every sure Source failed asks them then, once.
-    // Their answer is every indexer's, kept for the title's next list request and joined to the list's Regeneration group.
-    // A list from the cache on a profile that keeps no sure Source of it asks them too (backupAsks): either way once, but
-    // when one of them did not answer. The saved list stays as it was then, and the next list that needs them asks again.
+    // A backup step was not needed: a hunt of this showing whose every sure Source failed asks it then, once.
+    // Its answer is every indexer's, kept for the title's next list request and joined to the list's Regeneration group.
+    // A list from the cache on a profile that keeps no sure Source of it asks it too (backupAsks): either way once, but
+    // when an indexer of it did not answer. The saved list stays as it was then, and the next list that needs it asks again.
     backupAsks.delete(cacheKey);
-    const askBackups = answer.askBackups;
-    if (askBackups) {
-      let asking: Promise<Releases> | undefined;
-      const over = () => { if (backupAsks.get(cacheKey) === backupsOnce) backupAsks.delete(cacheKey); };
-      const backupsOnce = () => asking ??= askBackups().then(whole => {
+    const askedOnce = (ask: AskBackups): AskBackups => {
+      let asking: Promise<KaijuAnswer> | undefined;
+      const over = (next?: AskBackups) => {
+        if (backupAsks.get(cacheKey) !== once) return;
+        if (next) backupAsks.set(cacheKey, next); else backupAsks.delete(cacheKey);
+      };
+      const once: AskBackups = by => asking ??= ask(by).then(whole => {
+        const next = whole.askBackups && askedOnce(whole.askBackups);
         if (whole.allAnswered && !whole.unasked) {
           cacheList(whole.indexer, whole);
-          over();
+          over(next);
         } else {
           asking = undefined;
           console.log(`⏭️  The backup indexers' answer for ${type} ${imdbId} is not saved: not every indexer answered`);
         }
         console.log(`🛟 Backup indexers' answer for ${type} ${imdbId}: ${whole.indexer.length} indexer Release(s), the list had ${answer.indexer.length}`);
-        return whole.indexer;
+        return { ...whole, askBackups: next };
       }, err => { over(); throw err; });
-      backupAsks.set(cacheKey, backupsOnce);
-      offerLater(backupsOnce, titleRule, regenerationGroupId);
+      return once;
+    };
+    if (answer.askBackups) {
+      const ask = askedOnce(answer.askBackups);
+      backupAsks.set(cacheKey, ask);
+      offerLater(ask, titleRule, regenerationGroupId);
     }
 
     if (answer.late) {
@@ -583,9 +596,8 @@ export async function findSources(type: 'movie' | 'series', imdbId: string, mani
   const { rule, play } = listRuleForTitle({ manifestKey, type, imdbId }, titleFactsOf(titleInfo, searchCtx));
   const first = await kaijuSearch(searchCtx, rule);
   const answer = first.late ? await first.late : first;
-  // The backups were not needed: the showing's hunt asks them once every sure Source failed, as a Player's does.
-  const askBackups = answer.askBackups;
-  if (askBackups) offerBackups(play.sessionKey, () => askBackups().then(async whole => { await rule.lookUp(whole.indexer); return rule.candidates(whole.indexer); }));
+  // The backups not needed: the showing's hunt asks them once every sure Source failed, as a Player's does.
+  if (answer.askBackups) offerBackups(play.sessionKey, offered(answer.askBackups, rule));
   await rule.lookUp(answer.indexer); // the name lookup, as a Player's list
   const sources = rule.candidates(answer.indexer);
   return { title: titleInfo.title, year: titleInfo.year, sources, leftOut: sources.length === 0 ? rule.leftOut(answer.indexer) : 0, play };
