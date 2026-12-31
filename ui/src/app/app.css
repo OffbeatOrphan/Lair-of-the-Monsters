@@ -77,6 +77,11 @@ h1, h2, h3, .font-display {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+/* A title, the page and an indexer's name take the focus only from the app, for a screen reader: no box around them.
+   Written here, as the rule above is in no layer and wins over a component's outline-none. */
+:is(h1, h2, h3, main)[tabindex="-1"]:focus-visible {
+  outline: none;
+}
 
 .pop {
   transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
