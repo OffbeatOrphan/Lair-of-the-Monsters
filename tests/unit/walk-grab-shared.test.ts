@@ -2,6 +2,7 @@
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/walk-grab-shared.test.ts
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { getEventListeners } from 'node:events';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { redirectConfigDir } from './redirect-config.ts';
@@ -82,4 +83,27 @@ test('a press that joins an Ambush\'s grab still in the indexer\'s line moves it
     server.off('request', note);
     delete (configData.indexers[0] as { rateLimits?: object }).rateLimits;
   }
+});
+
+test('an Ambush\'s grab that is over, or was stopped, no longer listens for the press', async () => {
+  const press = new AbortController(), ambush = { what: 'ambush' as const, pressed: press.signal };
+  const listening = () => getEventListeners(press.signal, 'abort').length;
+  asked = [];
+  const done = walkGrab(`${base}/over.nzb`, 'Over', '', 'Main', new AbortController().signal, ambush);
+  await until(() => asked.length > 0, 'the indexer is asked');
+  assert.equal(listening(), 1);
+  send();
+  await done;
+  assert.equal(listening(), 0, 'after its answer');
+
+  asked = [];
+  const hunt = new AbortController(), other = new AbortController().signal;
+  const stopped = assert.rejects(walkGrab(`${base}/left.nzb`, 'Left', '', 'Main', hunt.signal, ambush), /stopped/);
+  const goesOn = walkGrab(`${base}/left.nzb`, 'Left', '', 'Main', other, { what: 'ambush', pressed: new AbortController().signal });
+  await until(() => asked.length > 0, 'the indexer is asked');
+  hunt.abort();
+  await stopped;
+  assert.equal(listening(), 0, 'after a stop, though another waits for the same NZB');
+  send();
+  await goesOn;
 });
