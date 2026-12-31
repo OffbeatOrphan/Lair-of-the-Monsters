@@ -27,6 +27,7 @@ import { resolveTitle, resolveNamedAnime, LOOKUP_LIMIT_MS, type ResolvedTitleInf
 import { within } from '../lookups/nameLookup.js';
 import { kaijuSearch, backupFields, type BackupFields, type KaijuListAnswer, type SearchContext } from './searchOrchestrator.js';
 import { listRuleForTitle, titleFactsOf, type ListRule, type TitleFacts, type TitleRule } from './listRule.js';
+import { AskAgainLater, surveyTitle } from '../survey/surveyList.js';
 import { waysOf } from './kaijuSearch.js';
 import { buildStreams, neverPlaysEntry } from './streamBuilder.js';
 import { showOf, rememberedWay } from '../play/searchMemory.js';
@@ -396,7 +397,8 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     // Check cache first (always on, a fixed time)
     {
       const cached = cache.get<SavedSearch>(cacheKey);
-      if (cached) {
+      // While the Survey is on a saved list serves only with a sure Source, so its backups are never asked here.
+      if (cached && (!config.survey || ruleFor(cached.facts).rule.holdsSure(cached.found))) {
         console.log(`💾 Cache hit for ${type} ${imdbId}`);
 
         // The list's whole order again, with the current dead marks and settings, and streams built; its odd names'
@@ -495,6 +497,18 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     // others' answers hold none: both ask the list's rule; a slower indexer's Sources come later (`late`).
     const titleRule = ruleFor(facts);
     const { play, rule } = titleRule;
+    // The Survey: one indexer after another, nothing saved as the title's list, no Ambush. Without a sure Source it is the
+    // list of a title nothing plays of, or, when an indexer could not be asked, no list at all for now.
+    if (config.survey) {
+      const got = await heard(() => surveyTitle(searchCtx, rule, stop));
+      await rule.lookUp(got.found);
+      const sure = rule.holdsSure(got.found);
+      if (!sure && got.unknown) throw new AskAgainLater(got.retryAfterS);
+      searchOver();
+      const list = sure || rule.keeps(got.found).length === 0 ? listFrom(got.found, titleRule) : { streams: [] };
+      Object.assign(listLine, { cache: 'miss', streams: list.streams.length });
+      return list;
+    }
     const answer = await heard(() => kaijuSearch(searchCtx, rule, stop));
     if (answer.late) void answer.late.then(searchOver, searchOver); else searchOver();
     underWay = undefined;
@@ -565,6 +579,10 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     return { streams, regenerationGroupId };
   } catch (error) {
     underWay?.over();
+    if (config.survey) {
+      if (!(error instanceof AskAgainLater)) console.error('❌ Survey list error:', error);
+      throw error instanceof AskAgainLater ? error : new AskAgainLater();
+    }
     console.error('❌ Stream handler error:', error);
     return { streams: [] };
   }

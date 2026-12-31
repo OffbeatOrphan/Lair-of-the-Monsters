@@ -69,6 +69,7 @@ function renew(): void {
 /** A play's video began being sent: the file is there until every video being sent has ended. Returns its end, which
  *  counts once however often it is called. */
 export function videoSending(videoPath?: string): () => void {
+  if (videoPath) sentAt.set(videoPath, Infinity);
   if (sending++ === 0) {
     renew();
     renewing = setInterval(renew, RENEW_MS);
@@ -80,6 +81,7 @@ export function videoSending(videoPath?: string): () => void {
     if (ended) return;
     ended = true;
     endStream?.();
+    if (videoPath) sentAt.set(videoPath, Date.now());
     if (--sending > 0) return;
     clearInterval(renewing);
     renewing = undefined;
@@ -90,6 +92,12 @@ export function videoSending(videoPath?: string): () => void {
     }
   };
 }
+
+/** When each video was last sent; Infinity while it is. */
+const sentAt = new Map<string, number>();
+/** Whether this video plays: it is being sent, or was a moment ago (a player asks for it in parts). */
+export const playsNow = (videoPath: string | undefined): boolean =>
+  videoPath !== undefined && Date.now() - (sentAt.get(videoPath) ?? 0) < 5 * 60_000;
 
 /** Whether this Codename: Kaiju is sending a video now: unlike the file, nothing of an earlier start counts. */
 export function videoBeingSent(): boolean {

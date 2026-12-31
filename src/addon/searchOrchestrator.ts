@@ -357,7 +357,7 @@ type IdOf = (place: keyof TitleIds) => Promise<ExternalId | undefined>;
  * else the Title lookup's. The one lookup left is TVDB's ID of a film, which the Title lookup does not ask for: asked
  * once, when the first indexer needs it, and only by an IMDb ID.
  */
-function idsOfTitle(ctx: SearchContext): IdOf {
+export function idsOfTitle(ctx: SearchContext): IdOf {
   const film = ctx.type === 'movie', anime = ctx.animeResolvedIds;
   const tmdb = (film ? anime?.tmdbId : anime?.tmdbTvId) || ctx.tmdbIdFromRequest;
   const tvdb = anime?.tvdbId || ctx.tvdbIdFromRequest;

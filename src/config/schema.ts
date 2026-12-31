@@ -48,6 +48,8 @@ export interface ConfigData {
   devDiagnostics?: boolean;
   /** Field Notes (Status page), off by default: the log names titles, releases and usernames (src/utils/appLog.ts). */
   detailedLog?: boolean;
+  /** The Survey (Indexers page), off by default: lists only, with as few searches as possible; nothing plays or downloads. */
+  survey?: boolean;
   indexers: UsenetIndexer[];
   /** The Yamata Reactor's numbers. */
   distributor?: { settings?: DistributorSettings };

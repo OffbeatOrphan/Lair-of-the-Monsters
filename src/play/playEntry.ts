@@ -7,6 +7,7 @@
  * the claim a press makes on it. Runs only when the Backend has the playEntry capability.
  */
 
+import { config as globalConfig } from '../config/index.js';
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
@@ -254,6 +255,19 @@ export function listAsked(manifestKey: string, sessionKey: string): void {
   }
 }
 
+/** The Survey goes on: every Ambush nobody pressed ends, and so do the leftover downloads and checks of what plays. */
+export function stopUnpressed(): void {
+  endPieceChecks(() => true);
+  for (const [key, run] of activeSessions) {
+    if (claimedSessions.has(key) && sessionPromises.get(key)?.resolvedData === undefined) continue;
+    console.log(`▶️ Play entry [${key}] stopped: Survey is on`);
+    run.all.abort();
+  }
+}
+
+/** The video a title's session plays, once it arrived. */
+export const sessionVideo = (sessionKey: string): string | undefined => sessionPromises.get(sessionKey)?.resolvedData?.videoPath;
+
 /** A press waits for this title's video: of Pulse Hunt, or of a list entry, which the hunt may still take over. */
 export const pressWaitsOn = (sessionKey: string): boolean =>
   isWaitedOn(sessionKey) || (claimedSessions.has(sessionKey) && sessionPromises.get(sessionKey)?.resolvedData === undefined);
@@ -343,6 +357,7 @@ function checkPieces(sessionKey: string, { resolvedData, hunt }: DeferredStream)
  * its new ones join the Walk when they come. `looks`: those that had come at each look just after the list.
  */
 export function headStart(play: PlayContext, candidates: RegenerationCandidate[], settings: PlayConfig, more?: Promise<RegenerationCandidate[]>, looks?: Promise<RegenerationCandidate[]>[]): void {
+  if (globalConfig.survey) return;
   const has = sessionPromises.get(play.sessionKey);
   // Its video is still the one that would play: the check of its pieces, ended by another title's list, goes on.
   if (has?.resolvedData) checkPieces(play.sessionKey, has);

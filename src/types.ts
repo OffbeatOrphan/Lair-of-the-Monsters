@@ -89,6 +89,8 @@ export interface Config {
   devDiagnostics: boolean;
   /** Field Notes: titles, release names and usernames are written to the log too (src/utils/appLog.ts). */
   detailedLog: boolean;
+  /** The Survey is on: lists only, with as few searches as possible; nothing plays or downloads. */
+  survey: boolean;
   indexers: UsenetIndexer[];
   searchConfig?: SearchConfig; // The title lookups' keys
   filters?: FilterConfig;       // Sorting and filtering options (default/fallback)

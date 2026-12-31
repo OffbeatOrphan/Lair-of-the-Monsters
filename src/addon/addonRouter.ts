@@ -6,6 +6,7 @@
  * Any other path, another resource's too, goes on to the next route.
  */
 import express, { type Request, type Response } from 'express';
+import { AskAgainLater } from '../survey/surveyList.js';
 import { MANIFEST_PATH, STREAM_LIST_PATH } from './playerPaths.js';
 
 export interface AddonAnswers {
@@ -28,6 +29,11 @@ export function addonRouter(answers: AddonAnswers): express.Router {
     answers.streams(req.params.type, req.params.id).then(
       (list) => { sendJson(res, 200, list); },
       (err) => {
+        if (err instanceof AskAgainLater) {
+          if (err.retryAfterS) res.setHeader('Retry-After', String(err.retryAfterS));
+          sendJson(res, 503, { err: err.message });
+          return;
+        }
         console.error('❌ The stream list failed:', err);
         sendJson(res, 500, { err: 'handler error' });
       },
