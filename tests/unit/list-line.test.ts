@@ -2,7 +2,7 @@
 // indexers don't wait for the line, a list that lacks a search is shown and not kept, and an older list's searches leave
 // the line once nobody waits for them.
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/list-line.test.ts
-import { test, after, beforeEach } from 'node:test';
+import { test, after, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -381,4 +381,22 @@ test('a Backup that rests and was not needed changes nothing: the list is kept',
   const before = main.asked.length;
   assert.ok(from(await list(film.id), main));
   assert.deepEqual([main.asked.length, spare.asked.length], [before, asked]);
+});
+
+test('a list that fails before its search was sent is no search under way: the next list stops nothing', async () => {
+  const plain = await indexer('Plain19');
+  use(plain);
+  configData.devDiagnostics = true;
+  const { log, error } = console;
+  let failed = '';
+  console.log = (...args: unknown[]) => { if (/"step":"title_lookup"(?!.*"place")/.test(String(args[0]))) throw new Error('the log is gone'); };
+  console.error = (...args: unknown[]) => { failed += args.join(' '); };
+  try { await list(newFilm().id); } finally { Object.assign(console, { log, error }); }
+  assert.match(failed, /the log is gone/);
+  assert.deepEqual(plain.asked, []);
+  const stop = mock.method(AbortController.prototype, 'abort');
+  await list(newFilm().id);
+  const stopped = stop.mock.calls.filter(c => /nobody waits for this list/.test(String(c.arguments[0])));
+  stop.mock.restore();
+  assert.equal(stopped.length, 0);
 });

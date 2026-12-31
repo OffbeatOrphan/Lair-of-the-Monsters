@@ -231,6 +231,7 @@ setRelist(async sessionKey => {
 });
 
 async function streamList(type: string, id: string, listLine: ListLine): Promise<{ streams: any[]; regenerationGroupId?: string }> {
+  let underWay: ReturnType<typeof listSearchBegins> | undefined; // this list's search, ended below when the list fails
   try {
     // Parse the ID: check for anime ID prefixes first, then tvdb:, then IMDB
     const animeId = parseAnimeId(id);
@@ -450,12 +451,11 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
       cache.ttl(cacheKey, keepS);
       console.log(`⏱️  Title lookup: a request failed for ${type} ${id}; its list is saved for ${keepS} s`);
     }, lookUp);
-    const underWay = listSearchBegins(cacheKey, listKey);
-    const orOver = <T>(work: Promise<T>): Promise<T> => work.catch(err => { underWay.over(); throw err; });
+    const { stop, over: searchOver } = underWay = listSearchBegins(cacheKey, listKey);
     const lookupAt = Date.now();
-    const { titleInfo, searchCtx } = await orOver(heard(() => resolveTitleAndBuildSearchCtx({
+    const { titleInfo, searchCtx } = await heard(() => resolveTitleAndBuildSearchCtx({
       type, imdbId, season, episode, animeId, animeResolved, tvdbIdFromRequest, tmdbIdFromRequest,
-    })));
+    }));
     logTitleLookup(Date.now() - lookupAt);
 
     const facts = titleFactsOf(titleInfo, searchCtx);
@@ -494,8 +494,9 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     // others' answers hold none: both ask the list's rule; a slower indexer's Sources come later (`late`).
     const titleRule = ruleFor(facts);
     const { play, rule } = titleRule;
-    const answer = await orOver(heard(() => kaijuSearch(searchCtx, rule, underWay.stop)));
-    if (answer.late) void answer.late.then(underWay.over, underWay.over); else underWay.over();
+    const answer = await heard(() => kaijuSearch(searchCtx, rule, stop));
+    if (answer.late) void answer.late.then(searchOver, searchOver); else searchOver();
+    underWay = undefined;
     const length = episodeLength && await within(episodeLength, Math.max(0, LOOKUP_LIMIT_MS - (Date.now() - lengthAskedAt)), undefined);
     if (length) { facts.tmdbLength = length; play.length = length; }
 
@@ -562,6 +563,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     });
     return { streams, regenerationGroupId };
   } catch (error) {
+    underWay?.over();
     console.error('❌ Stream handler error:', error);
     return { streams: [] };
   }
