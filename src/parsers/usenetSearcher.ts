@@ -98,6 +98,9 @@ export class UsenetSearcher {
   /** How long (ms) it only waited for its turn in the indexer's line: no part of the indexer's own time. */
   get waitedMs(): number { return this.out.waitedMs; }
 
+  /** How many requests of its own this search sent, at least one when one failed or got no answer. */
+  get requestsSent(): number { return this.sent + (this.silent || this.firstFailure !== undefined ? 1 : 0); }
+
   /** Whether every request of this search was answered (none timed out or failed): only then did a way that found
    *  nothing miss, so Search memory forgets it. */
   allAnswered(): boolean {
