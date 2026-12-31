@@ -336,6 +336,20 @@ try {
       await limitsForm().getByText('Type a whole number of 1 or more, or leave it blank for no limit.').waitFor();
       await field('Searches per day').fill('');
     }
+    // The dialog scrolls to the refused number: what it says, the refusal and the button are all in sight with it.
+    for (const label of ['Burst', 'Requests per minute', 'Downloads before a press']) {
+      const before = await field(label).inputValue();
+      await field(label).fill('2.5');
+      await save();
+      for (const seen of [field(label), limitsForm().getByText('Type a whole number of'), limitsForm().getByText('Not saved: see the number marked above.'), limitsForm().getByRole('button', { name: 'Save rate limits' })]) {
+        const hidden = await seen.evaluate((e) => {
+          const { left, top, bottom } = e.getBoundingClientRect();
+          return [top + 1, bottom - 1].some((y) => { const at = document.elementFromPoint(left + 4, y); return !at || !(e.contains(at) || at.contains(e)); });
+        });
+        assert.equal(hidden, false, `${label}: ${await seen.textContent()}`);
+      }
+      await field(label).fill(before);
+    }
     assert.equal(savedIndexer('Limits indexer').rateLimits, undefined, 'nothing was saved');
   });
 
