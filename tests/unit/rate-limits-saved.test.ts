@@ -24,7 +24,7 @@ before(async () => {
 });
 after(() => { indexer.closeAllConnections(); indexer.close(); });
 
-const ALL = { burst: 5, perMinute: 25, maxConcurrent: 2, cooldownMinutes: 30, searchesPerDay: 1000, grabsPerDay: 100, ambushGrabs: 0 };
+const ALL = { burst: 5, perMinute: 25, maxConcurrent: 2, cooldownMinutes: 30, searchesPerDay: 1000, grabsPerDay: 100, searchesOnly: true, ambushGrabs: 0 };
 const LIMITS = '/api/indexers/Mine/limits';
 const settings = (more = {}) => ({ indexers: [{ name: 'Mine', url: `${url}/api`, apiKey: 'synthetic-key', enabled: true, local: true, ...more }], healthChecks: { providers: [] } });
 const start = async (signal: AbortSignal, config: Record<string, unknown>) => {
@@ -62,7 +62,7 @@ test('the limits are saved without a key or a request, and outlive a new key and
   try {
     assert.deepEqual((await restored.api('GET', '/api/indexers/table')).indexers[0].rateLimits, ALL);
     // A save is the whole section: what is left blank is no limit any more, and 3 before a press is what it is unset.
-    await restored.api('POST', LIMITS, { rateLimits: { searchesPerDay: 40, burst: null, ambushGrabs: 3 } });
+    await restored.api('POST', LIMITS, { rateLimits: { searchesPerDay: 40, burst: null, searchesOnly: false, ambushGrabs: 3 } });
     assert.deepEqual(restored.saved().indexers[0].rateLimits, { searchesPerDay: 40 });
     await restored.api('POST', LIMITS, { rateLimits: {} });
     assert.equal('rateLimits' in restored.saved().indexers[0], false, 'an entry without limits is as it was before there were any');
@@ -82,6 +82,7 @@ test('a number that can\'t be used is refused in words, and nothing is saved', {
       [{ grabsPerDay: 'many' }, `Downloads per day: ${WHOLE}`],
       [{ grabsPerDay: 1e300 }, `Downloads per day: ${WHOLE}`],
       [{ cooldownMinutes: 'soon' }, 'Cooldown (minutes): Type a whole number of 1 or more, or leave it blank.'],
+      [{ searchesOnly: 'yes' }, 'Limit searches only: Say on or off.'],
       [{ ambushGrabs: -1 }, 'Downloads before a press: Type a whole number, or 0 for no limit.'],
     ] as const) {
       const r = await server.call('POST', LIMITS, { rateLimits: given });
@@ -97,7 +98,7 @@ test('a number that can\'t be used is refused in words, and nothing is saved', {
 });
 
 test('limits written by hand that can\'t be used count as not there', () => {
-  assert.deepEqual(rateLimitsOf({ burst: 5, maxConcurrent: 'two', searchesPerDay: 40, somethingElse: 1 }), { searchesPerDay: 40 });
+  assert.deepEqual(rateLimitsOf({ burst: 5, maxConcurrent: 'two', searchesOnly: 'yes', searchesPerDay: 40, somethingElse: 1 }), { searchesPerDay: 40 });
   for (const odd of [undefined, null, 'none', [1], 5]) assert.deepEqual(rateLimitsOf(odd), {});
 });
 

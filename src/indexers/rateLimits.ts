@@ -1,10 +1,10 @@
 /**
- * An indexer's Rate limits: the seven numbers' names, which values they take, and how a saved entry's are read. The
+ * An indexer's Rate limits: the seven numbers' names, which values they take, the switch beside them, and how a saved entry's are read. The
  * server checks a save with it, and the Indexers page (ui/src/app/pages/indexers/RateLimits.tsx) what was typed, so
  * both refuse the same things in the same words.
  */
 
-/** One indexer's Rate limits. Each is a whole number of 1 or more; absent: no limit. */
+/** One indexer's Rate limits. Each number is a whole one of 1 or more; absent: no limit. */
 export interface RateLimits {
   burst?: number;           // requests it may get at once after a quiet while; needs perMinute
   perMinute?: number;       // alone, burst counts as 1
@@ -12,10 +12,12 @@ export interface RateLimits {
   cooldownMinutes?: number; // the Cooldown after a refusal that names no time
   searchesPerDay?: number;  // in any 24 hours, as the app counts them
   grabsPerDay?: number;     // the same for NZB downloads
+  searchesOnly?: boolean;   // burst, perMinute and maxConcurrent hold for searches; NZB downloads take no turn
   ambushGrabs?: number;     // downloads before a press, for a showing; absent: 3, 0: no limit
 }
 
-export type RateLimit = keyof RateLimits;
+/** One of the numbers. */
+export type RateLimit = Exclude<keyof RateLimits, 'searchesOnly'>;
 
 /** Each number's name on the page, in the page's order. */
 export const RATE_LIMIT_NAMES: Record<RateLimit, string> = {
@@ -27,6 +29,8 @@ export const RATE_LIMIT_NAMES: Record<RateLimit, string> = {
   grabsPerDay: 'Downloads per day',
   ambushGrabs: 'Downloads before a press',
 };
+/** The switch's name on the page. */
+export const SEARCHES_ONLY_NAME = 'Limit searches only';
 export const RATE_LIMITS = Object.keys(RATE_LIMIT_NAMES) as RateLimit[];
 
 /** Downloads before a press while it is not set. */
@@ -52,6 +56,8 @@ export function checkRateLimits(given: Readonly<Record<string, unknown>>): { lim
     if (typeof v !== 'number' || !Number.isSafeInteger(v) || v < least(k)) wrong[k] = refusal(k);
     else if (k !== 'ambushGrabs' || v !== AMBUSH_GRABS) limits[k] = v;
   }
+  // Kept as true or not at all. The file can be written by hand, so a value that is no yes/no is not taken for one.
+  if (given.searchesOnly === true) limits.searchesOnly = true;
   if (limits.burst !== undefined && limits.perMinute === undefined && !wrong.perMinute) {
     delete limits.burst;
     wrong.burst = 'It needs Requests per minute too. Fill that in, or clear this.';

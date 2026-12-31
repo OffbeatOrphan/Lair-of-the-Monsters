@@ -1,13 +1,13 @@
-// The folded Rate limits section of an indexer's Edit: seven numbers, saved together by a button of their own, without
+// The folded Rate limits section of an indexer's Edit: seven numbers and a switch, saved together by a button of their own, without
 // the indexer's key or a test search. Folded, it says in short what is set. The server's own check says what can't be
 // used (src/indexers/rateLimits.ts), beside its field and before anything is sent.
 import { useRef, useState, type FormEvent, type RefObject } from 'react';
 import { Collapsible } from '@base-ui/react/collapsible';
 import { ChevronRight } from 'lucide-react';
-import { Button, FormFooter, type SaveResult } from '@/components/form';
+import { Button, FormFooter, Toggle, type SaveResult } from '@/components/form';
 import { cn } from '@/lib/utils';
 import {
-  AMBUSH_GRABS, RATE_LIMITS, RATE_LIMIT_NAMES, checkRateLimits, maxInSixtySeconds, type RateLimit,
+  AMBUSH_GRABS, RATE_LIMITS, RATE_LIMIT_NAMES, SEARCHES_ONLY_NAME, checkRateLimits, maxInSixtySeconds, type RateLimit,
 } from '../../../../../src/indexers/rateLimits.ts';
 import { saveRateLimits, type IndexerRow, type RateLimits } from './api';
 
@@ -40,10 +40,10 @@ function inShort(limits: RateLimits): string {
   return `${set || 'None'} set, ${before === 0 ? 'no limit on' : `at most ${before.toLocaleString('en-US')}`} ${before === 1 ? 'download' : 'downloads'} before a press`;
 }
 
-function MaxInSixty({ typed }: { typed: Typed }) {
+function MaxInSixty({ typed, searchesOnly }: { typed: Typed; searchesOnly: boolean }) {
   const { limits, wrong } = checkRateLimits(givenOf(typed));
   const max = maxInSixtySeconds(limits);
-  const said = wrong.perMinute || (wrong.burst && max !== null) ? '–' : max === null ? 'no limit' : max.toLocaleString('en-US');
+  const said = wrong.perMinute || (wrong.burst && max !== null) ? '–' : max === null ? 'no limit' : `${max.toLocaleString('en-US')}${searchesOnly ? ' searches' : ''}`;
   return (
     <p className="m-0 flex justify-between gap-4 rounded-sm bg-raised px-3 py-2 text-[13px]">
       <span className="text-text-muted">Max in 60 s</span>
@@ -96,6 +96,7 @@ export function RateLimitsSection({ ix, startOpen, triggerRef, onSaved }: {
 }) {
   const [saved, setSaved] = useState(ix.rateLimits);
   const [typed, setTyped] = useState(() => typedOf(ix.rateLimits));
+  const [searchesOnly, setSearchesOnly] = useState(ix.rateLimits.searchesOnly === true);
   const [wrong, setWrong] = useState<Partial<Record<RateLimit, string>>>({});
   const [result, setResult] = useState<SaveResult>({ phase: 'idle' });
   const form = useRef<HTMLFormElement>(null);
@@ -109,7 +110,7 @@ export function RateLimitsSection({ ix, startOpen, triggerRef, onSaved }: {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const { limits, wrong: refused } = checkRateLimits(givenOf(typed));
+    const { limits, wrong: refused } = checkRateLimits({ ...givenOf(typed), searchesOnly });
     setWrong(refused);
     const first = RATE_LIMITS.find((k) => refused[k]);
     if (first) {
@@ -144,7 +145,18 @@ export function RateLimitsSection({ ix, startOpen, triggerRef, onSaved }: {
           {RATE_LIMITS.map((k) => (
             <div key={k} className="contents">
               <NumberRow id={`rate-limit-${k}`} name={k} value={typed[k]} onChange={(v) => type(k, v)} error={wrong[k]} />
-              {k === 'perMinute' && <MaxInSixty typed={typed} />}
+              {k === 'perMinute' && <MaxInSixty typed={typed} searchesOnly={searchesOnly} />}
+              {k === 'maxConcurrent' && (
+                <Toggle
+                  label={SEARCHES_ONLY_NAME}
+                  note="The three numbers above then leave NZB downloads out. Your indexer may count both together."
+                  checked={searchesOnly}
+                  onChange={(on) => {
+                    setSearchesOnly(on);
+                    setResult({ phase: 'idle' });
+                  }}
+                />
+              )}
             </div>
           ))}
           <FormFooter result={result} busyText="Saving…">

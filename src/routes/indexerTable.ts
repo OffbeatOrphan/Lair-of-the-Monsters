@@ -84,9 +84,9 @@ export function createIndexerTableRoutes(deps: { fetchFromIndexer: FetchLike }):
     const started = Date.now();
     // Settled again from the address as it is saved now (routes/indexers.ts, /add).
     const local = await addressIsLocal(url).catch(() => false);
-    const tested = await runTestSearch(deps.fetchFromIndexer, url, apiKey, userAgent(), local);
+    const tested = await runTestSearch(deps.fetchFromIndexer, url, apiKey, userAgent(), local, ix.name);
     if (!tested.ok) return res.status(422).json({ ok: false, message: tested.message });
-    const caps = url !== ix.url || !ix.caps ? await fetchIndexerCaps(url, apiKey, local).catch(() => undefined) : undefined;
+    const caps = url !== ix.url || !ix.caps ? await fetchIndexerCaps(url, apiKey, local, { indexer: ix.name }).catch(() => undefined) : undefined;
     const saved = saveTestedIndexer(ix.name, { url, apiKey, caps, local });
     if (!saved.ok) return send(res, saved);
     // The passing test search is the indexer's last search, so the row and Status answer now, not after the next search.

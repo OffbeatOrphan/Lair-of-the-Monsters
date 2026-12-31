@@ -4,14 +4,15 @@
  *
  * A Newznab indexer refuses a wrong key with an `<error code=… description=…/>` reply, usually sent with HTTP 200, so
  * the reply's body is read, not only its status. `local`: the address typed is a local one (src/localAddress.ts), so
- * the search may be followed to local addresses.
+ * the search may be followed to local addresses. `indexer`: the name of a saved one, absent for one being added.
  */
 
 import { BodyTooLargeError, limits } from '../limits.js';
-import { parseNewznabErrorTag } from './newznabClient.js';
+import type { DoorAnswer, DoorFetchOptions } from '../indexers/door.js';
+import { parseNewznabErrorTag } from './newznabError.js';
 
-export type FetchLike = (url: string, options?: { headers?: Record<string, string>; signal?: AbortSignal; maxBytes?: number; local?: boolean; firstHopLocal?: boolean })
-  => Promise<{ ok: boolean; status: number; statusText: string; text: () => Promise<string> }>;
+/** The door's fetchThroughDoor, or a test's stand-in. */
+export type FetchLike = (url: string, options: DoorFetchOptions) => Promise<DoorAnswer>;
 
 export interface TestSearch { ok: boolean; message: string; results?: number }
 
@@ -21,13 +22,16 @@ const host = (url: string) => {
 
 const unescapeXml = (s: string) => s.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
-export async function runTestSearch(fetchFn: FetchLike, url: string, apiKey: string, userAgent: string, local = false): Promise<TestSearch> {
+export async function runTestSearch(fetchFn: FetchLike, url: string, apiKey: string, userAgent: string, local = false, indexer?: string): Promise<TestSearch> {
   const searchUrl = `${url}?t=search&apikey=${encodeURIComponent(apiKey)}&q=test&limit=10`;
   let status: number, statusText: string, body: string;
   try {
     const r = await fetchFn(searchUrl, {
       headers: { 'User-Agent': userAgent },
-      signal: AbortSignal.timeout(15_000),
+      indexer,
+      kind: 'test',
+      for: { what: 'page' },
+      timeoutMs: 15_000,
       maxBytes: limits.indexerAnswerBytes,
       local,
       ...(local ? { firstHopLocal: true } : {}),

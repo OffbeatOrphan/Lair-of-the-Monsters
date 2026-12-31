@@ -185,7 +185,7 @@ An indexer whose Backup switch is on (the Indexers page; off by default): Kaiju 
 _Avoid_: fallback indexer, secondary indexer, tier
 
 **Rate limits**:
-The numbers an indexer may be held to, in its Edit on the Indexers page and saved on its own entry in the settings: Burst, Requests per minute, Most at once, Cooldown (minutes), Searches per day, Downloads per day and Downloads before a press. All are off until filled in, but the last, which is 3 (0: no limit). "Max in 60 s" is Burst (1 when blank) plus Requests per minute. They hold for the whole app, every Biome together. The section saves them; each number begins to count with its own ticket: #1478 the line and the day counts, #1477 the Cooldown, #1475 the downloads before a press.
+The numbers an indexer may be held to, in its Edit on the Indexers page and saved on its own entry in the settings: Burst, Requests per minute, Most at once, Cooldown (minutes), Searches per day, Downloads per day and Downloads before a press. All are off until filled in, but the last, which is 3 (0: no limit). "Max in 60 s" is Burst (1 when blank) plus Requests per minute. A switch beside them, Limit searches only (off by default), leaves NZB downloads out of Burst, Requests per minute and Most at once. They hold for the whole app, every Biome together. The section saves them; each number begins to count with its own ticket: #1478 the line and the day counts, #1477 the Cooldown, #1475 the downloads before a press.
 _Avoid_: throttle, quota, "limit reached" (that is the indexer's own answer)
 
 **Healthy Source**:
