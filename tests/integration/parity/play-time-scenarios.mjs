@@ -1949,14 +1949,15 @@ export const playTimeFailureScenarios = [
       const specs = [1, 2, 3, 4, 5].map(i => ({ tag: `below-gone-${i}`, kind: 'gone' })).concat([{ tag: 'below-ok-6' }, { tag: 'below-ok-7' }]);
       const { id, sources } = offerMovie(w, specs);
       const before = w.backend.handed.length;
-      const streams = await w.list('movie', id);
-      const { result: r, lines } = await withLogs(() => play(streams[0].url));
+      const { result: r, lines } = await withLogs(async () => play((await w.list('movie', id))[0].url));
       assert.equal(r.status, 200, 'The Play entry plays');
       assertBytes(r.body, sources[5].media, 'The Play entry plays the first Healthy Source, below the gone ones');
       assert.deepEqual(w.backend.handed.slice(before), ['below-ok-6'], 'only the played Source is handed over');
       const gone = w.backend.grabs.filter(g => g.tag.startsWith('below-gone-')).map(g => g.tag);
       assert.deepEqual([...gone].sort(), specs.slice(0, 5).map(s => s.tag).sort(), 'each gone Source grabbed once');
-      assert.ok(lines.some(l => /\b5 dead\b/.test(l)), 'the Walk reports the five failed grabs');
+      // The Ambush may end at its 3 downloads just before the press, whose hunt then goes on: two reports for one showing.
+      const dead = lines.filter(l => l.includes(id)).reduce((n, l) => n + Number(/\b(\d+) dead\b/.exec(l)?.[1] ?? 0), 0);
+      assert.equal(dead, 5, 'the showing reports the five failed grabs');
     },
   },
   {

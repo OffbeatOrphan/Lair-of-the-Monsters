@@ -41,7 +41,7 @@ test('the hunt is stopped while the clicked entry waits for the same NZB: the do
   send();
   await clicked;
   assert.equal(asked.length, 1);
-  assert.ok(getCachedNzbContent(`${base}/two.nzb`));
+  assert.ok(await getCachedNzbContent(`${base}/two.nzb`));
 });
 
 test('the only one that waits is stopped: the download is cut off', async () => {
