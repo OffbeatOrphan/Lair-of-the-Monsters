@@ -168,8 +168,8 @@ try {
     await page.goto(base + '/status');
     const rail = page.getByRole('region', { name: 'Codename: Kaiju' });
     await rail.getByRole('button', { name: 'Clear cache' }).click();
-    // The play above left its Source remembered ready.
-    await rail.getByText(/^Cleared \d+ saved search(es)?, what it remembered of [1-9]\d* Sources?, and [\d.]+ MB of cached video\. Settings stay\.$/).waitFor();
+    // The plays above left their Sources remembered ready and their NZBs on disk.
+    await rail.getByText(/^Cleared \d+ saved search(es)?, what it remembered of [1-9]\d* Sources?, and [1-9]\d* downloaded NZBs? and [\d.]+ MB of cached video\. Settings stay\.$/).waitFor();
     await rail.getByRole('button', { name: 'Clear cache' }).click();
     // The fake Yamata Reactor says it freed 1 MB at every press.
     await rail.getByText(/^Cleared [\d.]+ MB of cached video\. Settings stay\.$/).waitFor();

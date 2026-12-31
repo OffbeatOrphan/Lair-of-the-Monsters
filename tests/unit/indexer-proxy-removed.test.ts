@@ -2,6 +2,7 @@
 // indexer goes straight to it, so a search and the grab that follows it always leave from the same place.
 // The server's start is a process of its own over a throwaway copy of src/, so the repo's config/ is never touched.
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/indexer-proxy-removed.test.ts
+import './own-config.ts';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';

@@ -2,6 +2,7 @@
 // network: not by a redirect, not by an NZB link, whether the host is written as an IP address (IPv6 forms too) or is a
 // name that resolves there. One added at a local address goes wherever it says.
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/indexer-local-addresses.test.ts
+import './own-config.ts';
 import { test, after, before, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

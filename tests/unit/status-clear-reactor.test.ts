@@ -17,6 +17,7 @@ const redirected = redirectConfigDir('ck-status-reactor-');
 const { createKaijuBackend, setKaijuBackendForTests } = await import('../../src/backends/index.ts');
 const { createStatusRoutes } = await import('../../src/routes/status.ts');
 const { clearCacheWith } = await import('../../src/status/clearCache.ts');
+const { cacheNzbContent, hasCachedNzb, clearNzbCache } = await import('../../src/health/nzbContentCache.ts');
 const { remember, recall, clearReadyCache, forgetDeadSources } = await import('../../src/play/sourceMemory.ts');
 const { pressOf, recentPlays, todayOf } = await import('../../src/status/plays.ts');
 const { verdictOf } = await import('../../src/status/verdict.ts');
@@ -126,6 +127,7 @@ beforeEach(async () => {
   setKaijuBackendForTests(createKaijuBackend({ socketPath: sock.socketPath }));
   clearReadyCache();
   forgetDeadSources();
+  await clearNzbCache();
   searchCount = 0;
 });
 
@@ -164,6 +166,14 @@ test('Clear cache empties the Reactor whole (scope "all") and forgets the search
   sock.setFreed(0, 0);
   const again = await clear<{ freedBytes: number; message: string }>('cache');
   assert.deepEqual([again.status, again.said.freedBytes, again.said.message], [200, 0, 'The cache was already empty. Settings stay.']);
+});
+
+test('Clear cache removes the downloaded NZBs too, and says so', async () => {
+  cacheNzbContent(READY.nzbUrl, '<nzb></nzb>');
+  sock.setFreed(0, 0);
+  const { status, said } = await clear<{ nzbs: number; message: string }>('cache');
+  assert.deepEqual([status, said.nzbs, said.message], [200, 1, 'Cleared 1 downloaded NZB. Settings stay.']);
+  assert.equal(hasCachedNzb(READY.nzbUrl), false);
 });
 
 test('a Clear cache the Reactor could not do says so, and has forgotten nothing', async () => {

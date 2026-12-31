@@ -9,7 +9,7 @@ import { userAgent } from '../userAgent.js';
 import { fetchThroughDoor, type RequestFor } from '../indexers/door.js';
 import { namedIndexerIsLocal } from '../indexers/indexerPlace.js';
 import { reachIndexer } from '../indexers/lineDown.js';
-import { getCachedNzbContent, cacheNzbContent } from '../health/nzbContentCache.js';
+import { getCachedNzbContent, hasCachedNzb, cacheNzbContent } from '../health/nzbContentCache.js';
 import { trackGrab } from '../statsTracker.js';
 import { sourceFailure, isSourceFailure } from './types.js';
 import { BodyTooLargeError, limits } from '../limits.js';
@@ -71,13 +71,13 @@ export async function grabNzb(
   const budgetStart = Date.now();
   const remainingBudget = () => budgetMs ? Math.max(1000, budgetMs - (Date.now() - budgetStart)) : grabTimes.nzbMs;
   const indexerForLog = (typeof indexerName === 'string' ? indexerName.trim() : '') || '(unknown)';
-  // Check if NZB was already downloaded during health checks
-  let nzbContent = getCachedNzbContent(nzbUrl);
+  // Downloaded before (up to 7 days ago): no download
+  let nzbContent = await getCachedNzbContent(nzbUrl);
   let freshlyDownloaded = false;
   let downloadStart = 0;
   let downloadMs: number | undefined; // the indexer's download time, kept with the grab (the fastest indexer)
   if (nzbContent) {
-    console.log(`${logPrefix}  \u{1F4BE} Using cached NZB from health check (${nzbContent.length} bytes)`);
+    console.log(`${logPrefix}  \u{1F4BE} Using the kept NZB (${nzbContent.length} bytes)`);
   } else {
     // Download NZB from indexer with timeout
     const downloadUserAgent = userAgent();
@@ -151,6 +151,7 @@ export async function grabNzb(
 
   // Single grab-tracking chokepoint. Cache hits skip this; invalid NZBs throw above.
   if (freshlyDownloaded) {
+    cacheNzbContent(nzbUrl, nzbContent);
     trackGrab(indexerForLog, title, downloadMs);
   }
 
@@ -158,7 +159,7 @@ export async function grabNzb(
 }
 
 /**
- * The Walk's grab: grabNzb, keeping the NZB for the check and the prepare. It sorts
+ * The Walk's grab: grabNzb, which keeps the NZB for the check and the prepare. It sorts
  * its answers as grabNzb does: a Source failure (sourceFailure, isBadSource) for a link the indexer says is gone or
  * bad content, a plain error for an indexer that refuses or cannot be reached.
  * A grab the indexer gave no answer to is made once more when that was the line's fault (lineDown.ts): no switched-on
@@ -167,7 +168,7 @@ export async function grabNzb(
  * `stop` cuts the grab off, unless another waits for the same NZB (`underWay`).
  */
 export async function walkGrab(nzbUrl: string, title: string, logPrefix = '', indexerName?: string, stop?: AbortSignal, asker?: RequestFor): Promise<void> {
-  if (getCachedNzbContent(nzbUrl)) return;
+  if (hasCachedNzb(nzbUrl)) return;
   const stopped = () => new Error(`NZB download stopped for ${indexerName || '(unknown)'}`);
   if (stop?.aborted) throw stopped();
   let shared = underWay.get(nzbUrl);
@@ -194,19 +195,18 @@ export async function walkGrab(nzbUrl: string, title: string, logPrefix = '', in
 interface SharedGrab { cut: AbortController; waiting: number; done: Promise<void> }
 const underWay = new Map<string, SharedGrab>();
 /** Whether walkGrab would download nothing: the NZB is here, or another's download of it is under way. */
-export const nzbNeedsNoDownload = (nzbUrl: string): boolean => underWay.has(nzbUrl) || getCachedNzbContent(nzbUrl) !== undefined;
+export const nzbNeedsNoDownload = (nzbUrl: string): boolean => underWay.has(nzbUrl) || hasCachedNzb(nzbUrl);
 const letGo = (nzbUrl: string, grab: SharedGrab): void => { if (underWay.get(nzbUrl) === grab) underWay.delete(nzbUrl); };
 
 async function grabOnce(nzbUrl: string, title: string, logPrefix: string, indexerName: string | undefined, stop: AbortSignal, asker?: RequestFor): Promise<void> {
   const grab = (budgetMs?: number) => grabNzb(nzbUrl, title, budgetMs, logPrefix, indexerName, stop, asker);
   try {
-    const nzb = await grab().catch(async (err: unknown) => {
+    await grab().catch(async (err: unknown) => {
       if (!(err instanceof IndexerSilentError) || stop?.aborted) throw err;
       const now = await reachIndexer(indexerName, err.message, stop);
       if (now === 'not' || (now === 'there' && err.timedOut && err.began)) throw err;
       return grab(now === 'there' && err.timedOut ? grabTimes.againMs : undefined);
     });
-    cacheNzbContent(nzbUrl, nzb);
   } catch (err) {
     if (isSourceFailure(err)) (err as { badGrab?: boolean }).badGrab = true;
     throw err;
