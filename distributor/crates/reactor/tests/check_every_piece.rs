@@ -325,7 +325,7 @@ async fn prepare_beside(
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_prepare_in_the_middle_is_no_later() {
-    // Matches #1431's 0.1 s bound on how long a Prepare takes to be ready (excluding local NZB XML parsing).
+    // A Prepare started beside a check must be ready within 0.1 s of running alone (excluding local NZB XML parsing).
     const NO_LATER_MS: u64 = 100;
     // 64 KiB segments for pressed timings mean HEAD (256 KiB) takes 4 sequential BODY trips rather than 32, so the
     // Gate and HEAD share the critical path instead of accumulating 32 trips of OS scheduling jitter.
