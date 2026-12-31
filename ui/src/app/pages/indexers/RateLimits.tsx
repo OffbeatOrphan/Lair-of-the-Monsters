@@ -149,7 +149,7 @@ export function RateLimitsSection({ ix, startOpen, triggerRef, onSaved }: {
               {k === 'maxConcurrent' && (
                 <Toggle
                   label={SEARCHES_ONLY_NAME}
-                  note="The three numbers above then leave NZB downloads out. Your indexer may count both together."
+                  note="On: the three numbers above leave NZB downloads out. Your indexer may count both together."
                   checked={searchesOnly}
                   onChange={(on) => {
                     setSearchesOnly(on);
