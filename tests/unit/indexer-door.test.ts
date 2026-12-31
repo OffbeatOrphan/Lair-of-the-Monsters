@@ -10,6 +10,7 @@ import { grabNzb } from '../../src/backends/nzbGrab.ts';
 import { cooldown } from '../../src/indexers/cooldown.ts';
 import { fetchThroughDoor } from '../../src/indexers/door.ts';
 import { line, type TurnAsked } from '../../src/indexers/line.ts';
+import { forgetIndexerState } from '../../src/indexers/state.ts';
 import type { IndexerReply } from '../../src/indexers/reply.ts';
 import { fetchIndexerCaps } from '../../src/parsers/newznabClient.ts';
 import { runTestSearch } from '../../src/parsers/indexerTestSearch.ts';
@@ -46,6 +47,7 @@ after(() => { indexer.closeAllConnections(); indexer.close(); });
 const kept = { cooldown: { ...cooldown }, line: { ...line } };
 afterEach(() => {
   Object.assign(cooldown, kept.cooldown); Object.assign(line, kept.line);
+  forgetIndexerState('Door');
   bindDetailedLog(() => true);
   answer = {}; asked = [];
 });

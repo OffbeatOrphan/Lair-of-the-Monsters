@@ -1,0 +1,109 @@
+/**
+ * What the app knows of each indexer over a restart, `indexer-state.json` in the settings folder: one object with a part
+ * for each user, and in a part one entry for each indexer, by its name in the settings. `cooldowns` is cooldown.ts's, `days`
+ * the day counts'. No key goes in it.
+ *
+ * It is read once, at the start, and only for the indexers the settings have then. A file that is missing or damaged, or
+ * an entry its part can't read, counts as nothing known; a save that fails leaves the old file and what is in memory. An
+ * indexer that is renamed takes its entries along, one that is removed loses them (src/config/indexerCrud.ts).
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { CONFIG_FILE, configData } from '../config/schema.js';
+import { replaceFile } from '../utils/replaceFile.js';
+import { wholeJson } from '../utils/wholeJson.js';
+
+/** In an object, so that a test can keep a file of its own. */
+export const indexerStateFile = { path: path.join(path.dirname(CONFIG_FILE), 'indexer-state.json') };
+
+type PartName = 'cooldowns' | 'days';
+
+export interface StatePart<T> {
+  get(indexer: string): T | undefined;
+  /** Keeps the entry and saves the file; undefined forgets it. Nothing is kept for an indexer the settings don't have. */
+  set(indexer: string, entry: T | undefined): void;
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+const isSaved = (indexer: string) => configData.indexers.some(i => i.name === indexer);
+
+/** The parts of the file as they were read, each entry as it stands there. */
+function readFile(): Record<string, unknown> {
+  let bytes: Buffer;
+  try {
+    bytes = fs.readFileSync(indexerStateFile.path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') console.warn(`⚠️  indexer-state.json can't be read, no Cooldown is known: ${(error as Error).message}`);
+    return {};
+  }
+  const json = wholeJson(bytes);
+  if ('value' in json && isObject(json.value)) return json.value;
+  console.warn(`⚠️  indexer-state.json is damaged, no Cooldown is known: ${'wrong' in json ? json.wrong : 'it is no such file'}`);
+  return {};
+}
+
+const parts = new Map<PartName, { entries: Map<string, unknown>; read: (entry: unknown) => unknown }>();
+let onDisk = readFile();
+let saveFailed = false;
+
+function fill(part: PartName): void {
+  const { entries, read } = parts.get(part)!;
+  entries.clear();
+  const saved = onDisk[part];
+  if (!isObject(saved)) return;
+  for (const [indexer, entry] of Object.entries(saved)) {
+    const known = isSaved(indexer) ? read(entry) : undefined;
+    if (known !== undefined) entries.set(indexer, known);
+  }
+}
+
+function save(): void {
+  // A part nobody has asked for yet stays as it was read.
+  const whole = { ...onDisk, ...Object.fromEntries([...parts].map(([name, part]) => [name, Object.fromEntries(part.entries)])) };
+  try {
+    replaceFile(indexerStateFile.path, JSON.stringify(whole));
+    saveFailed = false;
+  } catch (error) {
+    if (!saveFailed) console.warn(`⚠️  indexer-state.json could not be saved, Cooldowns and day counts are kept until a restart: ${(error as Error).message}`);
+    saveFailed = true;
+  }
+}
+
+/** One user's part of the file. `read` turns an entry of the file into its own, undefined when it can't be used. */
+export function statePart<T>(part: PartName, read: (entry: unknown) => T | undefined): StatePart<T> {
+  parts.set(part, { entries: new Map(), read });
+  fill(part);
+  const { entries } = parts.get(part)!;
+  return {
+    get: indexer => entries.get(indexer) as T | undefined,
+    set(indexer, entry) {
+      if (entry === undefined ? !entries.delete(indexer) : !isSaved(indexer)) return;
+      if (entry !== undefined) entries.set(indexer, entry);
+      save();
+    },
+  };
+}
+
+export function renameIndexerState(from: string, to: string): void {
+  let changed = false;
+  for (const { entries } of parts.values()) {
+    changed = entries.delete(to) || changed;
+    if (!entries.has(from)) continue;
+    entries.set(to, entries.get(from));
+    entries.delete(from);
+    changed = true;
+  }
+  if (changed) save();
+}
+
+export function forgetIndexerState(indexer: string): void {
+  let changed = false;
+  for (const { entries } of parts.values()) changed = entries.delete(indexer) || changed;
+  if (changed) save();
+}
+
+/** Reads the file again, as a restart does. For tests. */
+export function rereadIndexerState(): void {
+  onDisk = readFile();
+  for (const part of parts.keys()) fill(part);
+}

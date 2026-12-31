@@ -29,6 +29,8 @@ export interface DoorRequest {
   /** Aborted: the caller no longer waits. The request is cut off, or never sent, and rejects with the stop's reason. */
   stop?: AbortSignal;
   headers?: Record<string, string>;
+  /** Asked with another key or address than the saved ones: the Cooldown is neither asked nor told. */
+  notAsSaved?: boolean;
   /** The owner added the indexer at a local address (indexerPlace.ts). */
   local?: boolean;
   /** How long it may take once it is sent (ms). */
@@ -43,26 +45,46 @@ export class IndexerNotAskedError extends Error {
 /** How long a refusal's words are waited for: its status has already said that it is one. */
 const REFUSAL_WORDS_MS = 1_000;
 
-/** Lets a request in: past the Cooldown and the line. `leave` gives its turn back; only the first call counts. */
+/**
+ * Lets a request in: past the Cooldown and the line. The Cooldown is asked again once the turn came, and one that begins
+ * while the request waits ends the waiting. `leave` gives the turn back; only the first call counts.
+ */
 async function enter(asked: DoorRequest): Promise<{ sentAt: number; leave: () => void }> {
   const { indexer, kind, stop, timeoutMs } = asked;
   stop?.throwIfAborted();
+  if (indexer === undefined) return { sentAt: Date.now(), leave: () => {} };
+  const heldBack = (hasTurn: boolean) => {
+    const may = asked.notAsSaved ? { go: true as const } : cooldown.mayAsk(indexer, kind, asked, hasTurn);
+    return may.go ? undefined : new IndexerNotAskedError(may.why);
+  };
   let done = () => {};
-  if (indexer !== undefined) {
-    const may = cooldown.mayAsk(indexer, kind);
-    if (!may.go) throw new IndexerNotAskedError(may.why);
-    done = await line.waitForTurn({ indexer, kind, for: asked.for, timeoutMs, stop });
-  }
   let left = false;
-  const leave = () => { if (!left) { left = true; done(); } };
-  if (stop?.aborted) { leave(); throw stop.reason; }
-  return { sentAt: Date.now(), leave };
+  const leave = () => { if (!left) { left = true; cooldown.ended(indexer, kind, asked); done(); } };
+  const wait = new AbortController();
+  const onStop = () => wait.abort(stop!.reason);
+  stop?.addEventListener('abort', onStop, { once: true });
+  const unhook = cooldown.onRefusal(indexer, () => { const held = heldBack(true); if (held) wait.abort(held); });
+  try {
+    const held = heldBack(false);
+    if (held) throw held;
+    done = await line.waitForTurn({ indexer, kind, for: asked.for, timeoutMs, stop: wait.signal });
+    wait.signal.throwIfAborted();
+    const heldNow = heldBack(true);
+    if (heldNow) throw heldNow;
+    return { sentAt: Date.now(), leave };
+  } catch (err) {
+    leave();
+    throw err;
+  } finally {
+    unhook();
+    stop?.removeEventListener('abort', onStop);
+  }
 }
 
 function heard(asked: DoorRequest & { names?: string[] }, sentAt: number, url: string, params: Record<string, unknown> | undefined, status: number, headers: Map<string, string>, body: string): void {
   const reply = replyOf(status, headers, body);
   logRefusal(reply, { indexer: asked.indexer, kind: asked.kind, names: asked.names, url, params });
-  if (asked.indexer !== undefined) cooldown.answered(asked.indexer, asked.kind, reply, sentAt);
+  if (asked.indexer !== undefined && !asked.notAsSaved) cooldown.answered(asked.indexer, asked.kind, reply, sentAt, url);
 }
 
 /** A signal that aborts with the stop, and with a TimeoutError after `ms`, counted from now. */
