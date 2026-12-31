@@ -8,9 +8,10 @@ import assert from 'node:assert/strict';
 import type dns from 'node:dns';
 import http from 'node:http';
 import { configData } from '../../src/config/index.ts';
+import { line, NoTurnError, type TurnAsked } from '../../src/indexers/line.ts';
 import { lineTimes } from '../../src/indexers/lineDown.ts';
 import { indexerDns } from '../../src/localAddress.ts';
-import { grabIsFree, grabRelease, heldBack, ReleaseGrabError } from '../../src/play/releaseGrab.ts';
+import { grabIsFree, grabRelease, heldBack, leftAfter, ReleaseGrabError } from '../../src/play/releaseGrab.ts';
 import { WalkLimits } from '../../src/play/walk.ts';
 import { cacheNzbContent } from '../../src/health/nzbContentCache.ts';
 import { recall } from '../../src/play/sourceMemory.ts';
@@ -172,4 +173,51 @@ test('before a press: an NZB that is here is taken though its indexer is at its 
   assert.equal(grabIsFree(rel, undefined, noneRefused, limits), true);
   assert.equal((await grab(rel, limits)).out?.source.indexerName, `B${run}-${n}`);
   assert.equal(asked.some(p => p.includes(`n=${n}&`)), false);
+});
+
+/** The named indexer's line gives no turn in time; `wait`: it keeps its request waiting until that one is stopped. */
+async function withFullLine(indexerName: string, fn: () => Promise<void>, wait = false) {
+  const real = line.waitForTurn;
+  line.waitForTurn = async (turn: TurnAsked) => {
+    if (turn.indexer !== indexerName) return () => {};
+    if (wait) await new Promise((_, reject) => turn.stop!.addEventListener('abort', () => reject(turn.stop!.reason), { once: true }));
+    throw new NoTurnError('no turn in 30 s');
+  };
+  try { await fn(); } finally { line.waitForTurn = real; }
+}
+
+test('no turn in an indexer\'s line: the other indexer\'s NZB is fetched, and nobody refused', async () => {
+  const rel = release('/ok', '/ok'), limits = ambush(3);
+  await withFullLine(rel.sources[0].indexerName, async () => {
+    const { out, err } = await grab(rel, limits);
+    assert.equal(err, undefined, String(err));
+    assert.equal(out?.source.indexerName, rel.sources[1].indexerName);
+    assert.deepEqual(out?.refused, []);
+  });
+  assert.equal(asked.filter(p => p.includes(`n=${n}&i=a`)).length, 0);
+});
+
+test('no turn in the only line left: no bad Release, no dead mark, no refusal, and it is not counted before a press', async () => {
+  const two = release('/ok', '/ok');
+  const rel = { ...two, sources: [two.sources[0]] }, limits = ambush(1);
+  await withFullLine(rel.indexerName, async () => {
+    const { err } = await grab(rel, limits);
+    assert.ok(err instanceof ReleaseGrabError, String(err));
+    assert.equal(isSourceFailure(err), false);
+    assert.deepEqual(err.refused, []);
+    assert.deepEqual(leftAfter(err, rel, undefined), [], 'the hunt goes on with its next Source');
+  });
+  assert.equal(recall(rel).dead, undefined);
+  assert.equal(limits.isFull(rel.indexerName), false);
+});
+
+test('an Ambush stopped while its download waits in line has not downloaded: it is not counted either', async () => {
+  const rel = release('/ok', '/ok'), limits = ambush(1), stop = new AbortController();
+  await withFullLine(rel.indexerName, async () => {
+    const ended = assert.rejects(grabRelease(rel, { beforePress: limits, stop: stop.signal }), /stopped/);
+    await new Promise(r => setImmediate(r));
+    stop.abort();
+    await ended;
+  }, true);
+  assert.equal(limits.isFull(rel.indexerName), false);
 });

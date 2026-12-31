@@ -18,7 +18,7 @@ import { logPrepareStart, isVideoPathBroken, clearVideoPathBroken } from './stre
 import { remember, recall, sourcesOf } from './sourceMemory.js';
 import { forgetShowings, showingOf, sourceKey, type Showing } from './showing.js';
 import { devSwitchOn, logPlayFailed, logStep } from '../utils/stepTiming.js';
-import { grabIsFree, grabRelease, heldBack, indexersLeft, markSourceAlone, refusedBy, linkGone, wasHeld } from './releaseGrab.js';
+import { grabIsFree, grabRelease, heldBack, indexersLeft, leftAfter, markSourceAlone, refusedBy, linkGone, wasHeld } from './releaseGrab.js';
 import { mergeLate, placesOf, shiftPlaces } from './lateSources.js';
 import { getActiveBackend, PrepareCancelledError, type Backend, type BackendSource, type WhoWaits } from '../backends/index.js';
 import { isBadForEveryEpisode, LinkGoneError } from '../backends/nzbGrab.js';
@@ -753,7 +753,7 @@ export async function playEntryFromCandidates(
               runOf(d.index).grabError = err;
               const held = wasHeld(err); // no indexer was asked: nothing failed
               if (!held) console.log(`${tag} ❌ Grab failed for ${named(name(d.index))}: ${err.message}`);
-              post({ type: 'grabFailed', index: d.index, badSource: isSourceFailure(err), refused: refusedBy(err), linkGone: linkGone(err), left: indexersLeft(c, play), ...(held ? { held } : {}) });
+              post({ type: 'grabFailed', index: d.index, badSource: isSourceFailure(err), refused: refusedBy(err), linkGone: linkGone(err), left: leftAfter(err, c, play), ...(held ? { held } : {}) });
             });
           return;
         }

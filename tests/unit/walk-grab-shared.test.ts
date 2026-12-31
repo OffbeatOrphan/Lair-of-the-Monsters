@@ -55,3 +55,31 @@ test('the only one that waits is stopped: the download is cut off', async () => 
   await stopped;
   await until(() => cut, 'the connection is let go');
 });
+
+test('a press that joins an Ambush\'s grab still in the indexer\'s line moves it up', async () => {
+  asked = [];
+  const urls: string[] = [];
+  const note = (req: http.IncomingMessage) => { urls.push(req.url ?? ''); };
+  server.on('request', note);
+  (configData.indexers[0] as { rateLimits?: object }).rateLimits = { maxConcurrent: 1 };
+  try {
+    const ambush = { what: 'ambush' as const, pressed: new AbortController().signal };
+    const never = () => new AbortController().signal;
+    const all = [
+      walkGrab(`${base}/under-way.nzb`, 'Under way', '', 'Main', never(), ambush),
+      walkGrab(`${base}/before.nzb`, 'Before', '', 'Main', never(), ambush),
+      walkGrab(`${base}/clicked.nzb`, 'Clicked', '', 'Main', never(), ambush),
+    ];
+    await until(() => asked.length === 1, 'the first is asked');
+    all.push(walkGrab(`${base}/clicked.nzb`, 'Clicked', '', 'Main'));
+    for (let i = 0; i < 3; i++) {
+      await until(() => asked.length === i + 1, `download ${i + 1} is asked`);
+      asked[i].end('<?xml version="1.0"?><nzb></nzb>');
+    }
+    await Promise.all(all);
+    assert.deepEqual(urls, ['/under-way.nzb', '/clicked.nzb', '/before.nzb']);
+  } finally {
+    server.off('request', note);
+    delete (configData.indexers[0] as { rateLimits?: object }).rateLimits;
+  }
+});

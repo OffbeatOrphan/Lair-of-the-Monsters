@@ -110,9 +110,13 @@ export type DoorFetchOptions = DoorRequest & {
   firstHopLocal?: boolean;
   /** Names the indexer's words could repeat (the release's). */
   names?: string[];
+  /** Told as it is sent, its wait in the line over. */
+  onSent?: () => void;
 };
 
 export interface DoorAnswer {
+  /** When the request was sent, its wait in the line over. */
+  sentAt: number;
   ok: boolean;
   status: number;
   statusText: string;
@@ -128,6 +132,7 @@ export interface DoorAnswer {
 export async function fetchThroughDoor(url: string, asked: DoorFetchOptions): Promise<DoorAnswer> {
   const { headers, maxBytes = Infinity, local, firstHopLocal, timeoutMs, stop } = asked;
   const { sentAt, leave } = await enter(asked);
+  asked.onSent?.();
   const cut = cutAfter(timeoutMs, stop);
   const end = () => { cut.end(); leave(); };
   cut.signal.addEventListener('abort', end, { once: true });
@@ -139,10 +144,10 @@ export async function fetchThroughDoor(url: string, asked: DoorFetchOptions): Pr
       const start = await answer.start(Math.min(REPLY_START, maxBytes), REFUSAL_WORDS_MS);
       end();
       hear(start);
-      return { ok, status, statusText, text: async () => start };
+      return { sentAt, ok, status, statusText, text: async () => start };
     }
     return {
-      ok, status, statusText,
+      sentAt, ok, status, statusText,
       text: async () => {
         try {
           const body = await answer.text();

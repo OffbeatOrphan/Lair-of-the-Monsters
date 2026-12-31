@@ -35,6 +35,7 @@ const MINUTE_MS = 60_000;
 /** The settings are looked at again this often while a request waits. */
 const LOOK_AGAIN_MS = 1_000;
 
+/** The one place the line reads an indexer's Rate limits from its saved entry. */
 const limitsOf = (indexer: string): RateLimits => getIndexers().find(i => i.name === indexer)?.rateLimits ?? {};
 /** Whether a request of this kind takes a turn at all. */
 const takesTurn = (limits: RateLimits, kind: RequestKind): boolean =>
