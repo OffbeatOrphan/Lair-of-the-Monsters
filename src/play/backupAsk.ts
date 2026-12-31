@@ -7,6 +7,7 @@
  */
 
 import { SEARCH_CACHE_TTL_SECONDS } from '../config/fixedValues.js';
+import { config } from '../config/index.js';
 import type { RegenerationCandidate } from './types.js';
 
 /** An offered ask: what it runs (the backups' Sources joined to the list's, as candidates), and its answer once asked. */
@@ -32,7 +33,8 @@ export function offerBackups(sessionKey: string, ask: () => Promise<Regeneration
 export function backupsOf(sessionKey: string): (() => Promise<RegenerationCandidate[]>) | undefined {
   const o = offered.get(sessionKey);
   if (!o || expired(o)) return undefined;
-  return () => (o.answer ??= o.ask().catch(err => {
+  // While the Survey is on every download is refused, which is no reason to ask the backups.
+  return () => (config.survey ? Promise.resolve([]) : o.answer ??= o.ask().catch(err => {
     console.error('❌ The backup indexers\' later ask failed:', err);
     return [];
   }));

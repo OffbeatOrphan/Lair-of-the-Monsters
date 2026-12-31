@@ -379,9 +379,9 @@ export async function prepareStream(playSource: PlaySource, play?: PlayContext, 
 const videoFile = (name: string): string =>
   path.resolve(fs.existsSync(path.resolve(`ui/dist/${name}`)) ? `ui/dist/${name}` : `ui/public/${name}`);
 const FAILURE_VIDEO_PATH = videoFile('nzb_failure_video.mp4');
-/** "This link is too old. Go back and open the title again": made as the failure video is, 3 hours of one still. */
-/** "Survey is on. Turn it off on the Indexers page to play", at `/play/v?survey=1`. */
+/** "Survey is on. Switch it off on the Indexers page to play", at `/play/v?survey=1`. */
 export const SURVEY_VIDEO_PATH = videoFile('survey_on_video.mp4');
+/** "This link is too old. Go back and open the title again": made as the failure video is, 3 hours of one still. */
 const OPEN_AGAIN_VIDEO_PATH = videoFile('open_title_again_video.mp4');
 
 /**

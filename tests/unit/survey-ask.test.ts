@@ -12,11 +12,11 @@ function world(has: Record<string, { at?: number; fails?: true }>, key = `show:$
   const log: string[] = [];
   const survey = (...indexers: UsenetIndexer[]) => askInTurn({
     key,
-    searchesAt: async ({ name }) => [0, 1].map(n => async searcher => {
+    rounds: [[0, 1], [2]].map(round => async ({ name }) => round.map(n => async searcher => {
       log.push(`${name} ${n}`);
       if (has[name].fails) Object.assign(searcher, { unanswered: true });
       return (has[name].at === n ? [{ title: 'sure' }] : []) as any[];
-    }),
+    })),
     holdsSure: found => found.length > 0,
   }, indexers).then(r => r.answer);
   return { log, survey };
@@ -33,6 +33,12 @@ test('the backups are asked after the main ones, in their order', async () => {
   const w = world({ Main: {}, Spare: {}, Third: { at: 1 } });
   assert.equal(await w.survey(third, spare, ix('Main')), 'yes');
   assert.deepEqual(w.log, ['Main 0', 'Main 1', 'Spare 0', 'Spare 1', 'Third 0', 'Third 1']);
+});
+
+test('the other names are asked once every indexer had nothing, in the same order, until the first sure Source', async () => {
+  const w = world({ Main: {}, Spare: { at: 2 }, Third: {} });
+  assert.equal(await w.survey(third, spare, ix('Main')), 'yes');
+  assert.deepEqual(w.log, ['Main 0', 'Main 1', 'Spare 0', 'Spare 1', 'Third 0', 'Third 1', 'Main 2', 'Spare 2']);
 });
 
 test('nobody has it: no', async () => {

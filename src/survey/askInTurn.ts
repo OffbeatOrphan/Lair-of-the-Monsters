@@ -1,7 +1,8 @@
 /**
  * A Survey's asking: whether a title has a sure Source, with as few searches as possible. The main indexers are asked
  * first, one after another, then Backup 1's, and so on (backupPlace), each its searches in their order. It ends at the
- * first sure Source. An indexer that could not be asked ends it too, with `unknown`: the ones after it are to be spared,
+ * first sure Source. Only when all of them were asked and none is sure are they asked again, in the same order, by the
+ * title's other names. An indexer that could not be asked ends it too, with `unknown`: the ones after it are to be spared,
  * not to stand in for it. What one search answered is kept by the search cache.
  */
 import { SEARCH_ANSWER_TTL_SECONDS } from '../config/fixedValues.js';
@@ -14,11 +15,13 @@ import type { NZBSearchResult, UsenetIndexer } from '../types.js';
 type Found = NZBSearchResult & { indexerName: string };
 export interface SurveyResult { answer: 'yes' | 'no' | 'unknown'; found: Found[]; retryAfterS?: number }
 
+export type SearchesAt = (indexer: UsenetIndexer) => Promise<((searcher: UsenetSearcher) => Promise<NZBSearchResult[]>)[]>;
+
 export interface Asked {
   /** The film, or the show and season: indexers of one place take turns at who begins, by it. */
   key: string;
-  /** The searches at one indexer, in their order. */
-  searchesAt(indexer: UsenetIndexer): Promise<((searcher: UsenetSearcher) => Promise<NZBSearchResult[]>)[]>;
+  /** The searches at one indexer, in their order: every indexer's of one round, then the next round's. */
+  rounds: SearchesAt[];
   /** Whether these hold a sure Source that the Biome keeps (the list's rule). */
   holdsSure(found: Found[]): boolean;
 }
@@ -46,16 +49,18 @@ function restsForS(indexer: string): number | undefined {
 /** `stop`: who asked has gone; what is under way is cut off, and it rejects with the stop's reason. */
 export async function askInTurn(asked: Asked, indexers: UsenetIndexer[], stop?: AbortSignal): Promise<SurveyResult> {
   let found: Found[] = [];
-  for (const place of [...new Set(indexers.map(backupPlace))].sort((a, b) => a - b)) {
-    for (const indexer of inTurn(place, indexers.filter(i => backupPlace(i) === place), asked.key)) {
-      for (const search of await asked.searchesAt(indexer)) {
-        stop?.throwIfAborted();
-        const searcher = new UsenetSearcher(indexer, new SurveySearch(stop));
-        const came = await search(searcher);
-        stop?.throwIfAborted();
-        found = [...found, ...came.map(r => ({ ...r, indexerName: indexer.name }))];
-        if (asked.holdsSure(found)) return { answer: 'yes', found };
-        if (!searcher.allAnswered()) return { answer: 'unknown', found, retryAfterS: restsForS(indexer.name) };
+  for (const searchesAt of asked.rounds) {
+    for (const place of [...new Set(indexers.map(backupPlace))].sort((a, b) => a - b)) {
+      for (const indexer of inTurn(place, indexers.filter(i => backupPlace(i) === place), asked.key)) {
+        for (const search of await searchesAt(indexer)) {
+          stop?.throwIfAborted();
+          const searcher = new UsenetSearcher(indexer, new SurveySearch(stop));
+          const came = await search(searcher);
+          stop?.throwIfAborted();
+          found = [...found, ...came.map(r => ({ ...r, indexerName: indexer.name }))];
+          if (asked.holdsSure(found)) return { answer: 'yes', found };
+          if (!searcher.allAnswered()) return { answer: 'unknown', found, retryAfterS: restsForS(indexer.name) };
+        }
       }
     }
   }

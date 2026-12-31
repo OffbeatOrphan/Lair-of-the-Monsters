@@ -4,9 +4,12 @@
  * turn in its line (line.ts), the request (src/indexerFetch.ts says how one is made safely), and what was answered,
  * told to the Cooldown and logged when it is no success (reply.ts). A request's time limit starts when it is sent.
  *
+ * While the Survey is on no NZB is downloaded, whoever asks: that is refused here, so no path gets past it.
+ *
  * An indexer is known by its name in the settings. One not saved yet has none: straight through, its refusals logged.
  */
 import axios from 'axios';
+import { configData } from '../config/schema.js';
 import { fetchFromIndexer, indexerAxiosOptions } from '../indexerFetch.js';
 import { cooldown } from './cooldown.js';
 import { line } from './line.js';
@@ -48,6 +51,17 @@ export class IndexerNotAskedError extends Error {
 /** How long a refusal's words are waited for: its status has already said that it is one. */
 const REFUSAL_WORDS_MS = 1_000;
 
+/** The Survey is on: no NZB is downloaded. Neither the indexer nor the Source is at fault, as nobody was asked. */
+const surveyRefuses = (kind: RequestKind) =>
+  kind === 'grab' && configData.survey === true ? new IndexerNotAskedError('Survey is on, so nothing is downloaded') : undefined;
+
+/** Those that wait in a line look again whether they may still go. */
+const waiting = new Set<() => void>();
+/** The Survey was switched on: the downloads that wait in a line leave it now, unsent and not counted for the day. */
+export function surveyBegan(): void {
+  for (const look of [...waiting]) look();
+}
+
 /**
  * Lets a request in: past the Cooldown and the line. The Cooldown is asked again once the turn came, and one that begins
  * while the request waits ends the waiting. `leave` gives the turn back; only the first call counts.
@@ -55,8 +69,12 @@ const REFUSAL_WORDS_MS = 1_000;
 async function enter(asked: DoorRequest): Promise<{ sentAt: number; leave: () => void }> {
   const { indexer, kind, stop, timeoutMs } = asked;
   stop?.throwIfAborted();
+  const refused = surveyRefuses(kind);
+  if (refused) throw refused;
   if (indexer === undefined) return { sentAt: Date.now(), leave: () => {} };
   const heldBack = (hasTurn: boolean) => {
+    const survey = surveyRefuses(kind);
+    if (survey) return survey;
     const may = asked.notAsSaved ? { go: true as const } : cooldown.mayAsk(indexer, kind, asked, hasTurn);
     return may.go ? undefined : new IndexerNotAskedError(may.why);
   };
@@ -66,7 +84,9 @@ async function enter(asked: DoorRequest): Promise<{ sentAt: number; leave: () =>
   const wait = new AbortController();
   const onStop = () => wait.abort(stop!.reason);
   stop?.addEventListener('abort', onStop, { once: true });
-  const unhook = cooldown.onRefusal(indexer, () => { const held = heldBack(true); if (held) wait.abort(held); });
+  const look = () => { const held = heldBack(true); if (held) wait.abort(held); };
+  const unhook = cooldown.onRefusal(indexer, look);
+  waiting.add(look);
   try {
     const held = heldBack(false);
     if (held) throw held;
@@ -80,6 +100,7 @@ async function enter(asked: DoorRequest): Promise<{ sentAt: number; leave: () =>
     throw err;
   } finally {
     unhook();
+    waiting.delete(look);
     stop?.removeEventListener('abort', onStop);
   }
 }
