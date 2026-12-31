@@ -2,6 +2,7 @@
 // the indexer's key or a test search. Folded, it says in short what is set. The server's own check says what can't be
 // used (src/indexers/rateLimits.ts), beside its field and before anything is sent.
 import { useRef, useState, type FormEvent, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { Collapsible } from '@base-ui/react/collapsible';
 import { ChevronRight } from 'lucide-react';
 import { Button, FormFooter, Toggle, type SaveResult } from '@/components/form';
@@ -54,7 +55,7 @@ function MaxInSixty({ typed, searchesOnly }: { typed: Typed; searchesOnly: boole
 
 function NumberRow({ id, name, value, onChange, error }: { id: string; name: RateLimit; value: string; onChange: (v: string) => void; error?: string }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_88px] items-start gap-x-4 gap-y-1">
+    <div data-limit-row className="grid grid-cols-[minmax(0,1fr)_88px] items-start gap-x-4 gap-y-1">
       <div className="min-w-0">
         <label htmlFor={id} className="text-[13px] font-semibold">
           {RATE_LIMIT_NAMES[name]}
@@ -74,7 +75,7 @@ function NumberRow({ id, name, value, onChange, error }: { id: string; name: Rat
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-hint ${id}-error` : `${id}-hint`}
         className={cn(
-          'h-9 w-full min-w-0 scroll-my-4 rounded-sm border border-border-strong bg-surface px-3 text-[14px] text-text placeholder:text-text-muted',
+          'h-9 w-full min-w-0 rounded-sm border border-border-strong bg-surface px-3 text-[14px] text-text placeholder:text-text-muted',
           error && 'border-danger',
         )}
       />
@@ -86,6 +87,9 @@ function NumberRow({ id, name, value, onChange, error }: { id: string; name: Rat
     </div>
   );
 }
+
+/** Scrolls the field, with what is said of it, clear of the bar the form ends in: a browser takes one behind it for visible. */
+const reveal = (field: Element) => (field.closest('[data-limit-row]') ?? field).scrollIntoView({ block: 'nearest' });
 
 /** `startOpen`: the search box asked for this section. `triggerRef` is its heading, for the dialog to focus then. */
 export function RateLimitsSection({ ix, startOpen, triggerRef, onSaved }: {
@@ -111,11 +115,17 @@ export function RateLimitsSection({ ix, startOpen, triggerRef, onSaved }: {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const { limits, wrong: refused } = checkRateLimits({ ...givenOf(typed), searchesOnly });
-    setWrong(refused);
     const first = RATE_LIMITS.find((k) => refused[k]);
+    // Drawn at once: what is said under the last field makes the room it scrolls into.
+    flushSync(() => {
+      setWrong(refused);
+      if (first) setResult({ phase: 'done', ok: false, text: 'Not saved: see the number marked above.' });
+    });
     if (first) {
-      setResult({ phase: 'done', ok: false, text: 'Not saved: see the number marked above.' });
-      return form.current?.querySelector<HTMLInputElement>(`[name="${first}"]`)?.focus();
+      const field = form.current?.querySelector<HTMLInputElement>(`[name="${first}"]`);
+      field?.focus({ preventScroll: true });
+      if (field) reveal(field);
+      return;
     }
     setResult({ phase: 'busy' });
     const r = await saveRateLimits(ix.name, limits);
@@ -140,7 +150,9 @@ export function RateLimitsSection({ ix, startOpen, triggerRef, onSaved }: {
         <ChevronRight aria-hidden size={18} className="shrink-0 transition-transform duration-200 ease-out group-data-[panel-open]:rotate-90" />
       </Collapsible.Trigger>
       <Collapsible.Panel className="border-t border-border px-6 pt-4">
-        <form ref={form} noValidate aria-label="Rate limits" className="flex flex-col gap-4 [&>:last-child]:-mx-6 [&>:last-child]:mb-0 [&>:last-child]:px-6" onSubmit={submit}>
+        {/* The bar it ends in stays in sight while the dialog scrolls; a field that is refused or reached with Tab stops
+            above it (scroll-mb: the bar with its words on a second line). -bottom-5: over the dialog's own padding. */}
+        <form ref={form} noValidate aria-label="Rate limits" onKeyUp={(e) => e.key === 'Tab' && reveal(e.target as Element)} className="[&_:is([data-limit-row],[role=switch])]:scroll-mt-4 [&_:is([data-limit-row],[role=switch])]:scroll-mb-28 flex flex-col gap-4 [&>:last-child]:sticky [&>:last-child]:-bottom-5 [&>:last-child]:z-10 [&>:last-child]:-mx-6 [&>:last-child]:mb-0 [&>:last-child]:px-6" onSubmit={submit}>
           <p className="m-0 text-[13px] text-text-muted">Fill in what you know of this indexer’s own limits. Saving needs no key.</p>
           {RATE_LIMITS.map((k) => (
             <div key={k} className="contents">

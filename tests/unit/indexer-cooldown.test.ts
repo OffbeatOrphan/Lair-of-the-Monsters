@@ -5,6 +5,7 @@ import { test, after, before, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
+import { indexerSearch } from '../../src/addon/searchOrchestrator.ts';
 import { grabNzb } from '../../src/backends/nzbGrab.ts';
 import { configData, updateIndexer } from '../../src/config/index.ts';
 import { cooldown } from '../../src/indexers/cooldown.ts';
@@ -15,8 +16,9 @@ import { fetchIndexerCaps } from '../../src/parsers/newznabClient.ts';
 import { runTestSearch } from '../../src/parsers/indexerTestSearch.ts';
 import { UsenetSearcher } from '../../src/parsers/usenetSearcher.ts';
 import { checkIndexer } from '../../src/status/connections.ts';
-import { getIndexerStats } from '../../src/statsTracker.ts';
+import { getIndexerStats, resetAllStats } from '../../src/statsTracker.ts';
 import { captureLogs } from './capture-logs.ts';
+import { listRuleOf } from './list-rule-of.ts';
 import { ownStateFile } from './own-state-file.ts';
 
 const SECOND = 1000, MINUTE = 60 * SECOND, HOUR = 60 * MINUTE;
@@ -52,6 +54,7 @@ beforeEach(() => {
   Object.assign(line, kept);
   configData.indexers = [{ name: 'Rests', url: `${base}/api`, apiKey: KEY, enabled: true, local: true }];
   refuses = {}; asked = []; held = null;
+  resetAllStats();
 });
 const pass = (ms: number) => mock.timers.tick(ms);
 
@@ -333,6 +336,31 @@ test('a rest begun by a clock that is set back since does not last until that cl
   pass(5 * MINUTE);
   assert.deepEqual(await askedIn(ask.search), ['search']);
 });
+
+for (const [what, answers, ms] of [
+  ['a download that was answered', () => ask.grab(), MINUTE + 5 * SECOND],
+  ['Try now', () => ask.tryNow(), 5 * SECOND],
+] as const) {
+  test(`after a rest ended by ${what}, the refused search before it is no failure, and one that fails later is`, async () => {
+    const film = (title: string) => ({ type: 'movie', imdbId: 'tt0133093', title, year: '1999', isAnime: false });
+    const listed = (title: string) => quietly(() => indexerSearch(film(title), listRuleOf(film(title))));
+    const stands = async () => { let is: unknown; await quietly(async () => { const s = await checkIndexer(configData.indexers[0]); is = [s.tone, s.is]; }); return is; };
+    configData.indexers[0].caps = { version: 2, movieSearchParams: ['q'], tvSearchParams: ['q'] };
+    refuses = { search: { status: 429 } };
+    await listed(`Refused ${++n}`);
+    assert.deepEqual(await stands(), ['warn', 'resting']);
+    refuses = {};
+    pass(ms);
+    await quietly(answers);
+    assert.deepEqual(await stands(), ['ok', 'open']);
+    rereadIndexerState();
+    assert.deepEqual(await stands(), ['ok', 'open'], 'after a restart too');
+    pass(SECOND);
+    refuses = { search: { status: 500 } };
+    await listed(`Broken ${++n}`);
+    assert.deepEqual(await stands(), ['danger', 'open']);
+  });
+}
 
 test('no answer, a server\'s error or a link that is gone begins no rest', async () => {
   for (const answer of [{ status: 500 }, { status: 404 }, error('300', 'No such item'), error('910', 'API disabled')] as Answer[]) {

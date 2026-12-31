@@ -149,7 +149,7 @@ test('the Cooldown is asked before each request and told each answer; one it hol
     await assert.rejects(grabNzb(`${base}/1.nzb`, 'Held', undefined, '', 'Door'), (e: any) => /Door rests/.test(e.message) && !e.isBadSource);
     const s = searcher();
     await s.search('Held');
-    assert.equal(s.failure(), 'Door rests');
+    assert.deepEqual([s.notAsked(), s.failure()], [true, undefined], 'no failed search');
   });
   assert.deepEqual(asked, []);
 });

@@ -2,7 +2,7 @@
 // indexers don't wait for the line, a list that lacks a search is shown and not kept, and an older list's searches leave
 // the line once nobody waits for them.
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/list-line.test.ts
-import { test, after, beforeEach } from 'node:test';
+import { test, after, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -11,20 +11,31 @@ import axios, { type InternalAxiosRequestConfig } from 'axios';
 import { captureLogs } from './capture-logs.ts';
 import { redirectConfigDir } from './redirect-config.ts';
 import { until } from './stand-in-reactor.ts';
+import type { BiomePicks } from '../../src/biome/picks.ts';
 
 const redirected = redirectConfigDir('ck-list-line-');
-const LAPTOP = 'laptop-key', TV = 'tv-key';
+const LAPTOP = 'laptop-key', TV = 'tv-key', PHONE = 'phone-key';
+/** The phone's Biome plays nothing sharper than 720p, so it keeps none of the 1080p Sources. */
+const PHONE_PICKS: BiomePicks = {
+  screenSharpness: '720p', screenColor: 'sdr',
+  languages: [['en']], foreign: 'original', dubs: false, sharpness: [['720p']], source: [], service: [],
+  color: [['sdr']], extras: [], maxGbPerHour: null, holdOn: 'sharpness',
+  lastResort: { cinema: false, threeD: false, burnedIn: false, aiUpscale: false, badlyMade: false },
+};
 fs.writeFileSync(path.join(redirected.tmpDir, 'users.json'), JSON.stringify({
   version: 1,
   users: [{
     id: 'one', name: 'One', createdAt: '2026-11-01T00:00:00.000Z',
-    manifests: [{ id: LAPTOP, name: 'Laptop', createdAt: '2026-11-01T00:00:00.000Z' }, { id: TV, name: 'TV', createdAt: '2026-11-02T00:00:00.000Z' }],
+    manifests: [{ id: LAPTOP, name: 'Laptop', createdAt: '2026-11-01T00:00:00.000Z' }, { id: TV, name: 'TV', createdAt: '2026-11-02T00:00:00.000Z' },
+      { id: PHONE, name: 'Phone', createdAt: '2026-11-03T00:00:00.000Z', filters: { picks: PHONE_PICKS } }],
   }],
 }));
 const { configData } = await import('../../src/config/index.ts');
 const { clearSearchCache, streamsFor } = await import('../../src/addon/index.ts');
 const { updateIndexer } = await import('../../src/config/index.ts');
 const { getIndexerTable } = await import('../../src/indexers/indexerTable.ts');
+const { clearKeptSearches } = await import('../../src/indexers/searchCache.ts');
+const { forgetIndexerState } = await import('../../src/indexers/state.ts');
 const { line } = await import('../../src/indexers/line.ts');
 const { getIndexerStats, resetAllStats } = await import('../../src/statsTracker.ts');
 const { showingOf } = await import('../../src/play/showing.ts');
@@ -33,19 +44,20 @@ const { searchScopeOf } = await import('../../src/config/deviceProfiles.ts');
 const { requestContext } = await import('../../src/requestContext.ts');
 
 const servers: http.Server[] = [];
-/** An indexer that has every film by its name, unless it has `nothing` or is `broken`; `asked` holds each search's film. */
-async function indexer(name: string, more: { backup?: boolean; rateLimits?: object } = {}) {
+/** An indexer that has every film by its name, in `sharpness`, unless it has `nothing`, is `broken` or `refuses` (429); `asked` holds each search's film. */
+async function indexer(name: string, { sharpness = '1080p', ...more }: { backup?: boolean; rateLimits?: object; sharpness?: string } = {}) {
   const size = 8e9 + servers.length * 3e8;
   const asked: string[] = [], waiting: (() => void)[] = [];
-  const its = { name, asked, nothing: false, held: false, broken: false, release() { its.held = false; waiting.splice(0).forEach(go => go()); }, entry: {} as object };
+  const its = { name, asked, nothing: false, held: false, broken: false, refuses: false, release() { its.held = false; waiting.splice(0).forEach(go => go()); }, entry: {} as object };
   const server = http.createServer((req, res) => {
     const q = new URL(req.url ?? '', 'http://x').searchParams;
     const film = /Film (\d+)/.exec(q.get('q') ?? '')?.[1] ?? '?';
     asked.push(film);
-    const item = its.nothing || film === '?' ? '' : `<item><title>Synthetic.Film.${film}.2020.1080p.WEB.H264-${name.toUpperCase()}</title><guid>${name}${film}</guid><link>http://127.0.0.1/${name}/${film}.nzb</link>`
+    const item = its.nothing || film === '?' ? '' : `<item><title>Synthetic.Film.${film}.2020.${sharpness}.WEB.H264-${name.toUpperCase()}</title><guid>${name}${film}</guid><link>http://127.0.0.1/${name}/${film}.nzb</link>`
       + `<pubDate>Mon, 01 Jan 2024 00:00:00 +0000</pubDate><newznab:attr name="size" value="${size}"/></item>`;
     const send = () => res.end(`<?xml version="1.0"?><rss version="2.0" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/"><channel><newznab:response offset="0" total="${item ? 1 : 0}"/>${item}</channel></rss>`);
-    if (its.broken) res.writeHead(500).end();
+    if (its.refuses) res.writeHead(429, { 'Retry-After': '60' }).end();
+    else if (its.broken) res.writeHead(500).end();
     else if (its.held) waiting.push(send); else send();
   });
   servers.push(server);
@@ -186,7 +198,19 @@ test('the user\'s own limit for the day: a list without that indexer is not kept
   await untilListed(film.id, full);
 });
 
-test('a Backup asked early that fails: the list the others answered is kept', async () => {
+test('one search times out and the next is held back by the user\'s own limit: the indexer has not failed', async () => {
+  process.env.SEARCH_TIMEOUT = '1';
+  const slow = await indexer('Slow13', { rateLimits: { searchesPerDay: 1 } });
+  (slow.entry as { caps: object }).caps = { version: 2, movieSearchParams: ['q', 'imdbid'], tvSearchParams: ['q'] };
+  slow.held = true;
+  use(slow);
+  await list(newFilm().id);
+  assert.equal(slow.asked.length, 1, 'the other search was held back');
+  const { failedQueries, queryHistory } = getIndexerStats('Slow13')!;
+  assert.deepEqual([failedQueries, queryHistory.map(q => q.errorMessage)], [0, [undefined]]);
+});
+
+test('a Backup asked early that fails: the list is not kept, though the others answered in the end', async () => {
   const main = await indexer('Main12', limited), spare = await indexer('Spare12', { backup: true });
   spare.broken = true;
   use(main, spare);
@@ -197,8 +221,7 @@ test('a Backup asked early that fails: the list the others answered is kept', as
     done();
     await asking;
     await untilListed(film.id, main);
-    await turns(20);
-    assert.deepEqual(lines().filter(l => /is not saved/.test(l)), []);
+    await until(() => lines().some(l => /The list for .* is not saved/.test(l)), 'the list is not kept');
   });
 });
 
@@ -304,4 +327,76 @@ test('without Rate limits a newer list stops nothing: the older one is finished 
   const before = plain.asked.length;
   assert.ok(from(await list(old.id), plain));
   assert.equal(plain.asked.length, before, 'kept');
+});
+
+/** A main indexer whose Source the phone's Biome does not keep, and a Backup that has one for it. */
+const forThePhone = async (n: number) => {
+  const main = await indexer(`Main${n}`), spare = await indexer(`Spare${n}`, { backup: true, sharpness: '720p' });
+  use(main, spare);
+  const back = () => { spare.refuses = spare.broken = false; forgetIndexerState(spare.name); };
+  return { main, spare, back, film: newFilm() };
+};
+
+for (const how of ['refuses', 'broken'] as const) {
+  test(`no sure Source, and the Backup ${how === 'refuses' ? 'refuses, then rests' : 'fails'}: the list is not kept, and the Backup's Sources are there once it is back`, async () => {
+    const { spare, back, film } = await forThePhone(how === 'refuses' ? 14 : 15);
+    spare[how] = true;
+    for (let i = 0; i < 2; i++) assert.ok(!from(await list(film.id, PHONE), spare));
+    back();
+    assert.ok(from(await list(film.id, PHONE), spare));
+    clearKeptSearches();
+    const asked = spare.asked.length;
+    assert.ok(from(await list(film.id, PHONE), spare));
+    assert.equal(spare.asked.length, asked, 'the list with every answer is kept');
+  });
+
+  test(`a Biome that needs the Backup of a kept list, while it ${how === 'refuses' ? 'refuses' : 'fails'}: the kept list stays, and the Backup is asked again at the next opening`, async () => {
+    const { main, spare, back, film } = await forThePhone(how === 'refuses' ? 16 : 17);
+    assert.ok(from(await list(film.id), main));
+    assert.deepEqual(spare.asked, [], 'not needed');
+    spare[how] = true;
+    assert.ok(!from(await list(film.id, PHONE), spare));
+    assert.ok(spare.asked.length > 0);
+    clearKeptSearches();
+    const asked = main.asked.length;
+    assert.ok(from(await list(film.id), main));
+    back();
+    assert.ok(from(await list(film.id, PHONE), spare));
+    assert.equal(main.asked.length, asked, 'only the Backup is asked');
+    clearKeptSearches();
+    const later = spare.asked.length;
+    assert.ok(from(await list(film.id, PHONE), spare));
+    assert.equal(spare.asked.length, later, 'its answer is kept');
+  });
+}
+
+test('a Backup that rests and was not needed changes nothing: the list is kept', async () => {
+  const { main, spare, film } = await forThePhone(18);
+  spare.refuses = true;
+  await list(newFilm().id, PHONE);
+  const asked = spare.asked.length;
+  assert.ok(asked > 0, 'it refused, and rests');
+  assert.ok(from(await list(film.id), main));
+  clearKeptSearches();
+  const before = main.asked.length;
+  assert.ok(from(await list(film.id), main));
+  assert.deepEqual([main.asked.length, spare.asked.length], [before, asked]);
+});
+
+test('a list that fails before its search was sent is no search under way: the next list stops nothing', async () => {
+  const plain = await indexer('Plain19');
+  use(plain);
+  configData.devDiagnostics = true;
+  const { log, error } = console;
+  let failed = '';
+  console.log = (...args: unknown[]) => { if (/"step":"title_lookup"(?!.*"place")/.test(String(args[0]))) throw new Error('the log is gone'); };
+  console.error = (...args: unknown[]) => { failed += args.join(' '); };
+  try { await list(newFilm().id); } finally { Object.assign(console, { log, error }); }
+  assert.match(failed, /the log is gone/);
+  assert.deepEqual(plain.asked, []);
+  const stop = mock.method(AbortController.prototype, 'abort');
+  await list(newFilm().id);
+  const stopped = stop.mock.calls.filter(c => /nobody waits for this list/.test(String(c.arguments[0])));
+  stop.mock.restore();
+  assert.equal(stopped.length, 0);
 });

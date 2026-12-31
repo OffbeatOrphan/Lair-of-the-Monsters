@@ -336,6 +336,31 @@ try {
       await limitsForm().getByText('Type a whole number of 1 or more, or leave it blank for no limit.').waitFor();
       await field('Searches per day').fill('');
     }
+    // The dialog scrolls to the refused number: what it says, the refusal and the button are all in sight with it.
+    const inSight = async (what, seen) => assert.deepEqual(await seen.evaluate((e) => {
+      const { left, top, bottom } = e.getBoundingClientRect();
+      return [top + 1, bottom - 1].flatMap((y) => {
+        const at = document.elementFromPoint(left + 4, y);
+        return at && (e.contains(at) || at.contains(e)) ? [] : [`${Math.round(y)} of ${Math.round(top)} to ${Math.round(bottom)}: ${at?.outerHTML.slice(0, 80)}`];
+      });
+    }, undefined, { timeout: 5_000 }), [], what);
+    for (const label of ['Burst', 'Requests per minute', 'Downloads before a press']) {
+      const before = await field(label).inputValue();
+      await field(label).fill('2.5');
+      await save();
+      await inSight(label, field(label));
+      for (const said of [/^Type a whole number/, 'Not saved: see the number marked above.']) await inSight(`${label}: ${said}`, limitsForm().getByText(said));
+      await inSight(`${label}: the button`, limitsForm().getByRole('button', { name: 'Save rate limits' }));
+      const under = await limitsForm().locator('> :last-child').evaluate((bar) => bar.closest('[role=dialog]').getBoundingClientRect().bottom - bar.getBoundingClientRect().bottom);
+      assert.ok(Math.abs(under) <= 2, `${label}: ${under} px of the dialog show under the bar`);
+      await field(label).fill(before);
+    }
+    await field('Burst').focus();
+    for (let i = 1; i <= 7; i++) {
+      await page.keyboard.press('Tab');
+      await inSight(`Tab ${i}`, page.locator(':focus'));
+    }
+    assert.equal(await field('Downloads before a press').evaluate((e) => e === document.activeElement), true, 'the last field');
     assert.equal(savedIndexer('Limits indexer').rateLimits, undefined, 'nothing was saved');
   });
 

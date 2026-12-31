@@ -45,6 +45,8 @@ interface Entry {
   inARow?: number;
   /** When its daily limit was last seen to be open again. */
   lastReset?: number;
+  /** When the last rest that an answer took away was over. */
+  restEnded?: number;
 }
 
 /** How an indexer stands, for the pages. */
@@ -92,6 +94,7 @@ const state = statePart<Entry>('cooldowns', saved => (isObject(saved) ? tidy({
   all: restOf(saved.all), search: restOf(saved.search), grab: restOf(saved.grab),
   own: isObject(saved.own) ? { search: ownOf(saved.own.search), grab: ownOf(saved.own.grab) } : undefined,
   keyRefused: timeOf(saved.keyRefused), keyWords: typeof saved.keyWords === 'string' ? saved.keyWords : undefined, inARow: timeOf(saved.inARow), lastReset: timeOf(saved.lastReset),
+  restEnded: timeOf(saved.restEnded),
 }) : undefined));
 
 // --------------------------------------------------------------------------- What an answer says
@@ -201,6 +204,11 @@ function refused(indexer: string, kind: RequestKind, said: Extract<Said, { what:
   if (longer) console.warn(`🧊 ${indexer} rests for ${lasting(until - now)}${said.kindOnly ? `, for ${restKind === 'grab' ? 'downloads' : 'searches'} only` : ''}: ${whyOf(said.cause, restKind)}`);
 }
 
+/** When the last of these rests, which an answer takes away now, was over: `restEnded`. */
+function endOf(entry: Entry, now: number, ...rests: (Rest | undefined)[]): number | undefined {
+  return Math.max(entry.restEnded ?? 0, ...rests.flatMap(r => (r ? [Math.min(r.until, now)] : []))) || undefined;
+}
+
 /** A search or a download was answered: what it was refused before is over. */
 function answeredWell(indexer: string, kind: RestKind, sentAt: number): void {
   const entry = state.get(indexer);
@@ -213,6 +221,7 @@ function answeredWell(indexer: string, kind: RestKind, sentAt: number): void {
     if (own.cause === 'daily') next.lastReset = Date.now();
   }
   if (next.all === entry.all && next[kind] === own) return;
+  next.restEnded = endOf(entry, Date.now(), next.all ? undefined : entry.all, next[kind] ? undefined : own);
   console.log(`🧊 ${indexer} answers again`);
   keep(indexer, next);
 }
@@ -293,6 +302,7 @@ export const cooldown = {
       own: entry.own,
       grab: grab?.cause === 'daily' ? { ...grab, until: Math.min(grab.until, now) } : undefined,
       lastReset: entry.search?.cause === 'daily' ? now : entry.lastReset,
+      restEnded: endOf(entry, now, entry.all, entry.search, grab),
     });
   },
 
@@ -328,8 +338,9 @@ export const cooldown = {
 
   /** When the last rest after a refusal ended or will end (ms): a search that failed before it failed by that refusal. */
   restedUntil(indexer: string): number | undefined {
-    const { all, search, grab } = state.get(indexer) ?? {};
+    const { all, search, grab, restEnded } = state.get(indexer) ?? {};
     const ends = [all, search, grab].flatMap(r => (r ? [r.until] : []));
+    if (restEnded && restEnded <= Date.now()) ends.push(restEnded); // else by a clock since set back
     return ends.length ? Math.max(...ends) : undefined;
   },
 };

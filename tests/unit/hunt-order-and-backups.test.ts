@@ -225,6 +225,22 @@ test('a list from the shared cache offers the backups to its hunt: a second Devi
   assert.equal(backup.asked, asks);
 });
 
+test('a hunt whose every sure Source failed asks a backup that does not answer: another Device profile asks it again', async () => {
+  const { id, r } = film('Silver Causeway');
+  const bad = r('AAAA'), good = r('BBBB');
+  reactorSays.set(bad, DEAD);
+  const main = await makeIndexer('Main', [{ title: bad, size: 20 }]);
+  const backup = await makeIndexer('Backup', [{ title: good, size: 12 }], { backup: true });
+  const entries = await search(id, [main, backup]);
+  await backup.down();
+  assert.equal(await plays(entries[0].url), undefined, 'the failure video');
+  const asked = main.asked;
+  await backup.up();
+  forgetDeadSources();
+  assert.equal(await plays((await listOf(id, TV))[0].url), good);
+  assert.equal(main.asked, asked, 'the list came from the cache');
+});
+
 test('a clicked entry of a list from the shared cache asks the backups too', async () => {
   const { id, r } = film('Amber Crossing');
   const bad = r('AAAA'), good = r('BBBB');
@@ -1317,6 +1333,26 @@ for (const pressed of ['Pulse Hunt', 'a list entry'] as const) {
     assert.equal(main.grabbed.filter(t => t === slow).length, 1);
   });
 }
+
+test('a press lifts the number while a maybe is there from memory: the sure Source that waited is asked for first', async () => {
+  const { id, r, maybe } = film('Patient Lantern');
+  const [gone, ...sure] = Array.from({ length: 4 }, (_, i) => r(`S${i}`)), ready = maybe('READY');
+  const other = await makeIndexer('Other', [{ title: ready, size: 5, by: 'name' }]);
+  assert.equal(await plays(entryOf(await search(id, [other]), ready).url), ready);
+  hunting(3, true);
+  let answer!: (a: PrepareAnswer) => void;
+  for (const title of sure.slice(0, 2)) reactorSays.set(title, new Promise<PrepareAnswer>(resolve => { const before = answer; answer = a => { before?.(a); resolve(a); }; }));
+  const main = await makeIndexer('Main', offer([gone, ...sure]), { grab: title => (title === gone ? 404 : undefined), heldNzbs: [sure[2]] });
+  const from = reactor.prepares.length, entries = await search(id, [main, other]);
+  await until(() => sure.slice(0, 2).every(t => triedSince(from).includes(t)), 'the Ambush checks two');
+  await aMoment();
+  assert.equal(main.grabbed.length, 3);
+  const played = plays(entries[0].url);
+  await until(() => main.grabbed.includes(sure[2]), 'the one that waited is asked for');
+  main.releaseNzbs();
+  assert.equal(await played, ready, 'a Source that is only checked does not hold back one that is ready');
+  answer(DEAD);
+});
 
 test('a list entry of an indexer at its number plays when it is clicked', async () => {
   hunting(3, true);

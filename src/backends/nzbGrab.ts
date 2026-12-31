@@ -188,16 +188,19 @@ export async function walkGrab(nzbUrl: string, title: string, logPrefix = '', in
   const grab = shared;
   grab.waiting++;
   const press = () => grab.pressed.abort();
-  if (asker.what === 'press' || (asker.what === 'ambush' && asker.pressed?.aborted)) press();
-  else if (asker.what === 'ambush') asker.pressed?.addEventListener('abort', press, { once: true });
-  if (!stop) return grab.done;
+  const later = asker.what === 'ambush' ? asker.pressed : undefined; // one signal for all the Ambush's grabs
+  if (asker.what === 'press' || later?.aborted) press();
+  else later?.addEventListener('abort', press, { once: true });
+  const unhook = () => later?.removeEventListener('abort', press);
+  if (!stop) return grab.done.finally(unhook);
   await new Promise<void>((resolve, reject) => {
     const onStop = () => {
+      unhook();
       if (--grab.waiting === 0) { letGo(nzbUrl, grab); grab.cut.abort(); }
       reject(stopped(grab.sent));
     };
     stop.addEventListener('abort', onStop, { once: true });
-    grab.done.then(resolve, reject).finally(() => stop.removeEventListener('abort', onStop));
+    grab.done.then(resolve, reject).finally(() => { unhook(); stop.removeEventListener('abort', onStop); });
   });
 }
 

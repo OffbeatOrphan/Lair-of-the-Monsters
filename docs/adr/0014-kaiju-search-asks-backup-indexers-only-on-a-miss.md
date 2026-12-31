@@ -32,4 +32,6 @@ With Rate limits an indexer's searches can wait for their turn, up to a search's
 
 ## Note, 2026-12-31: an indexer that rests
 
-An indexer in a Cooldown, or whose key was refused, is not asked (#1477). For the backups it counts as one that answered an error: they are asked when the others hold no sure Source the list keeps, and not because it rests. A list that misses an indexer which is no backup is not saved; one with finds that misses only a backup is.
+An indexer in a Cooldown, or whose key was refused, is not asked (#1477). For the backups it counts as one that answered an error: they are asked when the others hold no sure Source the list keeps, and not because it rests. A list that misses an indexer which is no backup is shown, not saved.
+
+A backup that rests or does not answer counts by whether it was needed. When the backups were asked, as there was no sure Source, a list that misses one of them is shown, not saved, whatever else it holds: saved, it would keep a Biome without a playable Source for as long as the list is, though the backup is back. When they were not needed, a resting backup changes nothing and the list is saved. If a Biome then finds no sure Source of its own in that saved list, or every sure Source of a hunt failed, and a backup asked for it does not answer, the saved list stays as it was and the ask is not used up: the next list that needs the backups asks them again. The cost is one more ask of a backup that failed, at each opening that needs it; one that rests gets no request.

@@ -1,6 +1,6 @@
 // Search error caching: a list that misses an indexer (it failed, timed out or rests) is shown but not
 // saved in the search cache, so the next request searches again and has that indexer's Sources once it is back.
-// A list every indexer answered stays cached, an empty one too, and so does one with finds that misses only a backup (`othersAnswered`).
+// A list every indexer answered stays cached, an empty one too, and so does one that misses a backup it did not need (list-line.test.ts).
 // Run: node --import tsx --test --test-force-exit tests/unit/search-error-cache.test.ts
 import { test, after, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -619,7 +619,7 @@ test('kaijuSearch reports allAnswered accurately across main, late, and deferred
   beta.setMode('http-500');
   deferred = await quiet(() => answer.askBackups!());
   assert.equal(deferred.allAnswered, false, 'deferred backup answer reports false when backup errored');
-  assert.equal(deferred.othersAnswered, true, 'only a backup is missing: a list with finds is saved');
+  assert.equal(deferred.othersAnswered, true, 'only a backup is missing');
 
   // Multi-primary deferred askBackups: one primary finds sure, another primary errors (firstAnswered === false),
   // backup answers cleanly -> deferred askBackups still reports allAnswered === false.
