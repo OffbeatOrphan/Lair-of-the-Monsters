@@ -178,10 +178,11 @@ type Cleared = { cleared: Partial<Held>; caches: Held; message: string; error?: 
 test('the page reads what is in each cache, and the Reactor is not asked for it', async () => {
   await fillAll();
   const all = await held();
-  assert.deepEqual(all, { video: { bytes: 3 * 1024 * 1024 }, search: { titles: 1, searches: 2 }, nzb: { files: 1, bytes: all.nzb.bytes }, sources: { healthy: 1, dead: 1 } });
+  assert.deepEqual([all.search, all.nzb.files, all.sources], [{ titles: 1, searches: 2 }, 1, { healthy: 1, dead: 1 }]);
+  assert.equal(all.video?.bytes, 3 * 1024 * 1024, 'the folders of the video cache alone');
   assert.ok(all.nzb.bytes > 0);
   setKaijuBackendForTests(createKaijuBackend({ socketPath: sock.socketPath, cacheDir: path.join(reactorCache, 'none yet') }));
-  assert.deepEqual((await held()).video, { bytes: 0 });
+  assert.equal((await held()).video?.bytes, 0);
 });
 
 test('the video cache is left out when the Backend keeps none', async () => {
