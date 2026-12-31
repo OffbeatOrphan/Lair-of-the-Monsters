@@ -612,12 +612,12 @@ test('kaijuSearch reports allAnswered accurately across main, late, and deferred
   answer = await quiet(() => kaijuSearch(ctx2, listRuleOf(ctx2)));
   assert.equal(answer.backup?.backup, 'not needed');
   assert.ok(answer.askBackups, 'askBackups is offered when primary found a sure release');
-  let deferred = await quiet(() => answer.askBackups!());
+  let deferred = await quiet(() => answer.askBackups!(listRuleOf(ctx2)));
   assert.equal(deferred.allAnswered, true, 'deferred backup answer reports true when primary and backup answered');
 
   clearKeptSearches();
   beta.setMode('http-500');
-  deferred = await quiet(() => answer.askBackups!());
+  deferred = await quiet(() => answer.askBackups!(listRuleOf(ctx2)));
   assert.equal(deferred.allAnswered, false, 'deferred backup answer reports false when backup errored');
   assert.equal(deferred.othersAnswered, true, 'only a backup is missing');
 
@@ -631,7 +631,7 @@ test('kaijuSearch reports allAnswered accurately across main, late, and deferred
   answer = await quiet(() => kaijuSearch(ctx2, listRuleOf(ctx2)));
   assert.equal(answer.backup?.backup, 'not needed');
   assert.ok(answer.askBackups, 'askBackups is offered when one primary found a sure release');
-  deferred = await quiet(() => answer.askBackups!());
+  deferred = await quiet(() => answer.askBackups!(listRuleOf(ctx2)));
   assert.equal(deferred.allAnswered, false, 'deferred backup answer keeps firstAnswered === false even when backup succeeds');
   assert.equal(deferred.othersAnswered, false, 'an indexer that is no backup is missing: the list is not saved');
 });
