@@ -375,7 +375,8 @@ export const cooldown = {
     if (entry?.keyRefused) keep(indexer, { ...entry, keyRefused: undefined, keyWords: undefined });
   },
 
-  /** How the indexer stands now: a refused key first, then what keeps it resting the longest. */
+  /** How the indexer stands now: a refused key first, then what keeps it resting the longest. When searches and downloads
+   *  both rest, the kind that is back first: then it says how long the other still takes. */
   standing(indexer: string): Standing {
     const now = Date.now();
     const entry = rebased(indexer, now);
@@ -390,9 +391,12 @@ export const cooldown = {
         ...(own && now < own.until ? [{ only, why: own.why, until: own.until, own: true as const }] : []),
       ];
     });
-    const [top] = rests.sort((a, b) => (b.until ?? 0) - (a.until ?? 0));
-    if (!top) return { is: 'open', ...last };
-    const both = rests.some(r => r.only === 'search') && rests.some(r => r.only === 'grab');
+    const [longest] = rests.sort((a, b) => (b.until ?? 0) - (a.until ?? 0));
+    if (!longest) return { is: 'open', ...last };
+    const other = rests.find(r => r.only !== longest.only);
+    // One whose time is over is let through to try, so it does not rest beside the one that still does.
+    const both = other !== undefined && (other.until !== undefined || longest.until === undefined);
+    const top = both && other.until ? other : longest;
     const allOwn = rests.every(r => r.own);
     return {
       is: 'resting',

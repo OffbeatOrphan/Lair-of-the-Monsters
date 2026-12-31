@@ -47,6 +47,15 @@ export const grabTimes = {
   againMs: 10_000,
 };
 
+export interface GrabNzbOptions {
+  budgetMs?: number;
+  logPrefix?: string;
+  indexerName?: string;
+  stop?: AbortSignal;
+  asker?: RequestFor;
+  onSent?: () => void;
+}
+
 /**
  * NZB grab shared by every Backend: cached copy or indexer download,
  * content validation and grab tracking. Returns the
@@ -60,15 +69,6 @@ export const grabTimes = {
  * `asker`: what it is downloaded for. `onSent`: told as the indexer is asked.
  * Backends don't call it: they go through grabSourceNzb (src/backends/sourceNzb.ts).
  */
-export interface GrabNzbOptions {
-  budgetMs?: number;
-  logPrefix?: string;
-  indexerName?: string;
-  stop?: AbortSignal;
-  asker?: RequestFor;
-  onSent?: () => void;
-}
-
 export async function grabNzb(
   nzbUrl: string,
   title: string,

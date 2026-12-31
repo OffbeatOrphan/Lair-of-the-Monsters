@@ -4,14 +4,14 @@
  */
 import fs from 'node:fs';
 
-const READ_FLAGS = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0);
+const NO_LINK_NO_WAIT = (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0);
 
 const notRegular = () => Object.assign(new Error('not a regular file'), { code: 'EINVAL' });
 const tooLarge = (maxBytes: number) => Object.assign(new Error(`larger than ${maxBytes} bytes`), { code: 'EFBIG' });
 
 /** Reads a regular file synchronously without following symlinks and up to `maxBytes`. */
 export function readBoundedSync(filePath: string, maxBytes: number): Buffer {
-  const fd = fs.openSync(filePath, READ_FLAGS);
+  const fd = fs.openSync(filePath, fs.constants.O_RDONLY | NO_LINK_NO_WAIT);
   try {
     const stat = fs.fstatSync(fd);
     if (!stat.isFile()) throw notRegular();
@@ -35,7 +35,7 @@ export function readBoundedSync(filePath: string, maxBytes: number): Buffer {
 
 /** Reads a regular file asynchronously without following symlinks and up to `maxBytes`. */
 export async function readBoundedAsync(filePath: string, maxBytes: number): Promise<Buffer> {
-  const handle = await fs.promises.open(filePath, READ_FLAGS);
+  const handle = await fs.promises.open(filePath, fs.constants.O_RDONLY | NO_LINK_NO_WAIT);
   try {
     const stat = await handle.stat();
     if (!stat.isFile()) throw notRegular();

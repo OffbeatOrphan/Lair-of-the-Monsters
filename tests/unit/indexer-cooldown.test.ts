@@ -383,9 +383,14 @@ test('when both downloads and searches rest, standing omits only and own (when a
   if (s.is === 'resting') {
     assert.equal(s.only, undefined, 'both kinds rest, so not labeled Downloads only');
     assert.equal(s.own, undefined, 'Try now stays available for the search refusal');
-    assert.equal(s.until, Date.now() + 20 * HOUR);
+    assert.equal(s.until, Date.now() + HOUR, 'the time until searches are back, not until downloads are');
+    assert.equal(s.why, 'Its daily limit for searches is reached');
   }
   assert.equal(cooldown.searchRestUntil('Rests'), Date.now() + HOUR);
+  pass(HOUR + SECOND);
+  const later = cooldown.standing('Rests');
+  assert.equal(later.is === 'resting' && later.only, 'grab', 'searches are let through again: only the downloads rest');
+  assert.equal(later.is === 'resting' && later.until, Date.now() + 19 * HOUR - SECOND);
 });
 
 test('non-Newznab HTML and XML error bodies expose visible body text for Retry in N and daily-limit detection', async () => {
