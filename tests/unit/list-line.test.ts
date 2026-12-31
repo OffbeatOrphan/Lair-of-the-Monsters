@@ -23,6 +23,8 @@ fs.writeFileSync(path.join(redirected.tmpDir, 'users.json'), JSON.stringify({
 }));
 const { configData } = await import('../../src/config/index.ts');
 const { clearSearchCache, streamsFor } = await import('../../src/addon/index.ts');
+const { updateIndexer } = await import('../../src/config/index.ts');
+const { getIndexerTable } = await import('../../src/indexers/indexerTable.ts');
 const { line } = await import('../../src/indexers/line.ts');
 const { getIndexerStats, resetAllStats } = await import('../../src/statsTracker.ts');
 const { showingOf } = await import('../../src/play/showing.ts');
@@ -31,11 +33,11 @@ const { searchScopeOf } = await import('../../src/config/deviceProfiles.ts');
 const { requestContext } = await import('../../src/requestContext.ts');
 
 const servers: http.Server[] = [];
-/** An indexer that has every film by its name, unless it has `nothing`; `asked` holds each search's film. */
+/** An indexer that has every film by its name, unless it has `nothing` or is `broken`; `asked` holds each search's film. */
 async function indexer(name: string, more: { backup?: boolean; rateLimits?: object } = {}) {
   const size = 8e9 + servers.length * 3e8;
   const asked: string[] = [], waiting: (() => void)[] = [];
-  const its = { name, asked, nothing: false, held: false, release() { its.held = false; waiting.splice(0).forEach(go => go()); }, entry: {} as object };
+  const its = { name, asked, nothing: false, held: false, broken: false, release() { its.held = false; waiting.splice(0).forEach(go => go()); }, entry: {} as object };
   const server = http.createServer((req, res) => {
     const q = new URL(req.url ?? '', 'http://x').searchParams;
     const film = /Film (\d+)/.exec(q.get('q') ?? '')?.[1] ?? '?';
@@ -43,7 +45,8 @@ async function indexer(name: string, more: { backup?: boolean; rateLimits?: obje
     const item = its.nothing || film === '?' ? '' : `<item><title>Synthetic.Film.${film}.2020.1080p.WEB.H264-${name.toUpperCase()}</title><guid>${name}${film}</guid><link>http://127.0.0.1/${name}/${film}.nzb</link>`
       + `<pubDate>Mon, 01 Jan 2024 00:00:00 +0000</pubDate><newznab:attr name="size" value="${size}"/></item>`;
     const send = () => res.end(`<?xml version="1.0"?><rss version="2.0" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/"><channel><newznab:response offset="0" total="${item ? 1 : 0}"/>${item}</channel></rss>`);
-    if (its.held) waiting.push(send); else send();
+    if (its.broken) res.writeHead(500).end();
+    else if (its.held) waiting.push(send); else send();
   });
   servers.push(server);
   await new Promise<void>(r => server.listen(0, '127.0.0.1', () => r()));
@@ -159,6 +162,44 @@ test('a search that gets no turn in time: the list is shown without it and not k
   await list(film.id);
   await until(() => slow.asked.length > 0, 'the next opening asks again');
   await untilListed(film.id, slow);
+});
+
+test('the user\'s own limit for the day: a list without that indexer is not kept, it has not failed, and a raised number brings it back', async () => {
+  const fast = await indexer('Fast11'), full = await indexer('Full11', { rateLimits: { searchesPerDay: 1 } });
+  use(fast, full);
+  (await fill(full))();
+  const film = newFilm();
+  await logged(async lines => {
+    const streams = await list(film.id);
+    assert.deepEqual([from(streams, fast), from(streams, full)], [true, false]);
+    await until(() => lines().some(l => /The list for .* is not saved/.test(l)), 'the list is not kept');
+  });
+  assert.deepEqual(full.asked, []);
+  assert.equal(getIndexerStats('Full11'), null, 'no search of it in the statistics');
+  const table = await getIndexerTable({ withLookups: false }), { state } = table.indexers.find(i => i.name === 'Full11')!;
+  assert.equal(state.tone, 'warn');
+  assert.equal(state.message, 'Your own limit of 1 search per day is reached');
+  assert.deepEqual([state.resting?.only, state.resting?.own], ['search', true]);
+  assert.deepEqual(full.asked, [], 'the page does not ask it either');
+  updateIndexer('Full11', { rateLimits: { searchesPerDay: 50 } });
+  await list(film.id);
+  await untilListed(film.id, full);
+});
+
+test('a Backup asked early that fails: the list the others answered is kept', async () => {
+  const main = await indexer('Main12', limited), spare = await indexer('Spare12', { backup: true });
+  spare.broken = true;
+  use(main, spare);
+  const film = newFilm(), done = await fill(main);
+  await logged(async lines => {
+    const asking = list(film.id);
+    await until(() => spare.asked.length > 0, 'the Backup is asked');
+    done();
+    await asking;
+    await untilListed(film.id, main);
+    await turns(20);
+    assert.deepEqual(lines().filter(l => /is not saved/.test(l)), []);
+  });
 });
 
 test('what a search waited in line is not taken for the indexer\'s own time', async t => {

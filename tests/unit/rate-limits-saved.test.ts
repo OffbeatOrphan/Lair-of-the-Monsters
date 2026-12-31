@@ -97,6 +97,22 @@ test('a number that can\'t be used is refused in words, and nothing is saved', {
   } finally { await server.stop(); }
 });
 
+test('the user\'s own limit for the day: Resting without Try now until the number is raised', { timeout: 90_000 }, async (t) => {
+  const row = async (server: Awaited<ReturnType<typeof start>>) => (await server.api('GET', '/api/indexers/table')).indexers[0];
+  const server = await start(t.signal, settings({ rateLimits: { searchesPerDay: 1 } }));
+  try {
+    // A new key's test search counts as a search of the day.
+    await server.api('POST', '/api/indexers/Mine/update', { url: `${url}/api`, apiKey: 'synthetic-new-key' });
+    const { state } = await row(server);
+    assert.deepEqual([state.tone, state.message, state.resting.only, state.resting.own], ['warn', 'Your own limit of 1 search per day is reached', 'search', true]);
+    const before = asked.length;
+    assert.equal((await server.call('POST', '/api/indexers/Mine/try')).status, 409);
+    assert.equal(asked.length, before, 'Try now asks nothing');
+    await server.api('POST', LIMITS, { rateLimits: { searchesPerDay: 2 } });
+    assert.equal((await row(server)).state.tone, 'ok');
+  } finally { await server.stop(); }
+});
+
 test('limits written by hand that can\'t be used count as not there', () => {
   assert.deepEqual(rateLimitsOf({ burst: 5, maxConcurrent: 'two', searchesOnly: 'yes', searchesPerDay: 40, somethingElse: 1 }), { searchesPerDay: 40 });
   for (const odd of [undefined, null, 'none', [1], 5]) assert.deepEqual(rateLimitsOf(odd), {});

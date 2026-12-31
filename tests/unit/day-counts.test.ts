@@ -186,3 +186,15 @@ test('a clock set back, a damaged entry: never a rest longer than a day', async 
     assert.equal(dayCounts.full(name, 'grab'), undefined, JSON.stringify(bad));
   }
 });
+
+// Last in this file: the module that starts again here takes the counts over from the one the other tests use.
+test('a number changed in the settings file while the app was stopped holds from the start', async () => {
+  limit({ grabsPerDay: 1 });
+  await ask('grab');
+  assert.equal(cooldown.standing(name).is, 'resting');
+  limit({ grabsPerDay: 5 });
+  rereadIndexerState();
+  const again = '../../src/indexers/dayCounts.ts?again';
+  await import(again);
+  assert.equal(cooldown.standing(name).is, 'open');
+});
