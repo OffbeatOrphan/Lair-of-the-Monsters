@@ -25,7 +25,7 @@ import { clearRegenerationGroups, addToRegenerationGroup, clearTimeoutEntries, h
 import { sessionKeyOf, type PlayContext } from '../play/playContext.js';
 import { resolveTitle, resolveNamedAnime, LOOKUP_LIMIT_MS, type ResolvedTitleInfo } from './titleResolver.js';
 import { within } from '../lookups/nameLookup.js';
-import { kaijuSearch, backupFields, type BackupFields, type KaijuAnswer, type SearchContext } from './searchOrchestrator.js';
+import { kaijuSearch, backupFields, type BackupFields, type KaijuListAnswer, type SearchContext } from './searchOrchestrator.js';
 import { listRuleForTitle, titleFactsOf, type ListRule, type TitleFacts, type TitleRule } from './listRule.js';
 import { waysOf } from './kaijuSearch.js';
 import { buildStreams, neverPlaysEntry } from './streamBuilder.js';
@@ -472,20 +472,17 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
       cache.del(cacheKey);
       console.log(`⏱️  Title lookup: a late answer came for ${type} ${id}; its list is searched again when asked`);
     });
-    // Save what Kaiju Search found with the title's facts (a hit runs the list's whole order again).
-    const cacheList = (found: Releases, { allAnswered, unasked }: Pick<KaijuAnswer, 'allAnswered' | 'unasked'>) => {
+    // Save what Kaiju Search found with the title's facts (a hit runs the list's whole order again). A list that misses an
+    // indexer which is no backup (it failed, or rests), or one whose search was never sent, is not saved: the next request
+    // searches again, and finds that indexer's Sources once it is back. Nor is an empty one that misses a backup. One that
+    // goes out while a search is still out is saved until the whole answer says which it is.
+    const cacheList = (found: Releases, { allAnswered, othersAnswered, unasked, late }: Pick<KaijuListAnswer, 'allAnswered' | 'othersAnswered' | 'unasked' | 'late'>) => {
       if (lateFactsIn) return;
-      if (unasked) {
-        // A search never got its turn: the list lacks an indexer that is there, so the next opening asks again.
-        cache.del(cacheKey);
-        console.log(`⏭️  Skipping cache write for ${type} ${imdbId}: a search was not sent, as it waited in an indexer's line`);
-        return;
-      }
-      const skipEmptyCache = found.length === 0 && !allAnswered;
-      if (!skipEmptyCache) {
+      if (!unasked && (found.length > 0 ? late || othersAnswered : allAnswered)) {
         cache.set<SavedSearch>(cacheKey, { found, facts }, keepS);
       } else {
-        console.log(`⏭️  Skipping cache write — 0 results for ${type} ${imdbId} (an indexer did not answer)`);
+        cache.del(cacheKey);
+        console.log(`⏭️  The list for ${type} ${imdbId} is not saved: ${unasked ? "a search was not sent, as it waited in an indexer's line" : 'an indexer did not answer'}`);
       }
     };
 
@@ -534,6 +531,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
         console.log(`⏩ Late answer for ${type} ${imdbId}: ${late.indexer.length} indexer Release(s), the list had ${answer.indexer.length}`);
         return late.indexer;
       }).catch(err => {
+        cache.del(cacheKey); // what was saved of it misses an answer
         console.error('❌ Late indexer answer failed:', err);
         return undefined;
       }).finally(() => { if (pendingLate.get(cacheKey) === pending) pendingLate.delete(cacheKey); });

@@ -1,8 +1,9 @@
 // The Indexers page's table: failing first, each indexer with its state in words, today's use of
 // its limits as the indexer reports it, what Kaiju Search asks it by, an on/off switch that saves at once and says
-// Saved, a Backup switch (asked only when the others find nothing sure), and Edit / Remove. A failing indexer's row adds its message and "Update API key". Removing leaves a row saying
+// Saved, a Backup switch (asked only when the others find nothing sure), and Edit / Remove. A failing indexer's row adds its message and "Update API key";
+// one that refused its key Retry too; one that rests says why and for how long, with Try now. Removing leaves a row saying
 // "Removed <name>." with Undo in its place, never an "Are you sure?" box.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Switch } from '@base-ui/react/switch';
 import { Meter } from '@base-ui/react/meter';
 import { CircleCheck, CircleX, LoaderCircle } from 'lucide-react';
@@ -23,6 +24,17 @@ export function ago(iso: string | undefined, now: number): string {
   const m = Math.round(s / 60);
   return m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`;
 }
+
+/** How long a rest lasts yet, in words. */
+export function left(until: string, now: number): string {
+  const m = Math.ceil((Date.parse(until) - now) / 60_000);
+  if (m <= 1) return 'Under a minute left';
+  if (m < 120) return `${m} min left`;
+  const h = Math.round(m / 60);
+  return h < 48 ? `${h} h left` : `${Math.round(h / 24)} days left`;
+}
+
+const clock = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 function Meterline({ label, used, max }: { label: string; used?: number; max?: number }) {
   if (used === undefined) return null;
@@ -52,11 +64,20 @@ function Meterline({ label, used, max }: { label: string; used?: number; max?: n
 function UsedToday({ ix }: { ix: IndexerRow }) {
   if (!ix.enabled) return <span className={muted}>None</span>;
   const u: Usage | undefined = ix.usage;
-  if (!u || (u.searches === undefined && u.downloads === undefined)) return <span className={muted}>Not reported</span>;
+  const reset = ix.lastReset && <span className={muted}>Last reset observed {clock.format(Date.parse(ix.lastReset))}</span>;
+  if (!u || (u.searches === undefined && u.downloads === undefined)) {
+    return (
+      <>
+        <span className={muted}>Not reported</span>
+        {reset}
+      </>
+    );
+  }
   return (
     <>
       <Meterline label="Downloads" used={u.downloads} max={u.downloadsMax} />
       <Meterline label="Searches" used={u.searches} max={u.searchesMax} />
+      {reset}
     </>
   );
 }
@@ -151,8 +172,47 @@ function BackupSwitch({ ix, onBackup }: { ix: IndexerRow; onBackup: (on: boolean
   );
 }
 
+type Tried = { phase: 'idle' } | { phase: 'busy' } | { phase: 'done'; ok: boolean; text: string };
+
+/** Under a row that rests or whose key was refused: why, in a sentence, and its button, Try now or Retry. What the test
+ *  search found stays after the row is open again. */
+function HeldBack({ ix, tried, onTry, onEdit }: { ix: IndexerRow; tried: Tried; onTry: () => void; onEdit: () => void }) {
+  const { resting, keyRefused, message } = ix.state;
+  if (!resting && !keyRefused && tried.phase === 'idle') return null;
+  const why = keyRefused ? `${message.replace(/[.!?]+$/, '')}. It is not asked again until you save a new key or click Retry.`
+    : resting?.own ? `${message}. You can change it in Edit, under Rate limits.`
+    : resting && !resting.until ? `${message}. The next ${resting.only === 'grab' ? 'download' : 'search'} shows whether it is open again.`
+    : `${message}.`;
+  return (
+    <div className="col-span-full flex flex-col gap-2">
+      {(resting || keyRefused) && (
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <p className={cn('m-0 min-w-0 break-words', keyRefused ? 'font-medium text-danger' : 'text-text-muted')}>{why}</p>
+          <span className="flex shrink-0 flex-wrap gap-2">
+            {keyRefused && (
+              <Button kind="primary" onClick={onEdit}>
+                Update API key<span className="sr-only"> of {ix.name}</span>
+              </Button>
+            )}
+            {!resting?.own && (
+              <Button kind="secondary" onClick={onTry} disabled={tried.phase === 'busy'}>
+                {keyRefused ? 'Retry' : 'Try now'}
+                <span className="sr-only"> {ix.name}</span>
+              </Button>
+            )}
+          </span>
+        </div>
+      )}
+      <div role="status" aria-live="polite" className="empty:hidden">
+        {tried.phase === 'busy' && <StateLine tone="checking">Sending a test search…</StateLine>}
+        {tried.phase === 'done' && <StateLine tone={tried.ok ? 'ok' : 'danger'}>{tried.text}</StateLine>}
+      </div>
+    </div>
+  );
+}
+
 export function IndexerItem({
-  ix, now, onSwitch, onBackup, onEdit, onRemove,
+  ix, now, onSwitch, onBackup, onTry, onEdit, onRemove,
 }: {
   ix: IndexerRow;
   now: number;
@@ -160,22 +220,35 @@ export function IndexerItem({
   onSwitch: (on: boolean) => Promise<string | null>;
   /** Saves the Backup switch; resolves as onSwitch does. */
   onBackup: (on: boolean) => Promise<string | null>;
+  /** Sends one test search; resolves with what came of it, once the table was read again. */
+  onTry: () => Promise<{ ok: boolean; message: string }>;
   onEdit: () => void;
   onRemove: () => void;
 }) {
   const [saving, setSaving] = useState<Saving>({ phase: 'idle' });
+  const [tried, setTried] = useState<Tried>({ phase: 'idle' });
+  const heading = useRef<HTMLHeadingElement>(null);
+  const { resting, keyRefused } = ix.state;
   const failing = ix.state.tone === 'danger';
+  const tryIt = async () => {
+    setTried({ phase: 'busy' });
+    const r = await onTry();
+    setTried({ phase: 'done', ok: r.ok, text: r.message });
+    // The button goes when the indexer is open again.
+    if (r.ok) heading.current?.focus();
+  };
   const save = async (on: boolean) => {
     setSaving({ phase: 'busy' });
     const why = await onSwitch(on);
     setSaving(why ? { phase: 'failed', why } : { phase: 'saved' });
   };
-  const words = !ix.enabled ? 'Off' : failing ? 'Failing' : ix.state.message;
+  const words = !ix.enabled ? 'Off' : keyRefused ? 'Key refused' : failing ? 'Failing' : resting ? 'Resting' : ix.state.message;
   return (
     // On the light danger-soft the usual control edge is only 2.88:1, so this row's controls take a darker one.
     <li className={cn(rowGrid, failing && 'bg-danger-soft not-dark:[--border-strong:var(--text-muted)]')}>
       <div className="min-w-0">
         <h3
+          ref={heading}
           tabIndex={-1}
           data-search-target={`indexer-${ix.name}`}
           className={cn('m-0 text-[14px] leading-5 font-semibold break-words outline-none', !ix.enabled && 'text-text-muted')}
@@ -201,7 +274,9 @@ export function IndexerItem({
       </div>
       <div className="col-span-2 flex flex-col gap-0.5 md:col-span-1">
         <StateLine tone={ix.enabled ? ix.state.tone : 'off'}>{words}</StateLine>
-        <span className={muted}>{ix.enabled ? ago(ix.state.checkedAt, now) : 'Search skips it'}</span>
+        {resting?.only && <span className={muted}>{resting.only === 'grab' ? 'Downloads only' : 'Searches only'}</span>}
+        {resting ? resting.until && <span className={muted}>{left(resting.until, now)}</span>
+          : <span className={muted}>{!ix.enabled ? 'Search skips it' : keyRefused ? 'Not asked' : ago(ix.state.checkedAt, now)}</span>}
       </div>
       <div className="col-span-2 flex flex-col gap-2 md:col-span-1">
         <UsedToday ix={ix} />
@@ -214,7 +289,8 @@ export function IndexerItem({
           Not saved: {saving.why}
         </p>
       )}
-      {failing && ix.enabled && (
+      {ix.enabled && <HeldBack ix={ix} tried={tried} onTry={() => void tryIt()} onEdit={onEdit} />}
+      {failing && !keyRefused && ix.enabled && (
         <div className="col-span-full flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <p className="m-0 font-medium break-words text-danger">{/[.!?]$/.test(ix.state.message) ? ix.state.message : `${ix.state.message}.`}</p>
           <Button kind="primary" onClick={onEdit} className="self-start md:self-auto">

@@ -11,6 +11,7 @@ import { UsenetIndexer, NZBSearchResult, DEFAULT_INDEXER_TIMEOUT_SECONDS } from 
 import { config } from '../config/index.js';
 import { SEARCH_SWITCHES } from '../config/searchSwitches.js';
 import { indexerLimitWords } from '../indexerFetch.js';
+import { IndexerNotAskedError } from '../indexers/door.js';
 import { NoTurnError } from '../indexers/line.js';
 import { StillOut, type InLine, type ListSearch } from '../indexers/listSearch.js';
 import { askSearchPage } from '../indexers/searchPage.js';
@@ -63,6 +64,8 @@ export class UsenetSearcher {
   private unsent = false;
   /** Its searches still out. */
   private readonly out = new StillOut();
+  /** Why the first request the indexer was not asked (it rests, or refused the key) was held back. */
+  private heldBack: string | undefined;
 
   /** `list`: the list its requests are for; without one they are a settings page's. `half`: the searches still out of the
    *  indexers it is asked beside. */
@@ -122,11 +125,23 @@ export class UsenetSearcher {
    * read (these errors were once swallowed as "no results").
    */
   failure(): string | undefined {
-    return this.answered === 0 ? this.firstFailure : undefined;
+    return this.answered === 0 ? this.firstFailure ?? this.heldBack : undefined;
   }
 
-  private noteFailure(error: any): void {
+  /** The indexer was asked nothing, as it rests or refused the key: no search of it, failed or not. */
+  notAsked(): boolean {
+    return this.answered === 0 && !this.timedOut && this.firstFailure === undefined && this.heldBack !== undefined;
+  }
+
+  /** Keeps why a request failed; true when it was never sent, which is no error to log. */
+  private noteFailure(error: any): boolean {
+    if (error instanceof IndexerNotAskedError) {
+      if (this.heldBack === undefined) slog(`🧊 ${error.message}`);
+      this.heldBack ??= error.message;
+      return true;
+    }
     this.firstFailure ??= failureWords(error);
+    return false;
   }
 
   /** One page of a search. The day's use the indexer reports in it is kept for the Indexers page, unless the page was
@@ -219,8 +234,7 @@ export class UsenetSearcher {
       const missed = this.missedAnswer(error);
       if (missed) {
         slog(`⏱️  ${this.indexer.name} ${missed}`);
-      } else {
-        this.noteFailure(error);
+      } else if (!this.noteFailure(error)) {
         console.error(`❌ Search error for ${this.indexer.name}:`);
         if (error.response) {
           console.error(`   Status: ${error.response.status}`);
@@ -287,8 +301,7 @@ export class UsenetSearcher {
       const missed = this.missedAnswer(error);
       if (missed) {
         slog(`⏱️  ${this.indexer.name} ${missed}`);
-      } else {
-        this.noteFailure(error);
+      } else if (!this.noteFailure(error)) {
         console.error(`❌ Movie search error for ${this.indexer.name}:`);
         if (error.response) {
           console.error(`   Status: ${error.response.status}`);
@@ -584,8 +597,7 @@ export class UsenetSearcher {
       const missed = this.missedAnswer(error);
       if (missed) {
         slog(`⏱️  ${this.indexer.name} ${missed}`);
-      } else {
-        this.noteFailure(error);
+      } else if (!this.noteFailure(error)) {
         console.error(`❌ TV search error for ${this.indexer.name}:`);
         if (error.response) {
           console.error(`   Status: ${error.response.status}`);

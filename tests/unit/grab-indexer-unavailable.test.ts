@@ -5,7 +5,7 @@
 // error payload with Newznab code 300, no such item) is a Source failure.
 // Run: npm run test:unit
 import './own-config.ts';
-import { test, after } from 'node:test';
+import { test, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import express from 'express';
@@ -15,7 +15,7 @@ import { createIndexerRoutes } from '../../src/routes/indexers.ts';
 import { isIndexerUnavailableMessage, pruneIndexerUnavailableMarks } from '../../src/play/utils.ts';
 import { captureLogs } from './capture-logs.ts';
 import { isSourceFailure } from '../../src/backends/types.ts';
-import { savedAsLocal } from './local-indexers.ts';
+import { noneRests, savedAsLocal } from './local-indexers.ts';
 savedAsLocal('FakeIndexer'); // the stand-in indexers here are on loopback: indexers added at a local address
 
 const VALID_NZB = `<?xml version="1.0"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><file subject="&quot;a.mkv&quot;"><segments><segment bytes="1" number="1">a@fake</segment></segments></file></nzb>`;
@@ -39,6 +39,7 @@ const indexer = http.createServer((req, res) => {
 await new Promise<void>(r => indexer.listen(0, '127.0.0.1', () => r()));
 const base = `http://127.0.0.1:${(indexer.address() as { port: number }).port}`;
 after(() => indexer.close());
+beforeEach(noneRests);
 
 async function postAddIndexer(url: string): Promise<{ status: number; json: { ok: boolean; message: string } }> {
   const app = express();

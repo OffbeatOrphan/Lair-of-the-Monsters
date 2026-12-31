@@ -7,13 +7,16 @@
  * daily limit's 60 minutes one real request is let through: refused, another 60; answered, open. One that refuses the key
  * is not asked until a new key is saved or a test search passes. Nothing is asked here by itself.
  *
- * Kept in indexer-state.json (state.ts), with no word of the indexer's, as those can repeat a key. The user's own daily
+ * Kept in indexer-state.json (state.ts), of the indexer's own words only why it refused the key, with every saved key taken
+ * out. The user's own daily
  * limits rest here too (`rest`): they are no refusal, and no answer ends them.
  */
+import { withoutSavedSecrets } from '../config/savedSecrets.js';
 import { configData } from '../config/schema.js';
 import { formsOf } from '../utils/appLog.js';
 import type { RequestKind } from './door.js';
-import { isSuccess, wordsOf, type IndexerReply } from './reply.js';
+import { rateLimitsOf } from './rateLimits.js';
+import { isSuccess, unescapeXml, wordsOf, type IndexerReply } from './reply.js';
 import { statePart } from './state.js';
 
 /** `why`, in words, is the failure the caller gets when the request may not go. */
@@ -35,8 +38,9 @@ interface Entry {
   search?: Rest;
   grab?: Rest;
   own?: { search?: OwnRest; grab?: OwnRest };
-  /** When it refused the key. */
+  /** When it refused the key, and why in its own words, when it said. */
   keyRefused?: number;
+  keyWords?: string;
   /** Refusals that named no time, since the last good answer. */
   inARow?: number;
   /** When its daily limit was last seen to be open again. */
@@ -46,7 +50,7 @@ interface Entry {
 /** How an indexer stands, for the pages. */
 export type Standing = { lastReset?: number } & (
   | { is: 'open' }
-  | { is: 'key refused' }
+  | { is: 'key refused'; words?: string }
   /** `until` absent: the time is over, and the next real request of that kind shows whether it is open. */
   | { is: 'resting'; why: string; only?: RestKind; until?: number; own?: true });
 
@@ -56,6 +60,8 @@ const DAILY_MS = 60 * MINUTE;
 const STEPS_MIN = [1, 5, 15, 30];
 /** The longest rest, so that a senseless number leaves no indexer unasked for years. */
 const LONGEST_MS = 31 * DAY;
+/** The most of its words about a refused key that is kept. */
+const KEY_WORDS_MAX = 160;
 
 const isObject = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const timeOf = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 && v < 8e15 ? v : undefined);
@@ -64,14 +70,16 @@ function restOf(v: unknown): Rest | undefined {
   if (!isObject(v)) return undefined;
   const since = timeOf(v.since), until = timeOf(v.until), cause = v.cause as Cause;
   if (!since || !until || !['asked', 'protection', 'daily', 'busy'].includes(cause)) return undefined;
-  // A clock that was set back must not make a rest longer than it was.
-  return { since, until: Math.min(until, Date.now() + LONGEST_MS), cause };
+  return { since, until, cause };
 }
 
 function ownOf(v: unknown): OwnRest | undefined {
   const until = isObject(v) ? timeOf(v.until) : undefined;
   return until && typeof (v as { why?: unknown }).why === 'string' ? { until, why: (v as { why: string }).why } : undefined;
 }
+
+/** Whether a rest lasts yet. One that began later than now was begun by a clock since set back: it could last for years. */
+const lasts = (rest: Rest, now: number) => rest.since <= now && now < rest.until;
 
 /** Without the fields that hold nothing; undefined when none is left. */
 function tidy(entry: Entry): Entry | undefined {
@@ -83,7 +91,7 @@ function tidy(entry: Entry): Entry | undefined {
 const state = statePart<Entry>('cooldowns', saved => (isObject(saved) ? tidy({
   all: restOf(saved.all), search: restOf(saved.search), grab: restOf(saved.grab),
   own: isObject(saved.own) ? { search: ownOf(saved.own.search), grab: ownOf(saved.own.grab) } : undefined,
-  keyRefused: timeOf(saved.keyRefused), inARow: timeOf(saved.inARow), lastReset: timeOf(saved.lastReset),
+  keyRefused: timeOf(saved.keyRefused), keyWords: typeof saved.keyWords === 'string' ? saved.keyWords : undefined, inARow: timeOf(saved.inARow), lastReset: timeOf(saved.lastReset),
 }) : undefined));
 
 // --------------------------------------------------------------------------- What an answer says
@@ -117,7 +125,8 @@ function whatItSays(reply: IndexerReply): Said {
   const busy = status === 429 || status === 503, noEntry = status === 401 || status === 403;
   if (!error && !busy && !noEntry) return { what: 'other' };
   const words = wordsOf(reply);
-  const daily = error?.code === '500' || error?.code === '501' || DAILY.test(words) || allUsed(words) || /\brequest limit reached\b/i.test(words);
+  const keyCode = error?.code === '100' || error?.code === '101';
+  const daily = !keyCode && (error?.code === '500' || error?.code === '501' || DAILY.test(words) || allUsed(words) || /\brequest limit reached\b/i.test(words));
   const ms = busy || error ? timeNamed(reply, words) : undefined;
   // "Request limit reached, retry in 30 minutes" can be a minute's limit: only a day's or the downloads' own leaves the other kind going.
   if (ms) return { what: 'rest', cause: 'asked', ms, kindOnly: error?.code === '501' || DAILY.test(words) || allUsed(words) };
@@ -126,7 +135,7 @@ function whatItSays(reply: IndexerReply): Said {
   }
   if (daily) return { what: 'rest', cause: 'daily', kindOnly: true };
   if (busy) return { what: 'rest', cause: 'busy', kindOnly: false };
-  if (noEntry || error?.code === '100' || error?.code === '101') return { what: 'key' };
+  if (noEntry || keyCode) return { what: 'key' };
   return { what: 'other' };
 }
 
@@ -155,29 +164,28 @@ const waiting = new Map<string, Set<() => void>>();
 /** The keys an indexer had before, since the start, and when the last was changed: a list made then holds links with it. */
 const oldKeys = new Map<string, { keys: Set<string>; at: number }>();
 
-const cooldownMinutes = (indexer: string) => {
-  const minutes: unknown = configData.indexers.find(i => i.name === indexer)?.rateLimits?.cooldownMinutes;
-  return Number.isInteger(minutes) && (minutes as number) >= 1 ? minutes as number : undefined;
-};
+const cooldownMinutes = (indexer: string) => rateLimitsOf(configData.indexers.find(i => i.name === indexer)?.rateLimits).cooldownMinutes;
 
 function keep(indexer: string, entry: Entry): void {
   state.set(indexer, tidy(entry));
 }
 
-function refusedKey(indexer: string, sentAt: number, url: string | undefined): void {
+function refusedKey(indexer: string, reply: IndexerReply, sentAt: number, url: string | undefined): void {
   const old = oldKeys.get(indexer);
   if (old && (sentAt <= old.at || (url && [...old.keys].some(key => formsOf(key).some(form => url.includes(form)))))) return;
   const entry = state.get(indexer) ?? {};
   if (entry.keyRefused) return;
   console.warn(`🔑 ${indexer} refused the API key: not asked until a new key is saved or Retry is clicked`);
-  keep(indexer, { ...entry, keyRefused: Date.now() });
+  const said = unescapeXml(reply.error?.description ?? '').replace(/[\s\p{Cc}]+/gu, ' ').trim();
+  keep(indexer, { ...entry, keyRefused: Date.now(), keyWords: said ? withoutSavedSecrets(said, KEY_WORDS_MAX) : undefined });
 }
 
 function refused(indexer: string, kind: RequestKind, said: Extract<Said, { what: 'rest' }>, sentAt: number): void {
   const entry = state.get(indexer) ?? {};
   const restKind: RestKind = kind === 'grab' ? 'grab' : 'search';
   const slot = said.kindOnly ? restKind : 'all';
-  const before = entry[slot];
+  const kept = entry[slot];
+  const before = kept && kept.since <= Date.now() ? kept : undefined; // else begun by a clock since set back
   // Sent before the rest began: the same refusal again, unless it names a longer time.
   const late = before !== undefined && sentAt <= before.since;
   if (late && said.cause !== 'asked') return;
@@ -222,14 +230,14 @@ export const cooldown = {
     if (!entry) return { go: true };
     const now = Date.now();
     if (entry.keyRefused) return no(indexer, KEY_REFUSED);
-    if (entry.all && now < entry.all.until) return no(indexer, restsWhy(whyOf(entry.all.cause, 'search'), entry.all.until));
+    if (entry.all && lasts(entry.all, now)) return no(indexer, restsWhy(whyOf(entry.all.cause, 'search'), entry.all.until));
     // The capabilities prove nothing, so they wait for whatever rests.
     for (const k of kind === 'caps' ? ['search', 'grab'] as const : [kind as RestKind]) {
       const own = hasTurn ? undefined : entry.own?.[k];
       if (own && now < own.until) return no(indexer, restsWhy(own.why, own.until));
       const rest = entry[k];
       if (!rest) continue;
-      if (now < rest.until) return no(indexer, restsWhy(whyOf(rest.cause, k), rest.until));
+      if (lasts(rest, now)) return no(indexer, restsWhy(whyOf(rest.cause, k), rest.until));
       if (rest.cause !== 'daily') continue;
       const one = tried.get(triedKey(indexer, k));
       if (kind === 'caps' || (one && one !== request)) return no(indexer, 'its daily limit was reached, and one request at a time shows whether it is open again');
@@ -244,7 +252,7 @@ export const cooldown = {
     if (said.what === 'good') {
       if (kind === 'test') cooldown.passedTest(indexer);
       else if (kind !== 'caps') answeredWell(indexer, kind, sentAt);
-    } else if (said.what === 'key') refusedKey(indexer, sentAt, url);
+    } else if (said.what === 'key') refusedKey(indexer, reply, sentAt, url);
     else if (said.what === 'rest') refused(indexer, kind, said, sentAt);
     if (said.what === 'key' || said.what === 'rest') for (const tell of [...waiting.get(indexer) ?? []]) tell();
   },
@@ -296,7 +304,7 @@ export const cooldown = {
     keys.delete('');
     oldKeys.set(indexer, { keys, at: Date.now() });
     const entry = state.get(indexer);
-    if (entry?.keyRefused) keep(indexer, { ...entry, keyRefused: undefined });
+    if (entry?.keyRefused) keep(indexer, { ...entry, keyRefused: undefined, keyWords: undefined });
   },
 
   /** How the indexer stands now: a refused key first, then what keeps it resting the longest. */
@@ -304,13 +312,13 @@ export const cooldown = {
     const entry = state.get(indexer);
     if (!entry) return { is: 'open' };
     const last = entry.lastReset ? { lastReset: entry.lastReset } : {};
-    if (entry.keyRefused) return { is: 'key refused', ...last };
+    if (entry.keyRefused) return { is: 'key refused', ...(entry.keyWords ? { words: entry.keyWords } : {}), ...last };
     const now = Date.now();
-    if (entry.all && now < entry.all.until) return { is: 'resting', why: whyOf(entry.all.cause, 'search'), until: entry.all.until, ...last };
+    if (entry.all && lasts(entry.all, now)) return { is: 'resting', why: whyOf(entry.all.cause, 'search'), until: entry.all.until, ...last };
     const rests = (['search', 'grab'] as const).flatMap((only): { only: RestKind; why: string; until?: number; own?: true }[] => {
       const rest = entry[only], own = entry.own?.[only];
       return [
-        ...(rest && (now < rest.until || rest.cause === 'daily') ? [{ only, why: whyOf(rest.cause, only), ...(now < rest.until ? { until: rest.until } : {}) }] : []),
+        ...(rest && (lasts(rest, now) || rest.cause === 'daily') ? [{ only, why: whyOf(rest.cause, only), ...(lasts(rest, now) ? { until: rest.until } : {}) }] : []),
         ...(own && now < own.until ? [{ only, why: own.why, until: own.until, own: true as const }] : []),
       ];
     });

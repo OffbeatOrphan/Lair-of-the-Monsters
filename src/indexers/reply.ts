@@ -60,7 +60,7 @@ function withoutWhatWasSent(text: string, url: string, params: Record<string, un
   return out;
 }
 
-const unescapeXml = (s: string) => s.replace(/&quot;/g, '"').replace(/&(?:apos|#0?39);/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+export const unescapeXml = (s: string) => s.replace(/&quot;/g, '"').replace(/&(?:apos|#0?39);/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
 /** What the indexer said in words: its error's text, a page's title, or an answer in plain text. */
 export function wordsOf(reply: IndexerReply): string {

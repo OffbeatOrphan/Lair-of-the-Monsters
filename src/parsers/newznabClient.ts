@@ -162,10 +162,10 @@ export async function fetchIndexerCaps(
   url: string,
   apiKey: string,
   local = false,
-  { indexer, wholeMs }: { indexer?: string; wholeMs?: number } = {},
+  { indexer, wholeMs, notAsSaved }: { indexer?: string; wholeMs?: number; notAsSaved?: boolean } = {},
 ): Promise<IndexerCaps> {
   const reply = await askThroughDoor(url, {
-    indexer, kind: 'caps', for: { what: 'page' }, local, wholeMs,
+    indexer, notAsSaved, kind: 'caps', for: { what: 'page' }, local, wholeMs,
     params: { t: 'caps', apikey: apiKey },
     timeoutMs: 10000,
     headers: { 'User-Agent': userAgent() },

@@ -185,8 +185,20 @@ An indexer whose Backup switch is on (the Indexers page; off by default): Kaiju 
 _Avoid_: fallback indexer, secondary indexer, tier
 
 **Rate limits**:
-The numbers an indexer may be held to, in its Edit on the Indexers page and saved on its own entry in the settings: Burst, Requests per minute, Most at once, Cooldown (minutes), Searches per day, Downloads per day and Downloads before a press. All are off until filled in, but the last, which is 3 (0: no limit). "Max in 60 s" is Burst (1 when blank) plus Requests per minute. A switch beside them, Limit searches only (off by default), leaves NZB downloads out of Burst, Requests per minute and Most at once. They hold for the whole app, every Biome together. Downloads before a press counts now; so do Burst, Requests per minute and Most at once: a request without a free turn waits in the indexer's line, a press's download first, at most as long as it may take once sent. The others are saved and begin to count with their tickets: #1478 the day counts, #1477 the Cooldown.
+The numbers an indexer may be held to, in its Edit on the Indexers page and saved on its own entry in the settings: Burst, Requests per minute, Most at once, Cooldown (minutes), Searches per day, Downloads per day and Downloads before a press. All are off until filled in, but the last, which is 3 (0: no limit). "Max in 60 s" is Burst (1 when blank) plus Requests per minute. A switch beside them, Limit searches only (off by default), leaves NZB downloads out of Burst, Requests per minute and Most at once. They hold for the whole app, every Biome together. A request without a free turn waits in the indexer's line, a press's download first, at most as long as it may take once sent. Searches per day and Downloads per day hold for any 24 hours, as the app counts them, over a restart too (`src/indexers/dayCounts.ts`): a test search counts as a search but is never held back, and capabilities, kept answers and kept NZBs do not count. At one of them the indexer is **Resting** for that kind only, until the oldest it counted is 24 hours old or the number is raised.
 _Avoid_: throttle, quota, "limit reached" (that is the indexer's own answer)
+
+**Cooldown**:
+The time an indexer that refused is left alone: no search, download or capabilities request goes to it, and each one fails at once with its Source kept (ADR 0004). It lasts as long as the indexer says; 10 s after its protection's browser check; 60 minutes after a daily limit, for searches or downloads only, whichever was refused; else its own Cooldown (minutes), or 1, 5, 15 and then 30 minutes, back to 1 after a good answer. After a daily limit's 60 minutes one real request is let through: refused, another 60 minutes; answered, it is open, and the time is kept as "Last reset observed". Nothing is asked in the background to see whether it is back, a connection that fails begins none, and it survives a restart (`src/indexers/cooldown.ts`).
+_Avoid_: pause (said of a video), ban, lockout, backoff
+
+**Resting**:
+How the Indexers page and Status name an indexer in a Cooldown, or one at a daily limit the user set for it: with why, the time left and, but for the user's own limit, Try now, which sends one small test search. A resting indexer is not failing and is not counted so. A list searched while one that is no backup rested is shown, not saved, so the next opening searches again.
+_Avoid_: paused, blocked, failing
+
+**Key refused**:
+The state of an indexer that refused its API key (HTTP 401 or 403, or Newznab's error 100 or 101): it is asked nothing until a new key is saved, or Retry's test search is answered. It counts as failing. Capabilities that answer prove nothing, as many indexers answer them to any key.
+_Avoid_: wrong key (the account may be closed), locked out
 
 **Healthy Source**:
 A Source that passed the Health check, so its articles are believed to be available.

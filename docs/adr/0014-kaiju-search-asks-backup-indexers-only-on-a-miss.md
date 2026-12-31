@@ -29,3 +29,7 @@ A title never gives up while a backup has not been asked (spec #530, built in #5
 ## Note, 2026-12-31: the backups do not wait for Rate limits
 
 With Rate limits an indexer's searches can wait for their turn, up to a search's own time limit (#1478). "All of them have answered, failed or timed out" would then hold the whole list for a wait in which nobody is asked anything. So in this one case the backups are asked earlier: when every search that was sent has been answered, none brought a sure Source the list keeps, and what is left only waits for its turn. The waiting searches keep their place, and what they find joins the list later, as a slower indexer's does. An answer still on its way is waited for as before, and with a sure Source from any indexer no backup is asked. The cost is the backup's allowance for a title the waiting indexer may have had; the gain is a list without the wait.
+
+## Note, 2026-12-31: an indexer that rests
+
+An indexer in a Cooldown, or whose key was refused, is not asked (#1477). For the backups it counts as one that answered an error: they are asked when the others hold no sure Source the list keeps, and not because it rests. A list that misses an indexer which is no backup is not saved; one with finds that misses only a backup is.

@@ -2814,6 +2814,7 @@ export async function runPlayTimeParity(w, scenarios = playTimeScenarios) {
     const before = w.backend.calls.length;
     const start = Date.now();
     try {
+      await w.noneRests(); // an indexer that refused in the scenario before
       const out = await s.run(w);
       // A scenario's captured log lines (`capture`) ride in its result.
       results.push({ id: s.id, status: 'pass', ms: Date.now() - start, ...(out?.capture ? { capture: out.capture } : {}) });

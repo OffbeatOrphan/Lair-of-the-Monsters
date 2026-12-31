@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
+import { noneRests } from './local-indexers.ts';
 import { captureLogs } from './capture-logs.ts';
 import { redirectConfigDir } from './redirect-config.ts';
 import { until } from './stand-in-reactor.ts';
@@ -76,6 +77,7 @@ const interceptor = axios.interceptors.request.use((cfg: InternalAxiosRequestCon
 
 const saved = { ...configData }, savedLimits = { ...limits }, realLine = { ...line }, savedTimeout = process.env.SEARCH_TIMEOUT;
 beforeEach(() => {
+  noneRests();
   clearSearchCache();
   resetAllStats();
   for (const i of [one, two]) { i.asked.length = 0; i.held.length = 0; i.closed = 0; i.says = () => ({ body: rss([]) }); forgetUsage(i.name); }
@@ -220,6 +222,7 @@ for (const [what, answer] of Object.entries(BAD)) {
     one.says = () => answer;
     assert.deepEqual((await search('Quokka')).titles, []);
     const before = one.asked.length;
+    noneRests(); // one that refused rests
     one.says = () => ({ body: rss(['Found']) });
     assert.deepEqual((await search('Quokka')).titles, ['Found']);
     assert.equal(one.asked.length, before + 1);
@@ -274,6 +277,7 @@ test('a kept answer does not hide an indexer that fails now', async () => {
   assert.deepEqual([s.answeredAny(), s.allAnswered(), s.askedNothing()], [false, false, false]);
 
   // The kept first page, and a further one it refuses.
+  noneRests();
   const paged = new UsenetSearcher(one.entry as never, new ListSearch());
   const found = await quiet(() => paged.search('Quokka', undefined, { enabled: true, maxPages: 1 }));
   assert.deepEqual(found.map(r => r.title), ['First']);
