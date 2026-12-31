@@ -5,7 +5,8 @@
  *
  * It is read once, at the start, and only for the indexers the settings have then. A file that is missing or damaged, or
  * an entry its part can't read, counts as nothing known; a save that fails leaves the old file and what is in memory. An
- * indexer that is renamed takes its entries along, one that is removed loses them (src/config/indexerCrud.ts).
+ * indexer that is renamed takes its entries along, one that is removed loses them (src/config/indexerCrud.ts); Undo puts
+ * them back (indexerTable.ts).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -117,6 +118,21 @@ export function forgetIndexerState(indexer: string): void {
   let changed = false;
   for (const { entries } of parts.values()) changed = entries.delete(indexer) || changed;
   if (changed) save();
+}
+
+/** An indexer's entry in each part that has one. */
+export type IndexerEntries = ReadonlyMap<PartName, unknown>;
+
+/** All that is known of the indexer now, what still waits to be saved too, for Undo to put back after its removal. */
+export function entriesOf(indexer: string): IndexerEntries {
+  return new Map([...parts].filter(([, { entries }]) => entries.has(indexer)).map(([name, { entries }]) => [name, entries.get(indexer)]));
+}
+
+/** Puts them back as they were, once the settings have the indexer again. */
+export function putBackEntries(indexer: string, kept: IndexerEntries): void {
+  if (kept.size === 0 || !isSaved(indexer)) return;
+  for (const [name, entry] of kept) parts.get(name)!.entries.set(indexer, entry);
+  save();
 }
 
 /** Reads the file again, as a restart after a crash does: what was not saved yet is lost. For tests. */

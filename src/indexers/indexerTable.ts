@@ -7,7 +7,8 @@
  * since); a check is kept for CHECK_TTL_MS per address and key, so the page and the sidebar's failing count can be read
  * again and again without asking the indexers. One that rests or refused its key is not asked (cooldown.ts). A change to an indexer (switched on, a new key) checks it again.
  *
- * Removing keeps the indexer for UNDO_MS under a token, so "Removed. Undo" puts it back where it was, as it was.
+ * Removing keeps the indexer for UNDO_MS under a token, so "Removed. Undo" puts it back where it was, as it was,
+ * with its Cooldown, its refused key and the day's counts. That is in memory only: without Undo they are forgotten.
  */
 import { randomUUID } from 'crypto';
 import type { RateLimits, UsenetIndexer } from '../types.js';
@@ -17,6 +18,7 @@ import { idWaysOf, type SearchWay } from '../addon/kaijuSearch.js';
 import { shownAddress } from '../config/savedSecrets.js';
 import { cooldown, type RestKind, type Standing } from './cooldown.js';
 import { RATE_LIMITS, RATE_LIMIT_NAMES, SEARCHES_ONLY_NAME, checkRateLimits, rateLimitsOf } from './rateLimits.js';
+import { entriesOf, putBackEntries, type IndexerEntries } from './state.js';
 import { forgetUsage, usageOf } from './usage.js';
 import type { ApiLimits } from '../parsers/newznabClient.js';
 
@@ -169,7 +171,7 @@ export function saveRateLimits(name: string, given: unknown): Reply {
 }
 
 const UNDO_MS = 10 * 60 * 1000;
-const removed = new Map<string, { at: number; indexer: UsenetIndexer; index: number }>();
+const removed = new Map<string, { at: number; indexer: UsenetIndexer; index: number; known: IndexerEntries }>();
 
 /** Remove an indexer, keeping it under a token for Undo. */
 export function removeIndexer(name: string): Reply & { undo?: string } {
@@ -178,7 +180,7 @@ export function removeIndexer(name: string): Reply & { undo?: string } {
   if (index === -1) return notFound(name);
   const token = randomUUID();
   for (const [k, r] of removed) if (Date.now() - r.at > UNDO_MS) removed.delete(k);
-  removed.set(token, { at: Date.now(), indexer: { ...all[index] }, index });
+  removed.set(token, { at: Date.now(), indexer: { ...all[index] }, index, known: entriesOf(name) });
   deleteIndexer(name);
   forgetUsage(name);
   changed(name);
@@ -189,11 +191,12 @@ export function removeIndexer(name: string): Reply & { undo?: string } {
 export function restoreIndexer(token: string): Reply {
   const r = removed.get(token);
   if (!r || Date.now() - r.at > UNDO_MS) return { ok: false, status: 410, message: 'This removal can no longer be undone. Add the indexer again.' };
-  const { indexer, index } = r;
+  const { indexer, index, known } = r;
   if (find(indexer.name)) return { ok: false, status: 409, message: `You already have an indexer called ${indexer.name}.` };
   const { enabled, ...rest } = indexer;
   addIndexer(rest);
-  updateIndexer(indexer.name, { enabled });
+  putBackEntries(indexer.name, known);
+  updateIndexer(indexer.name, { enabled }); // the day's counts follow its limits here (dayCounts.ts)
   const list = getIndexers();
   const back = list.pop()!;
   list.splice(Math.min(index, list.length), 0, back);

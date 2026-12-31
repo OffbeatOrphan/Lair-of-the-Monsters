@@ -12,8 +12,11 @@ import { startReactorServer } from './reactor-server.ts';
 const CAPS = '<?xml version="1.0"?><caps><searching><search available="yes" supportedParams="q"/></searching></caps>';
 const NONE_FOUND = '<rss><channel><newznab:response total="0" offset="0"/></channel></rss>';
 const asked: string[] = [];
+/** What a search gets in place of a good answer. */
+let refusal: { status: number; body: string; headers?: Record<string, string> } | undefined;
 const indexer = http.createServer((req, res) => {
   asked.push(req.url ?? '');
+  if (refusal) { res.writeHead(refusal.status, refusal.headers); return res.end(refusal.body); }
   res.writeHead(200, { 'Content-Type': 'application/xml' });
   res.end(new URL(req.url ?? '/', 'http://x').searchParams.get('t') === 'caps' ? CAPS : NONE_FOUND);
 });
@@ -110,6 +113,57 @@ test('the user\'s own limit for the day: Resting without Try now until the numbe
     assert.equal(asked.length, before, 'Try now asks nothing');
     await server.api('POST', LIMITS, { rateLimits: { searchesPerDay: 2 } });
     assert.equal((await row(server)).state.tone, 'ok');
+  } finally { await server.stop(); }
+});
+
+const DAILY = { status: 200, body: '<error code="500" description="Request limit reached"/>' };
+const WRONG_KEY = { status: 200, body: '<error code="100" description="Account suspended"/>' };
+const LEAVE_ALONE = { status: 429, body: 'Too many requests', headers: { 'Retry-After': '1500' } };
+
+test('Undo brings back the day\'s counts, the Cooldown, Key refused and the last reset; without it they are forgotten, in the file too', { timeout: 90_000 }, async (t) => {
+  const server = await start(t.signal, settings({ rateLimits: { searchesPerDay: 4 } }));
+  const tryNow = async (answer?: typeof refusal) => {
+    refusal = answer;
+    try { return (await server.call('POST', '/api/indexers/Mine/try')).status; } finally { refusal = undefined; }
+  };
+  const row = async () => {
+    const { state: { checkedAt: _, ...state }, lastReset } = (await server.api('GET', '/api/indexers/table')).indexers[0];
+    return { state, lastReset };
+  };
+  const remove = async () => (await server.api('POST', '/api/indexers/Mine/remove')).undo as string;
+  const NOTHING = { cooldowns: {}, days: {} };
+  const { indexers: [mine] } = settings();
+  try {
+    // Its daily limit, open again, the key refused, and a time to be left alone: four searches, the user's own limit too.
+    assert.deepEqual([await tryNow(DAILY), await tryNow(), await tryNow(WRONG_KEY), await tryNow(LEAVE_ALONE)], [422, 200, 422, 422]);
+    const [before, kept] = [await row(), server.indexerState()];
+    assert.deepEqual([before.state.keyRefused, before.state.message], [true, 'It refused the API key: Account suspended']);
+    assert.ok(before.lastReset);
+    for (const k of ['all', 'keyRefused', 'lastReset', 'own']) assert.ok(kept.cooldowns.Mine[k], k);
+
+    const undo = await remove();
+    assert.deepEqual(server.indexerState(), NOTHING);
+
+    // Another indexer that took the name keeps its own state, and has none of the removed one's.
+    await server.api('POST', '/api/indexers/add', { name: 'Mine', url: mine.url, apiKey: 'synthetic-other-key' });
+    assert.deepEqual([(await row()).state.tone, server.indexerState()], ['ok', NOTHING]);
+    assert.equal(await tryNow(LEAVE_ALONE), 422);
+    const other = [await row(), server.indexerState().cooldowns];
+    assert.equal((await server.call('POST', '/api/indexers/restore', { undo })).status, 409);
+    assert.deepEqual([await row(), server.indexerState().cooldowns], other);
+    await remove();
+
+    await server.api('POST', '/api/indexers/restore', { undo });
+    assert.deepEqual([await row(), server.indexerState()], [before, kept]);
+    assert.equal(await tryNow(), 200, 'Retry, and the key is taken again');
+    assert.equal((await row()).state.message, 'Your own limit of 4 searches per day is reached', 'the day is as full as it was');
+
+    // A removal nobody undoes: the same name added again begins anew.
+    await remove();
+    assert.deepEqual(server.indexerState(), NOTHING);
+    await server.api('POST', '/api/indexers/add', { name: 'Mine', url: mine.url, apiKey: 'synthetic-key' });
+    const anew = await row();
+    assert.deepEqual([anew.state.tone, anew.lastReset], ['ok', undefined]);
   } finally { await server.stop(); }
 });
 

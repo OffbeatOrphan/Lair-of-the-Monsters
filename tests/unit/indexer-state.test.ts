@@ -5,6 +5,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { configData, deleteIndexer, updateIndexer } from '../../src/config/index.ts';
+import { removeIndexer, restoreIndexer } from '../../src/indexers/indexerTable.ts';
 import { indexerStateFile, rereadIndexerState, statePart } from '../../src/indexers/state.ts';
 import { captureLogs } from './capture-logs.ts';
 import { ownStateFile } from './own-state-file.ts';
@@ -52,4 +53,16 @@ test('an indexer the settings no longer have has no entry: not after a restart, 
   assert.equal(days.get('One'), undefined);
   days.set('Gone', { counts: [1] });
   assert.equal(days.get('Gone'), undefined);
+});
+
+test('Remove and Undo keep a count that still waited for its save, and leave the other indexers alone', () => {
+  days.set('One', { counts: [1] });
+  days.set('Two', { counts: [2] });
+  days.setSoon('One', { counts: [1, 2] });
+  assert.deepEqual(onDisk().days.One, { counts: [1] }, 'not in the file yet');
+  const { undo } = removeIndexer('One');
+  assert.deepEqual([days.get('One'), onDisk().days], [undefined, { Two: { counts: [2] } }]);
+  assert.equal(restoreIndexer(undo!).ok, true);
+  assert.deepEqual(days.get('One'), { counts: [1, 2] });
+  assert.deepEqual(onDisk().days, { One: { counts: [1, 2] }, Two: { counts: [2] } });
 });
