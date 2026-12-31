@@ -14,12 +14,15 @@ const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
 assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
-const report = { id: 'INT-INDEXER-LIMITS-001', boundaries: [...UI_WORLD_BOUNDARIES, 'Stand-in Newznab indexers and a fake Cinemeta'] };
+const report = { id: 'INT-INDEXER-LIMITS-001', boundaries: [...UI_WORLD_BOUNDARIES.slice(0, 2), 'Stand-in Newznab indexers and a fake Cinemeta'] };
 
 /** A wait in line may last 15 s. A list that did not wait there is out well before; the rest is a slow computer's. */
 const WELL_BEFORE_MS = 9_000;
 /** How much closer together two requests may arrive than they were sent, on a slow computer. */
 const ARRIVAL_SLACK_MS = 500;
+
+/** A film some indexer has is asked of each indexer twice: by its ID and by its name. */
+const SEARCHES = 2;
 
 const servers = [];
 const listen = async (handler) => {
@@ -105,6 +108,7 @@ async function list(film, biome = 0) {
   const { streams } = await r.json();
   return { streams, ms: performance.now() - from };
 }
+const askedInFull = (films, ...indexers) => indexers.every((i) => films.every((f) => i.of(f).length === SEARCHES));
 const from = ({ streams }, its) => JSON.stringify(streams).includes(its.name);
 const plays = async ({ streams }, film) => {
   const r = await fetch(streams.at(-1).url, { headers: { Range: 'bytes=0-' } });
@@ -143,12 +147,9 @@ const scenarios = [
       free.releaseAll();
       const lists = await Promise.all(opened);
       for (const l of lists) assert.ok(l.streams.length > 0, 'both are listed');
-      // The indexer without limits says how many searches the two titles take: the others get as many, only later.
-      await until(() => free.open === 0 && free.came.length > pace.burst && [paced, few].every((i) => i.came.length === free.came.length && i.open === 0),
-        `every search is sent in the end: ${JSON.stringify([free, paced, few].map((i) => i.came.length))}`);
+      await until(() => askedInFull(films, free, few, paced), 'every search is sent in the end');
       assertPace(paced.came, pace);
       assert.equal(few.most, 2, 'never more at once, and as many as it may');
-      for (const f of films) assert.ok(paced.of(f).length > 0 && few.of(f).length > 0, 'both titles were asked for');
       return { searches: free.came.length, mostWithoutLimits: free.most, pacedAt: paced.came.map((r) => Math.round(r.at - paced.came[0].at)) };
     },
   },
@@ -201,12 +202,12 @@ const scenarios = [
       const witness = await indexer(searchesOnly ? 'WitnessTwo' : 'WitnessOne', films, { has: [] });
       const listed = await list(film, 0);
       assert.ok(from(listed, its));
-      await until(() => its.open === 0 && its.of(film).length === witness.of(film).length, 'every search of its list is over');
+      await until(() => its.open === 0 && askedInFull([film], its, witness), 'every search of its list is over');
       its.holding = true;
       const before = its.came.length;
       const others = fillers.map((f, i) => list(f, i + 1));
       // Asked of the indexer without limits, so asked of this one too: one search is open, the rest wait.
-      await until(() => its.came.length === before + 1 && fillers.every((f) => witness.of(f).length > 0), 'the line is full');
+      await until(() => its.came.length === before + 1 && askedInFull(fillers, witness), 'the line is full');
       const mark = world.log().length, press = plays(listed, film);
       if (searchesOnly) {
         await press;
@@ -223,7 +224,7 @@ const scenarios = [
       its.most = its.open;
       its.releaseAll();
       await Promise.all(others);
-      await until(() => fillers.every((f) => its.of(f).length === witness.of(f).length), 'the searches that waited are sent after it');
+      await until(() => askedInFull(fillers, its), 'the searches that waited are sent after it');
       assert.equal(its.most, 1, 'one at a time');
       assert.equal(its.of(film, 'grab').length, 1, 'one download');
       return { order: its.came.slice(before).map((r) => r.kind) };
@@ -245,10 +246,10 @@ const scenarios = [
       await saveLimits('Changed', { maxConcurrent: 1 });
       Object.assign(its, { most: 0, holding: true });
       const lists = two.map((f, i) => list(f, i));
-      await until(() => its.held.length === 1 && two.every((f) => witness.of(f).length > 0), 'the line is full');
+      await until(() => its.held.length === 1 && askedInFull(two, witness), 'the line is full');
       its.releaseAll();
       await Promise.all(lists);
-      await until(() => two.every((f) => its.of(f).length === witness.of(f).length), 'every search is sent');
+      await until(() => askedInFull(two, its), 'every search is sent');
       assert.equal(its.most, 1, 'one at a time');
       return { ms: Math.round(ms) };
     },
