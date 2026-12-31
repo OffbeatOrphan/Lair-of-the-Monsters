@@ -66,6 +66,7 @@ export interface RateLimits {
   cooldownMinutes?: number; // the Cooldown after a refusal that names no time
   searchesPerDay?: number;  // in any 24 hours, as the app counts them
   grabsPerDay?: number;     // the same for NZB downloads
+  searchesOnly?: boolean;   // burst, perMinute and maxConcurrent hold for searches; NZB downloads take no turn
   ambushGrabs?: number;     // downloads before a press, for a showing; absent: 3, 0: no limit
 }
 
