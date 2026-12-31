@@ -36,7 +36,7 @@ PLAY_TIMEOUT_S = 300  # how long the press is waited on: a slow play still shows
 # The searches one title can ask of each indexer (#388): the owner's 25, two more than the titles that ask
 # most, 23, one request per query (24 until TVmaze was taken out, #476). An anime episode past its first season with 3
 # other names and a cour of its own that nothing is found for (KaijuFlow's searchOrchestrator; the integration world counts its 20 name queries,
-# tests/integration/title-lookup.mjs): its Search memory way is one of its 3 other names or its numbers, never a query
+# 3 of them asked before and so not sent again, tests/integration/title-lookup.mjs): its Search memory way is one of its 3 other names or its numbers, never a query
 # of its own (r2-11). A foreign show asks 23 too (3 IDs, 4 names, 2 packs, Search memory's way counted straight through,
 # the absolute fallback, its 3 other names again with their 2 packs and absolute fallback each), a film 11 (3 IDs, 4
 # names, the 3 other names again, the yearless search).
