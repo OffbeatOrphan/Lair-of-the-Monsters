@@ -16,6 +16,7 @@ import { CAPS_VERSION } from '../../src/config/capsMigration.ts';
 import type { IndexerCaps, UsenetIndexer } from '../../src/types.ts';
 import { captureLogs } from './capture-logs.ts';
 import { clearKeptSearches } from '../../src/indexers/searchCache.ts';
+import { line } from '../../src/indexers/line.ts';
 
 const capsFixture = (name: string) => fs.readFileSync(new URL(`../fixtures/indexer-caps/${name}`, import.meta.url), 'utf8');
 const DS_CAPS = capsFixture('drunkenslug-caps.xml');
@@ -279,6 +280,25 @@ test("a failed caps fetch keeps IMDb only and nothing is kept; one the indexer a
   await quiet(() => indexerSearch(matrix, listRuleOf(matrix)));
   await fetched();
   assert.equal(asked.filter(a => a.t === 'caps').length, 2, 'asked again once the while is over');
+});
+
+test("a caps fetch that got no turn in the indexer's line was never sent: the next search asks again", async (t) => {
+  const asked: Asked[] = [];
+  configData.indexers = [{ ...indexer('Busy', await listen(fakeIndexer(NINJA_CAPS, asked))), local: true, rateLimits: { maxConcurrent: 1 } }];
+  const done = await line.waitForTurn({ indexer: 'Busy', kind: 'search', for: { what: 'page' }, timeoutMs: 60_000 });
+  const logs = await captureLogs(async () => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const fetching = prefetchIndexerCaps();
+    for (let i = 0; i < 1000 && line.waitingFor('Busy') === 0; i++) await new Promise(r => setImmediate(r));
+    assert.equal(line.waitingFor('Busy'), 1);
+    t.mock.timers.tick(10_000);
+    await fetching;
+    t.mock.timers.reset();
+  });
+  assert.doesNotMatch(logs, /in an hour/);
+  done();
+  await fetched();
+  assert.deepEqual([asked.map(a => a.t), kept], [['caps'], ['Busy']]);
 });
 
 test("a caps fetch that throws before it returns a promise does not stop that indexer's later fetches", async () => {
