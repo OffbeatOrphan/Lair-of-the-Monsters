@@ -457,12 +457,41 @@ test('redirected refusal words scrub final URL query tokens and long path keys',
       ? { status: 302, headers: { Location: searchTarget } }
       : { status: 403, body: '<error code="100" description="Denied SearchToken987654 at SearchPathKey12345678"/>' },
   };
-  const [searchLine] = await refusalLines(() => searcher().search('Redirected Search'));
+  const search403Logs = cleanLog(await captureLogs(() => searcher().search('Redirected Search')));
+  const searchLine = search403Logs.split('\n').find(l => l.startsWith('🚧'));
   assert.ok(searchLine, 'expected a refusal log line for redirected search');
-  assert.doesNotMatch(searchLine, /SearchToken987654|SearchPathKey12345678/);
+  assert.match(search403Logs, /Data:/);
+  assert.doesNotMatch(search403Logs, /SearchToken987654|SearchPathKey12345678/);
   const searchStanding = cooldown.standing('Door');
   assert.equal(searchStanding.is, 'key refused');
   assert.doesNotMatch(searchStanding.words ?? '', /SearchToken987654|SearchPathKey12345678/);
+
+  forgetIndexerState('Door');
+  const search200Target = '/dl/Search200PathKey12345678?sig=Search200Token987654';
+  answer = {
+    route: (reqUrl) => reqUrl.startsWith('/api')
+      ? { status: 302, headers: { Location: search200Target } }
+      : { status: 200, body: '<error code="100" description="Denied Search200Token987654 at Search200PathKey12345678"/>' },
+  };
+  const s200 = searcher();
+  const search200Logs = cleanLog(await captureLogs(() => s200.search('Redirected Search 200')));
+  assert.match(search200Logs, /❌ Search error/);
+  assert.doesNotMatch(search200Logs, /Search200Token987654|Search200PathKey12345678/);
+  assert.doesNotMatch(s200.failure() ?? '', /Search200Token987654|Search200PathKey12345678/);
+
+  forgetIndexerState('Door');
+  const caps200Target = '/dl/Caps200PathKey12345678?sig=Caps200Token987654';
+  answer = {
+    route: (reqUrl) => reqUrl.startsWith('/api')
+      ? { status: 302, headers: { Location: caps200Target } }
+      : { status: 200, body: '<error code="100" description="Denied Caps200Token987654 at Caps200PathKey12345678"/>' },
+  };
+  let capsErr: Error | undefined;
+  await captureLogs(async () => {
+    await fetchIndexerCaps(`${base}/api`, KEY, true, { indexer: 'Door' }).catch(e => { capsErr = e; });
+  });
+  assert.ok(capsErr, 'caps should reject on HTTP 200 Newznab error');
+  assert.doesNotMatch(capsErr!.message, /Caps200Token987654|Caps200PathKey12345678/);
 
   forgetIndexerState('Door');
   const testTarget = '/dl/TestPathKey12345678?sig=TestToken987654';

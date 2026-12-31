@@ -18,7 +18,7 @@ export interface SearchPageOptions {
   stop?: AbortSignal;
 }
 
-async function readReply(xml: string, asked: { url: string; params: Record<string, string | number> }): Promise<NewznabParsedResponse> {
+async function readReply(xml: string, asked: { url: string; finalUrl?: string; params: Record<string, string | number> }): Promise<NewznabParsedResponse> {
   try {
     return await parseNewznabXmlWithMeta(xml, asked);
   } catch (err) {
@@ -34,10 +34,11 @@ export async function askSearchPage(indexer: UsenetIndexer, params: Record<strin
   const asked = Object.entries(params).map(([field, value]) => [field, String(value)]).sort(([a], [b]) => (a < b ? -1 : 1));
   const { answer, from } = await askOnce([indexer.name, indexer.url, asked], opts, async shared => {
     const local = await indexerIsLocal(indexer);
-    const reply = await readReply(await timeIndexerPage(indexer.name, opts.page, () => askThroughDoor(indexer.url, {
+    const { body, finalUrl } = await timeIndexerPage(indexer.name, opts.page, () => askThroughDoor(indexer.url, {
       indexer: indexer.name, kind: 'search', for: shared.for, stop: shared.stop, timeoutMs: opts.timeoutMs,
       params, local, headers: { 'User-Agent': userAgent() },
-    })), { url: indexer.url, params });
+    }));
+    const reply = await readReply(body, { url: indexer.url, finalUrl, params });
     return { answer: reply, good: reply.isList };
   });
   return { reply: answer, from };

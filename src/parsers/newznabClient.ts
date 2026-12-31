@@ -49,7 +49,7 @@ function apiLimitsOf(channel: any): ApiLimits | undefined {
 export class NewznabErrorReply extends Error {
   readonly code: string;
   readonly description: string;
-  constructor(code: string, description: string, asked?: { url?: string; params?: Record<string, unknown> }) {
+  constructor(code: string, description: string, asked?: { url?: string; finalUrl?: string; params?: Record<string, unknown> }) {
     const cleanCode = String(code ?? '').replace(/[\s\p{Cc}]+/gu, ' ').trim().slice(0, 32);
     const cleanDescription = cleanIndexerWords(String(description ?? ''), { ...asked, maxChars: 200, unescape: false });
     super(`the indexer answered error ${cleanCode}: ${cleanDescription}`);
@@ -71,7 +71,7 @@ function appendBoundedLanguages(target: string[], raw: string): void {
 // Extracts NZBSearchResult[] plus total/offset from <newznab:response>; throws NewznabErrorReply for an error reply.
 export async function parseNewznabXmlWithMeta(
   xmlData: string,
-  asked?: { url?: string; params?: Record<string, unknown> },
+  asked?: { url?: string; finalUrl?: string; params?: Record<string, unknown> },
 ): Promise<NewznabParsedResponse> {
   const parsed = await parseStringPromise(xmlData);
   const error = parsed?.error?.$;
@@ -175,7 +175,7 @@ export async function fetchIndexerCaps(
   { indexer, wholeMs, notAsSaved }: { indexer?: string; wholeMs?: number; notAsSaved?: boolean } = {},
 ): Promise<IndexerCaps> {
   const params = { t: 'caps', apikey: apiKey };
-  const reply = await askThroughDoor(url, {
+  const { body: reply, finalUrl } = await askThroughDoor(url, {
     indexer, notAsSaved, kind: 'caps', for: { what: 'page' }, local, wholeMs,
     params,
     timeoutMs: 10000,
@@ -187,7 +187,7 @@ export async function fetchIndexerCaps(
   if (!caps) {
     const e = parsed?.error?.$;
     throw e
-      ? new NewznabErrorReply(String(e.code ?? ''), String(e.description ?? ''), { url, params })
+      ? new NewznabErrorReply(String(e.code ?? ''), String(e.description ?? ''), { url, finalUrl, params })
       : new Error('no <searching> block in the caps reply');
   }
 

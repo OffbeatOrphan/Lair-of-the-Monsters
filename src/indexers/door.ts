@@ -109,7 +109,7 @@ function heard(asked: DoorRequest & { names?: string[] }, sentAt: number, url: s
   if (asked.indexer !== undefined && !asked.notAsSaved) cooldown.answered(asked.indexer, asked.kind, reply, sentAt, url, params, finalUrl);
 }
 
-const finalUrlOf = (res: { request?: { res?: { responseUrl?: unknown } } } | undefined): string | undefined =>
+export const finalUrlOf = (res: { request?: { res?: { responseUrl?: unknown } } } | undefined): string | undefined =>
   typeof res?.request?.res?.responseUrl === 'string' ? res.request.res.responseUrl : undefined;
 
 /** A signal that aborts with the stop, and with a TimeoutError after `ms`, counted from now. */
@@ -128,11 +128,11 @@ function cutAfter(ms: number | undefined, stop: AbortSignal | undefined) {
 const headerMap = (headers: object) => new Map(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), Array.isArray(v) ? v.join(', ') : String(v)]));
 
 /**
- * A search page or the capabilities: the body of a good answer. Any other answer, and a request that got none, rejects
- * as axios says it. `wholeMs`: the most the whole answer may take (defaults to `timeoutMs`), past which it rejects with
- * a TimeoutError.
+ * A search page or the capabilities: the body and final URL of a good answer. Any other answer, and a request that got
+ * none, rejects as axios says it. `wholeMs`: the most the whole answer may take (defaults to `timeoutMs`), past which
+ * it rejects with a TimeoutError.
  */
-export async function askThroughDoor(url: string, asked: DoorRequest & { params: Record<string, unknown>; wholeMs?: number }): Promise<string> {
+export async function askThroughDoor(url: string, asked: DoorRequest & { params: Record<string, unknown>; wholeMs?: number }): Promise<{ body: string; finalUrl?: string }> {
   const { params, headers, timeoutMs, wholeMs, local = false, stop } = asked;
   const { sentAt, leave } = await enter(asked);
   const cut = cutAfter(wholeMs ?? timeoutMs, stop);
@@ -143,8 +143,9 @@ export async function askThroughDoor(url: string, asked: DoorRequest & { params:
       transformResponse: (body: unknown) => body, // as it was sent: axios would make an object of JSON
       ...indexerAxiosOptions(url, local),
     });
-    heard(asked, sentAt, url, params, response.status, headerMap(response.headers), response.data, finalUrlOf(response));
-    return response.data;
+    const finalUrl = finalUrlOf(response);
+    heard(asked, sentAt, url, params, response.status, headerMap(response.headers), response.data, finalUrl);
+    return { body: response.data, finalUrl };
   } catch (err) {
     if (cut.signal.aborted) throw cut.signal.reason;
     const refused = axios.isAxiosError(err) ? err.response : undefined;

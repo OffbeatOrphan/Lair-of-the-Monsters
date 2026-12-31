@@ -11,7 +11,7 @@ import { UsenetIndexer, NZBSearchResult, DEFAULT_INDEXER_TIMEOUT_SECONDS } from 
 import { config } from '../config/index.js';
 import { SEARCH_SWITCHES } from '../config/searchSwitches.js';
 import { indexerLimitWords } from '../indexerFetch.js';
-import { IndexerNotAskedError } from '../indexers/door.js';
+import { finalUrlOf, IndexerNotAskedError } from '../indexers/door.js';
 import { cleanIndexerWords } from '../indexers/reply.js';
 import { NoTurnError } from '../indexers/line.js';
 import { runSearches, StillOut, type InLine, type ListSearch } from '../indexers/listSearch.js';
@@ -244,7 +244,7 @@ export class UsenetSearcher {
         if (error.response) {
           console.error(`   Status: ${error.response.status}`);
           const snippet = typeof error.response.data === 'string'
-            ? cleanIndexerWords(error.response.data, { url: this.indexer.url, params: { apikey: this.indexer.apiKey, q: query }, names: [query], maxChars: 200 })
+            ? cleanIndexerWords(error.response.data, { url: this.indexer.url, finalUrl: finalUrlOf(error.response), params: { apikey: this.indexer.apiKey, q: query }, names: [query], maxChars: 200 })
             : '';
           console.error(`   Data: ${named(snippet)}`);
         } else {
