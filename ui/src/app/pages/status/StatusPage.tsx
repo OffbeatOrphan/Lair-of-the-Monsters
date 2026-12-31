@@ -183,6 +183,9 @@ function playDetail(p: PlayRecord): string {
   return p.failedSources ? `${from}, after ${p.failedSources} ${p.failedSources === 1 ? 'Source' : 'Sources'} failed` : from;
 }
 
+/** Why a clearing failed; some of the words given end in a full stop already. */
+const notCleared = (e: unknown) => `Not cleared. ${(e as Error).message.replace(/\.$/, '')}.`;
+
 /** Clear history: asks first, then empties the saved plays; the plays on the page go when the answer comes. */
 function ClearHistory({ onCleared }: { onCleared: () => void }) {
   const opener = useRef<HTMLButtonElement>(null);
@@ -200,7 +203,7 @@ function ClearHistory({ onCleared }: { onCleared: () => void }) {
       setAsking(false);
       onCleared();
     } catch (e) {
-      setError(`Not cleared. ${(e as Error).message}.`);
+      setError(notCleared(e));
     }
     setBusy(false);
   };
@@ -393,7 +396,7 @@ function Caches() {
       setUnread(false);
       setSaid({ of: which, ok: true, text: r.message });
     } catch (e) {
-      setSaid({ of: which, ok: false, text: `Not cleared. ${(e as Error).message}.` });
+      setSaid({ of: which, ok: false, text: notCleared(e) });
       await read(); // some of it may be gone
     }
     setBusy(null);
