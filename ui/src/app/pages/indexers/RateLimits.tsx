@@ -151,8 +151,8 @@ export function RateLimitsSection({ ix, startOpen, triggerRef, onSaved }: {
       </Collapsible.Trigger>
       <Collapsible.Panel className="border-t border-border px-6 pt-4">
         {/* The bar it ends in stays in sight while the dialog scrolls; a field that is refused or reached with Tab stops
-            above it (scroll-mb: the bar with its words on a second line). */}
-        <form ref={form} noValidate aria-label="Rate limits" onKeyUp={(e) => e.key === 'Tab' && reveal(e.target as Element)} className="[&_:is([data-limit-row],[role=switch])]:scroll-mt-4 [&_:is([data-limit-row],[role=switch])]:scroll-mb-28 flex flex-col gap-4 [&>:last-child]:sticky [&>:last-child]:bottom-0 [&>:last-child]:z-10 [&>:last-child]:-mx-6 [&>:last-child]:mb-0 [&>:last-child]:px-6" onSubmit={submit}>
+            above it (scroll-mb: the bar with its words on a second line). -bottom-5: over the dialog's own padding. */}
+        <form ref={form} noValidate aria-label="Rate limits" onKeyUp={(e) => e.key === 'Tab' && reveal(e.target as Element)} className="[&_:is([data-limit-row],[role=switch])]:scroll-mt-4 [&_:is([data-limit-row],[role=switch])]:scroll-mb-28 flex flex-col gap-4 [&>:last-child]:sticky [&>:last-child]:-bottom-5 [&>:last-child]:z-10 [&>:last-child]:-mx-6 [&>:last-child]:mb-0 [&>:last-child]:px-6" onSubmit={submit}>
           <p className="m-0 text-[13px] text-text-muted">Fill in what you know of this indexer’s own limits. Saving needs no key.</p>
           {RATE_LIMITS.map((k) => (
             <div key={k} className="contents">
