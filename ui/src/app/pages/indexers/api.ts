@@ -19,8 +19,8 @@ export interface IndexerRow {
   host: string;
   enabled: boolean;
   askedBy: string;
-  /** A backup indexer: asked only when the others found nothing sure. */
-  backup: boolean;
+  /** 0: Main. 1 and up: Backup 1, Backup 2 and so on, asked only when those before it found nothing sure. */
+  backupPlace: number;
   /** Its Rate limits; one that is absent is not set. */
   rateLimits: RateLimits;
   /** warn: it rests, `resting` saying what (absent: everything) and until when (absent: the next request shows it). */
@@ -66,7 +66,7 @@ const at = (name: string) => `/api/indexers/${encodeURIComponent(name)}`;
 export const switchIndexer = (name: string, on: boolean) => post(`${at(name)}/switch`, { on });
 /** Try now and Retry: one small test search. */
 export const tryIndexer = (name: string) => post(`${at(name)}/try`);
-export const markBackup = (name: string, on: boolean) => post(`${at(name)}/backup`, { on });
+export const saveBackupPlace = (name: string, place: number) => post(`${at(name)}/backup`, { place });
 export const saveRateLimits = (name: string, rateLimits: RateLimits) => post(`${at(name)}/limits`, { rateLimits });
 export const removeIndexer = (name: string) => post<{ undo?: string }>(`${at(name)}/remove`);
 export const restoreIndexer = (undo: string) => post('/api/indexers/restore', { undo });

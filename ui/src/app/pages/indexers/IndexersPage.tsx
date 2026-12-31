@@ -11,8 +11,8 @@ import { SignInForm } from '@/auth/SignIn';
 import { AddIndexer } from '@/indexers/AddIndexer';
 import { setFailingIndexers } from '@/indexers/failing';
 import { cn } from '@/lib/utils';
-import { loadTable, markBackup, removeIndexer, restoreIndexer, switchIndexer, tryIndexer, type IndexerRow, type IndexerTable, type RateLimits } from './api';
-import { IndexerItem, RemovedItem, cols } from './IndexerList';
+import { loadTable, removeIndexer, restoreIndexer, saveBackupPlace, switchIndexer, tryIndexer, type IndexerRow, type IndexerTable, type RateLimits } from './api';
+import { IndexerItem, RemovedItem, backupPlaces, cols } from './IndexerList';
 import { EditDialog, LookupDialog } from './Dialogs';
 
 type Load = { phase: 'loading' } | { phase: 'ready'; table: IndexerTable } | { phase: 'failed'; error: string; signedOut: boolean };
@@ -35,7 +35,7 @@ function Indexers({
   /** Why the last Remove didn't happen, in words. */
   removeError: string | null;
   onSwitch: (ix: IndexerRow, on: boolean) => Promise<string | null>;
-  onBackup: (ix: IndexerRow, on: boolean) => Promise<string | null>;
+  onBackup: (ix: IndexerRow, place: number) => Promise<string | null>;
   onTry: (ix: IndexerRow) => Promise<{ ok: boolean; message: string }>;
   onEdit: (ix: IndexerRow) => void;
   onRemove: (ix: IndexerRow) => void;
@@ -76,7 +76,8 @@ function Indexers({
               ix={ix}
               now={now}
               onSwitch={(on) => onSwitch(ix, on)}
-              onBackup={(on) => onBackup(ix, on)}
+              places={backupPlaces(table.indexers)}
+              onBackup={(place) => onBackup(ix, place)}
               onTry={() => onTry(ix)}
               onEdit={() => onEdit(ix)}
               onRemove={() => onRemove(ix)}
@@ -236,8 +237,8 @@ export function IndexersPage() {
     return null;
   };
 
-  const onBackup = async (ix: IndexerRow, on: boolean) => {
-    const r = await markBackup(ix.name, on);
+  const onBackup = async (ix: IndexerRow, place: number) => {
+    const r = await saveBackupPlace(ix.name, place);
     if (!r.ok) return r.message;
     await reload();
     return null;

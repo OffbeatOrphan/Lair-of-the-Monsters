@@ -1,12 +1,12 @@
 // The Indexers page's table: failing first, each indexer with its state in words, today's use of
 // its limits as the indexer reports it, what Kaiju Search asks it by, an on/off switch that saves at once and says
-// Saved, a Backup switch (asked only when the others find nothing sure), and Edit / Remove. A failing indexer's row adds its message and "Update API key";
+// Saved, its place, Main or a Backup (asked only when those before it find nothing sure), and Edit / Remove. A failing indexer's row adds its message and "Update API key";
 // one that refused its key Retry too; one that rests says why and for how long, with Try now. Removing leaves a row saying
 // "Removed <name>." with Undo in its place, never an "Are you sure?" box.
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Switch } from '@base-ui/react/switch';
 import { Meter } from '@base-ui/react/meter';
-import { CircleCheck, CircleX, LoaderCircle } from 'lucide-react';
+import { ChevronDown, CircleCheck, CircleX, LoaderCircle } from 'lucide-react';
 import { Button, StateLine } from '@/components/form';
 import { row } from '@/components/layout';
 import { cn } from '@/lib/utils';
@@ -124,28 +124,58 @@ function OnSwitch({ ix, save, saving }: { ix: IndexerRow; save: (on: boolean) =>
   );
 }
 
-/** The Backup switch: a backup indexer is asked for a title only when the others found nothing sure.
- *  It saves at once and says Saved beside it, or why not. */
-function BackupSwitch({ ix, onBackup }: { ix: IndexerRow; onBackup: (on: boolean) => Promise<string | null> }) {
+/** The places an indexer can be given: Main (0), then a Backup for each other indexer, at least one, and any higher one in use. */
+export function backupPlaces(indexers: IndexerRow[]): number[] {
+  const most = Math.max(1, indexers.length - 1);
+  const higher = new Set(indexers.map((i) => i.backupPlace).filter((p) => p > most));
+  return [...Array(most + 1).keys(), ...[...higher].sort((a, b) => a - b)];
+}
+
+/** The row's place among the backups: Main, Backup 1, Backup 2 and so on; several indexers can share one. It saves at
+ *  once and says Saved beside it, or why not. It stays usable while it saves, so that the arrow keys can go past a
+ *  place: the last one chosen is saved last. */
+function PlaceChoice({ ix, places, onBackup }: { ix: IndexerRow; places: number[]; onBackup: (place: number) => Promise<string | null> }) {
+  const id = useId();
   const [saving, setSaving] = useState<Saving>({ phase: 'idle' });
-  const save = async (on: boolean) => {
+  /** What was chosen, until the table has it. */
+  const [chosen, setChosen] = useState<number | null>(null);
+  const next = useRef<number | null>(null);
+  const save = async (place: number) => {
+    setChosen(place);
+    next.current = place;
+    if (saving.phase === 'busy') return; // the save under way takes it next
     setSaving({ phase: 'busy' });
-    const why = await onBackup(on);
+    let why: string | null = null;
+    while (next.current !== null) {
+      const now: number = next.current;
+      next.current = null;
+      why = await onBackup(now);
+    }
+    setChosen(null);
     setSaving(why ? { phase: 'failed', why } : { phase: 'saved' });
   };
   return (
     <div className="mt-1 flex flex-col gap-0.5">
-      <span className="inline-flex flex-wrap items-center gap-2 text-[13px] font-medium text-text-muted">
-        <Switch.Root
-          checked={ix.backup}
-          disabled={saving.phase === 'busy'}
-          onCheckedChange={save}
-          aria-label={`${ix.name} as a backup`}
-          className="relative inline-flex h-5 w-8 shrink-0 cursor-pointer items-center rounded-full border border-border-strong bg-sunken transition-colors duration-100 ease-out data-[checked]:border-accent-text data-[checked]:bg-accent data-[disabled]:cursor-wait"
-        >
-          <Switch.Thumb className="block size-[14px] translate-x-[2px] rounded-full bg-surface transition-transform duration-100 ease-out data-[checked]:translate-x-[14px] data-[checked]:bg-on-accent" />
-        </Switch.Root>
-        <span aria-hidden>Backup</span>
+      <span className="flex flex-wrap items-center gap-2 text-[13px] font-medium text-text-muted">
+        <label htmlFor={id}>
+          Place<span className="sr-only"> of {ix.name}</span>
+        </label>
+        <span className="relative inline-flex">
+          <select
+            id={id}
+            value={chosen ?? ix.backupPlace}
+            onChange={(e) => void save(Number(e.target.value))}
+            aria-describedby={ix.backupPlace > 0 ? `${id}-note` : undefined}
+            className="h-8 cursor-pointer appearance-none rounded-sm border border-border-strong bg-surface pr-8 pl-3 text-[14px] text-text"
+          >
+            {places.map((p) => (
+              <option key={p} value={p}>
+                {p === 0 ? 'Main' : `Backup ${p}`}
+              </option>
+            ))}
+          </select>
+          <ChevronDown aria-hidden size={16} className="pointer-events-none absolute top-2 right-2" />
+        </span>
         <span role="status" aria-live="polite" className="inline-flex items-center">
           {saving.phase === 'busy' && (
             <span className="inline-flex items-center gap-1.5">
@@ -167,7 +197,11 @@ function BackupSwitch({ ix, onBackup }: { ix: IndexerRow; onBackup: (on: boolean
           )}
         </span>
       </span>
-      {ix.backup && <span className={muted}>Asked only when your other indexers find nothing sure</span>}
+      {ix.backupPlace > 0 && (
+        <span id={`${id}-note`} className={muted}>
+          Asked only when the indexers before it find nothing sure
+        </span>
+      )}
     </div>
   );
 }
@@ -212,14 +246,16 @@ function HeldBack({ ix, tried, onTry, onEdit }: { ix: IndexerRow; tried: Tried; 
 }
 
 export function IndexerItem({
-  ix, now, onSwitch, onBackup, onTry, onEdit, onRemove,
+  ix, now, places, onSwitch, onBackup, onTry, onEdit, onRemove,
 }: {
   ix: IndexerRow;
   now: number;
+  /** What its place can be (`backupPlaces`). */
+  places: number[];
   /** Saves on or off; resolves with the failure in words, or null when saved. */
   onSwitch: (on: boolean) => Promise<string | null>;
-  /** Saves the Backup switch; resolves as onSwitch does. */
-  onBackup: (on: boolean) => Promise<string | null>;
+  /** Saves its place among the backups; resolves as onSwitch does. */
+  onBackup: (place: number) => Promise<string | null>;
   /** Sends one test search; resolves with what came of it, once the table was read again. */
   onTry: () => Promise<{ ok: boolean; message: string }>;
   onEdit: () => void;
@@ -259,7 +295,7 @@ export function IndexerItem({
           {ix.host}
         </p>
         <p className={cn('m-0', muted)}>{ix.askedBy}</p>
-        <BackupSwitch ix={ix} onBackup={onBackup} />
+        <PlaceChoice ix={ix} places={places} onBackup={onBackup} />
         <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
           <Button kind="quiet" onClick={onEdit}>
             Edit<span className="sr-only"> {ix.name}</span>
