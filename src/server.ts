@@ -10,7 +10,7 @@ import './utils/envFile.js';
 import './utils/appLogFirst.js';
 import './utils/noEnvProxy.js';
 import express from 'express';
-import { clearSearchCache, addonManifest, streamsFor } from './addon/index.js';
+import { clearSearchCache, savedSearchCount, addonManifest, streamsFor } from './addon/index.js';
 import { mountPlayerLinks } from './addon/stremioRoutes.js';
 import { config, getIndexers, addIndexer, updateSettings, getProviders, addProvider, updateProvider } from './config/index.js';
 import { handleStream, clearProfileStreamState } from './play/index.js';
@@ -50,7 +50,7 @@ import { noSavedSecretsInWords } from './config/savedSecrets.js';
 import { configData, configUnreadable, saveConfigFile, changeConfig, CONFIG_FILE, HELPER_FILE, NEWEST_VERSION_FILE, appProvider } from './config/index.js';
 import { createStatusRoutes } from './routes/status.js';
 import { createHealthHandler } from './routes/health.js';
-import { clearCacheWith } from './status/clearCache.js';
+import { cachesOf } from './status/caches.js';
 import { createSetupRoutes } from './routes/setup.js';
 import { createUsenetProviderRoutes } from './routes/usenetProvider.js';
 import { createTitleLookupRoutes } from './routes/titleLookups.js';
@@ -263,10 +263,13 @@ app.use('/api/lookups', createTitleLookupRoutes({
   testTvdb: testTvdbKey,
 }));
 
-// The Status page. Its Clear cache forgets saved searches, remembered Sources and the Backend's cached video.
+// The Status page, with what is in each cache and the clearing of them.
 app.use('/api/status', createStatusRoutes({
   version: CODENAME_KAIJU_VERSION,
-  clearCache: clearCacheWith(clearSearchCache),
+  caches: cachesOf({
+    count: () => ({ titles: savedSearchCount(), searches: 0 }),
+    clear: () => ({ titles: clearSearchCache(), searches: 0 }),
+  }),
   profileNameOf,
 }));
 

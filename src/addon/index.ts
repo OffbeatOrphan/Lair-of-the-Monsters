@@ -21,7 +21,7 @@ import { config } from '../config/index.js';
 import { SEARCH_CACHE_TTL_SECONDS } from '../config/fixedValues.js';
 import { FAILED_LOOKUP_S, onFailedLookup } from '../utils/failedLookups.js';
 import { setRelist } from '../play/streamHandler.js';
-import { clearRegenerationGroups, addToRegenerationGroup, clearTimeoutEntries, headStart, listAsked, isPlayEntryActive, clearResolvedSessions, offerBackups, clearBackupAsks, type RegenerationCandidate } from '../play/index.js';
+import { clearRegenerationGroups, addToRegenerationGroup, headStart, listAsked, isPlayEntryActive, clearResolvedSessions, offerBackups, clearBackupAsks, type RegenerationCandidate } from '../play/index.js';
 import { sessionKeyOf, type PlayContext } from '../play/playContext.js';
 import { resolveTitle, resolveNamedAnime, LOOKUP_LIMIT_MS, type ResolvedTitleInfo } from './titleResolver.js';
 import { within } from '../lookups/nameLookup.js';
@@ -65,14 +65,16 @@ type Releases = any[];
  *  again (`listRuleForTitle`), with the dead marks and the viewer's settings of its time. */
 interface SavedSearch { found: Releases; facts: TitleFacts }
 
+/** How many searches are saved, one for each title asked for. */
+export const savedSearchCount = (): number => cache.keys().length;
+
 /** Forget every saved search (and what hangs on them); returns how many searches were saved. */
 export function clearSearchCache(): number {
-  const searches = cache.keys().length;
+  const searches = savedSearchCount();
   cache.flushAll();
   pendingLate.clear();
   backupAsks.clear();
   clearRegenerationGroups();
-  clearTimeoutEntries();
   clearResolvedSessions();
   clearBackupAsks();
   return searches;

@@ -16,7 +16,7 @@ export { linkRefsOf } from './streamLinks.js';
 export { remember, recall } from './sourceMemory.js';
 
 // Stream cache & cache utilities
-export { clearTimeoutEntries, clearReadyCache, forgetDeadSources, saveCacheToDisk } from './streamCache.js';
+export { clearReadyCache, forgetDeadSources, saveCacheToDisk } from './streamCache.js';
 
 // The Play entry: its sessions and the adapter that runs its Walk
 export { headStart, listAsked, clearResolvedSessions } from './playEntry.js';

@@ -85,7 +85,7 @@ try {
   const clear = await fetch(`http://127.0.0.1:${port}/api/status/clear-cache`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
   const cleared = await clear.json();
   assert.equal(clear.status, 200, JSON.stringify(cleared));
-  assert.ok(cleared.searches >= 1, 'Clear cache forgot the saved search');
+  assert.ok(cleared.cleared.search.titles >= 1, 'Clear cache forgot the saved title');
   assert.equal(reactor.calls.filter(c => c.path === '/v1/cache/clear').length, 1, 'and had the Reactor free its saved video');
   assert.equal(await list('tt0133093'), 200);
   assert.ok(searches().length > before, 'after Clear cache the list searches the indexer again');

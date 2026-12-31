@@ -181,6 +181,7 @@ try {
       { key: 'synthetic-default-key', name: 'King of the Kaiju', default: true, url: 'http://192.168.1.20:1337/stremio/synthetic-default-key/manifest.json' },
       { key: 'synthetic-tv-key', name: "Mom's TV", default: false, url: 'http://192.168.1.20:1337/stremio/synthetic-tv-key/manifest.json', tvAddress: 'http://192.168.1.31:1337' },
     ] };
+  const CACHES = { video: { bytes: 2_254_857_830 }, search: { titles: 214, searches: 1068 }, nzb: { files: 312, bytes: 121_634_816 }, sources: { healthy: 41, dead: 9 } };
   const states = {
     // The name check switched off: its save answered here, so the server keeps the default for the next shot.
     '/playback': {
@@ -245,6 +246,26 @@ try {
         });
         await page.reload();
         await page.getByText('A Synthetic Show, S01E02').waitFor();
+      },
+      // The caches with something in each, made up; then one just cleared.
+      caches: async (page) => {
+        await signIn(page);
+        await page.unrouteAll();
+        await page.route('**/api/status/caches', (r) => r.fulfill({ json: CACHES }));
+        await page.reload();
+        await page.getByText('214 titles, 1,068 searches').waitFor();
+        await page.waitForLoadState('networkidle');
+      },
+      'cache-cleared': async (page) => {
+        await page.route('**/api/status/clear-cache', (r) => r.fulfill({ json: { message: 'Cleared 312 NZB files.', caches: { ...CACHES, nzb: { files: 0, bytes: 0 } } } }));
+        await page.getByRole('button', { name: 'Clear NZB file cache' }).click();
+        await page.getByText('Cleared 312 NZB files.').waitFor();
+      },
+      'cache-not-cleared': async (page) => {
+        await page.route('**/api/status/clear-cache', (r) => r.fulfill({ status: 500, json: { error: 'the Yamata Reactor could not clear its cache: the Yamata Reactor is not running' } }));
+        await page.getByRole('button', { name: 'Clear all caches' }).click();
+        await page.getByText(/^Not cleared/).waitFor();
+        await page.unrouteAll();
       },
       // Clear history asking first, over the page with plays.
       'clear-history': async (page) => {

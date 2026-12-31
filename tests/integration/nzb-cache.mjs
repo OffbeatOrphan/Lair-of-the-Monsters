@@ -71,7 +71,7 @@ try {
   assert.equal(downloads(), 1, 'no second download');
 
   const cleared = await post('/api/status/clear-cache', {});
-  assert.equal(cleared.nzbs, 1, JSON.stringify(cleared));
+  assert.equal(cleared.cleared.nzb.files, 1, JSON.stringify(cleared));
   assert.deepEqual(fs.readdirSync(FOLDER), []);
   await nextDay();
   await play();
