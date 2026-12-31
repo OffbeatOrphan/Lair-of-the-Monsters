@@ -70,12 +70,18 @@ export function applyRemakeFilter(allResults: any[], hasRemake?: boolean, episod
 }
 
 /**
- * A disc image by its name: a full Blu-ray (COMPLETE BLURAY, BDMV, BD25/50/66/100) or an ISO or IMG image. The Backend
- * can't play one, so it is never listed.
+ * A disc image by its name: a full Blu-ray (COMPLETE BLURAY, BDMV, BD25/50/66/100, or an untouched Blu-ray carrying a
+ * raw disc video codec like AVC/MPEG-2/VC-1 without REMUX or a re-encode tag), a full DVD (DVD5/DVD9, DVDR/DVD-R,
+ * VIDEO_TS), or an ISO or IMG image. The Backend can't play one, so it is never listed.
  */
-const DISC_IMAGE = /\bCOMPLETE[. _-](UHD[. _-])?BLU-?RAY\b|\bBDMV\b|\bBD(25|50|66|100)\b|\b(UHD|BD)[. _-]?ISO\b|(^|[. _-])(ISO|IMG)([. _-]|$)/i;
+const DISC_IMAGE = /\bCOMPLETE[. _-](UHD[. _-])?BLU-?RAY\b|\bBDMV\b|\bBD(25|50|66|100)\b|\b(UHD|BD|DVD)[. _-]?ISO\b|(^|[. _-])(ISO|IMG)([. _-]|$)|\bDVD-?[59]\b|\bDVD-?R\b|\bVIDEO_TS\b/i;
+const BLURAY_TAG = /\bBLU-?RAY\b/i;
+const RAW_DISC_CODEC = /\b(?:AVC|MPEG-?2|VC-?1)\b/i;
+const STREAMABLE_RELEASE_TAG = /\b(?:(?:BD|UHD|DVD)?REMUX|x26[45]|H[.-]?26[45]|XviD|AV1)\b/i;
 
-export const isDiscImageRelease = (title: string): boolean => DISC_IMAGE.test(title);
+export const isDiscImageRelease = (title: string): boolean =>
+  DISC_IMAGE.test(title)
+  || (BLURAY_TAG.test(title) && RAW_DISC_CODEC.test(title) && !STREAMABLE_RELEASE_TAG.test(title));
 
 /**
  * The old setting "which resolutions to show", for a Biome without answers: drop a release whose resolution is hidden.
