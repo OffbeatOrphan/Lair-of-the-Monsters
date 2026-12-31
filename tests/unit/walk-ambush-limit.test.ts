@@ -140,6 +140,24 @@ test('a library hit that is a maybe waits for a sure Source that waits for its i
   assert.deepEqual([0, 1, 2].flatMap(i => a.gone(i)), ['markDead 0', 'park 4', 'markDead 1', 'markDead 2', 'settleNone held']);
 });
 
+test('after a press the sure Source that waited is grabbed before a library hit that is a maybe plays', () => {
+  const a = ambush([...only(4), ['A']], { maybes: [4], hits: new Map([[4, '/v/lib.mkv']]) });
+  a.run(a.walk.start());
+  assert.deepEqual(a.gone(0), ['markDead 0', 'park 4']);
+  for (const index of [1, 2]) a.walk.on({ type: 'grabbed', index });
+  assert.deepEqual(a.press(), ['grab 3'], 'the hit leaves it its place in the hunt');
+  assert.deepEqual(a.gone(3), ['markDead 3', 'settle 4']);
+});
+
+test('after a press with no grab left the library hit plays, though a sure Source waited', () => {
+  const a = ambush([...only(4), ['A']], { maybes: [4], hits: new Map([[4, '/v/lib.mkv']]) });
+  while (a.limits.grabCount < WALK_MAX_GRABS - 3) a.limits.grab();
+  a.run(a.walk.start());
+  a.gone(0);
+  for (const index of [1, 2]) a.walk.on({ type: 'grabbed', index });
+  assert.deepEqual(a.press(), ['ceiling', 'settle 4']);
+});
+
 test('a Source clearly too short does not play while another waits for its indexer', () => {
   const a = ambush([['A'], ['B'], ['A']], { most: 1, length: 6000 });
   a.run(a.walk.start());

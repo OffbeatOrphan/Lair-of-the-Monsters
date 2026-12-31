@@ -29,7 +29,8 @@
  *   not refused: a Release that only waits for it (`isHeld`) has not been tried and has not failed. So the backups are
  *   not asked while a sure one waits, nothing plays that goes after it (a maybe after a sure one, a Source clearly too
  *   short), and with nothing else to do the hunt ends `held`, which is no failure. A press lifts the number (`lift`),
- *   and a hunt still under way goes on with those Releases (`pressed`), in their list places.
+ *   and a hunt still under way goes on with those Releases (`pressed`), in their list places: they are grabbed before a
+ *   library hit that goes after them plays.
  * - A list still growing: when the list went out before a slower indexer answered, the Walk is `open` and its
  *   late Sources join it (`more`, put after what the Walk reached) until the list is whole (`closed`). A Release the
  *   Walk has no verdict on, as its indexers refused, their links were gone or an indexer's NZB had a hole, is grabbed
@@ -509,6 +510,8 @@ export class Walk {
     while (this.room() && this.enter(out)) {
       if (this.settled()) return;
     }
+    if (this.limits.stopped) this.unpark(out); // one that waited for a Source no grab is left for
+    if (this.settled()) return;
     this.askBackups(out);
     this.handOver(out);
     if (this.settled()) return;
@@ -561,7 +564,7 @@ export class Walk {
     return true;
   }
 
-  /** Room for one more Source: fewer than `inFlight` walked, or a healthy one that waits leaves its place to one of a
+  /** Room for one more Source: fewer than `inFlight` walked, or a ready one that waits leaves its place to one of a
    *  group that goes before its own. */
   private room(): boolean {
     const walked = this.members.filter(m => !this.finished(m) && !m.short);
@@ -569,12 +572,18 @@ export class Walk {
     const next = this.nextUp();
     if (next === null) return false;
     const group = typeof next === 'number' ? this.groupOf(next) : this.groupOfMember(next);
-    const leaves = (m: WalkMember) => m.check === 'healthy' && m.prepare === 'idle' && this.groupOfMember(m) > group;
+    const leaves = (m: WalkMember) => this.isReady(m) && this.groupOfMember(m) > group;
     return walked.filter(m => !leaves(m)).length < this.opts.inFlight;
   }
 
   private canEnter(): boolean {
     return !this.limits.stopped && this.nextUp() !== null;
+  }
+
+  /** The tier (`tierOf`) of what enters next; Infinity when nothing can. */
+  private nextTier(): number {
+    const next = this.limits.stopped ? null : this.nextUp();
+    return next === null ? Infinity : typeof next === 'number' ? this.tierOf(next) : this.tierOfMember(next);
   }
 
   /** What enters next: a Release to grab again (it keeps its place), or the index of an untried one of a group before. */
@@ -738,9 +747,10 @@ export class Walk {
   }
 
   /** A library hit plays only once none is being prepared and it goes before every Source still grabbed above it; one
-   *  above that is checked, or found healthy, does not hold it. One that goes after a Release that waits for a press waits too. */
+   *  above that is checked, or found healthy, does not hold it. One that goes after a Release that waits for a press waits too, and once the press came
+   *  until that Release has entered. */
   private tryLibrary(m: WalkMember, out: WalkDecision[], entering: boolean): void {
-    const blocked = this.tierOfMember(m) > this.heldTier() || this.members.some(x => x.prepare === 'preparing' || (x.index < m.index && x.grab === 'grabbing' && !this.goesBefore(m, x)));
+    const blocked = this.tierOfMember(m) > Math.min(this.heldTier(), this.nextTier()) || this.members.some(x => x.prepare === 'preparing' || (x.index < m.index && x.grab === 'grabbing' && !this.goesBefore(m, x)));
     if (blocked) { if (entering) out.push({ type: 'park', index: m.index }); return; }
     this.settle(m, 'library', this.hits.get(m.index)!, out);
   }
