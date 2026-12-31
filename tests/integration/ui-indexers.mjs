@@ -151,7 +151,7 @@ try {
 
   // axe does not measure borders.
   await check('the Main or Backup choice in a failing indexer\'s row has an edge of at least 3:1 on the row, light and dark', async () => {
-    const edge = (name) => row(name).getByLabel(`Use as, ${name}`).evaluate((choice) => {
+    const edge = (name) => row(name).getByLabel(`Use as (${name})`).evaluate((choice) => {
       const rgb = (c) => c.match(/^rgb\((\d+), (\d+), (\d+)\)$/).slice(1).map(Number);
       const light = (c) => rgb(c).map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
         .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
@@ -286,7 +286,7 @@ try {
 
   await check('the Main or Backup choice: Main by default, a Backup for each other indexer; saved at once, kept over a restart, and chosen by keyboard', async () => {
     await page.reload(); // the On switch's Saved above is gone
-    const place = (name = 'Limits indexer') => row(name).getByRole('combobox', { name: `Use as, ${name}` });
+    const place = (name = 'Limits indexer') => row(name).getByRole('combobox', { name: `Use as (${name})` });
     const chosen = (name) => place(name).evaluate((e) => e.selectedOptions[0].textContent);
     const offered = () => place().getByRole('option').allTextContents();
     const said = () => row('Limits indexer').getByRole('status').getByText('Saved', { exact: true }).waitFor();

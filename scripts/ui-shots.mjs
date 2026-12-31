@@ -465,7 +465,7 @@ try {
         await call('/api/indexers/Quiet%20Harbour/backup', { place: 1 });
         await call(`/api/indexers/${encodeURIComponent(long)}/backup`, { place: 0 });
         await page.reload();
-        await page.getByLabel(`Use as, ${long}`).selectOption('Backup 2');
+        await page.getByLabel(`Use as (${long})`).selectOption('Backup 2');
         await page.getByText('Saved', { exact: true }).waitFor();
       },
       edit: async (page) => {
