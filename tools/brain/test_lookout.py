@@ -247,16 +247,22 @@ class LookTest(LookoutCase):
         self.assertIn('another public repo of the account', self.alerts[-1])
 
     def test_the_lair_is_told_as_known_and_only_by_its_full_name(self):
-        """#1279: it is public on purpose; every other repo is a find, however near its name."""
+        """#1279: the public working repos are public on purpose; every other repo is a find, however near its name."""
         repos = self.github.pages[f'/users/{OWNER}/repos']
         lair = 'OffbeatOrphan/Lair-of-the-Monsters'
-        self.github.pages[f'/users/{OWNER}/repos'] = [*repos, {'full_name': lair, 'name': 'Lair-of-the-Monsters'}]
+        player = 'OffbeatOrphan/Orochi-Player-Dev'
+        self.github.pages[f'/users/{OWNER}/repos'] = [
+            *repos,
+            {'full_name': lair, 'name': 'Lair-of-the-Monsters'},
+            {'full_name': player, 'name': 'Orochi-Player-Dev'},
+        ]
         for args in ((), ('due',)):  # `due` says again what the last look found
             code, said = self.run_it(*args)
             self.assertEqual((code, self.alerts), (0, []), said)
             self.assertIn(f'Known: {lair}', said)
-        for name in (f'{lair}-2', f'{OWNER}/Lair', 'Someone/Lair-of-the-Monsters'):
-            with self.subTest(name), mock.patch.dict(self.github.pages, {f'/users/{OWNER}/repos': [*repos, {'full_name': lair}, {'full_name': name}]}):
+            self.assertIn(f'Known: {player}', said)
+        for name in (f'{lair}-2', f'{OWNER}/Lair', 'Someone/Lair-of-the-Monsters', f'{player}-2', 'Someone/Orochi-Player-Dev'):
+            with self.subTest(name), mock.patch.dict(self.github.pages, {f'/users/{OWNER}/repos': [*repos, {'full_name': lair}, {'full_name': player}, {'full_name': name}]}):
                 code, said = self.run_it()
                 self.assertEqual(code, 1, said)
                 self.assertIn(f'{name}: another public repo', said)

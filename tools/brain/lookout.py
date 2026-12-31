@@ -19,8 +19,9 @@ files and the image its Version file names. No receipt, or any difference, is a 
 It does not look at the image itself (searched before a Version is published), the logs of GitHub's tests, or a commit no branch holds any
 more. A wiki, discussions, projects or a website it cannot read: that one is on is a find.
 
-Known, told as such, and no find (#1279): the Lair, by its full name, and the committer's address of GitHub's own test merge of a
-pull request, by its exact form (`test_merges`). Here alone, never at door 1 or in the clean copy's search.
+Known, told as such, and no find (#1279): the public working repos (`OffbeatOrphan/Lair-of-the-Monsters` and `OffbeatOrphan/Orochi-Player-Dev`),
+by their full names, and the committer's address of GitHub's own test merge of a pull request, by its exact form (`test_merges`). Here alone,
+never at door 1 or in the clean copy's search.
 """
 import fcntl
 import hashlib
@@ -43,7 +44,8 @@ import lastsearch  # noqa: E402
 import versionfile  # noqa: E402
 
 REPO = versionfile.REPO
-LAIR = 'OffbeatOrphan/Lair-of-the-Monsters'  # public on purpose (#1279); by its full name, and no other repo
+LAIR = 'OffbeatOrphan/Lair-of-the-Monsters'  # public on purpose (#1279)
+KNOWN_PUBLIC = (LAIR, 'OffbeatOrphan/Orochi-Player-Dev')  # public working repos on purpose, by full name only
 API = 'https://api.github.com'
 GIT = f'https://github.com/{REPO}.git'
 COMMAND = f'{freshfolder.FOLDER}/tools/brain/lookout.py'  # the timer's: the main folder's, wherever `on` was typed
@@ -253,8 +255,8 @@ def account(tmp):
     """The account's other public repos, a find each but the Lair as it cannot read them, and its gists with their files (#761)."""
     owner = REPO.split('/')[0]
     for repo in ask(f'/users/{owner}/repos', list):
-        if repo['full_name'] == LAIR:
-            yield Known(f'{LAIR}, public on purpose')
+        if repo['full_name'] in KNOWN_PUBLIC:
+            yield Known(f"{repo['full_name']}, public on purpose")
         elif repo['full_name'].lower() != REPO.lower():
             yield f"{repo['full_name']}: another public repo of the account. The lookout does not read it, and anything old there leads to the app"
     top = os.path.join(tmp, 'gists')
