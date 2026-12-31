@@ -905,6 +905,18 @@ impl Client {
         crate::trim::playback_limit(total)
     }
 
+    /// How many connections of the first healthy priority level are open, and how many of them have no work. Codename:
+    /// Kaiju's own.
+    pub fn open_and_idle(&self) -> (usize, usize) {
+        let providers = self.snapshot();
+        let healthy = || providers.iter().filter(|e| e.eligible());
+        let level = healthy().map(|e| e.provider.priority).min();
+        healthy()
+            .filter(|e| Some(e.provider.priority) == level)
+            .map(|e| e.provider.pool.connections())
+            .fold((0, 0), |(open, idle), (o, i)| (open + o, idle + i))
+    }
+
     /// Closes connections without work until `keep` are open on each priority level, for all its providers together.
     /// Says how many are still too many, for they have work or are being opened. Codename: Kaiju's own (`trim.rs`).
     pub fn let_go_of_spare(&self, keep: usize) -> usize {
@@ -1380,7 +1392,7 @@ impl Client {
             .iter()
             .map(|e| &e.provider.pool)
             .filter(|p| Arc::ptr_eq(p.downloads(), pool.downloads()))
-            .map(Pool::pipeline_depth)
+            .map(|p| p.room.places())
             .max()?;
         let attempt = entry.breaker.speculative()?;
         let stall = entry.stall.speculative();
@@ -1511,6 +1523,38 @@ impl Client {
         let tag = Tag {
             workload,
             film: true,
+            ..Tag::UNTRACKED
+        };
+        self.stat_tagged(message_id, tag).await
+    }
+
+    /// [`body_with`](Self::body_with) for work nobody waits for. `sent` hears when a connection takes the request
+    /// ([`Demand::wait_connected`]): until then it stands in line, and leaving it costs nothing.
+    pub async fn background_body(&self, message_id: &str, sent: &Demand) -> Result<Body, Error> {
+        let tag = Tag {
+            workload: Workload::Queue,
+            demand: Some(sent.clone()),
+            ..Tag::UNTRACKED
+        };
+        self.body_tagged(message_id, tag).await
+    }
+
+    /// [`stat`](Self::stat) for work nobody waits for, with `sent` as in [`background_body`](Self::background_body).
+    pub async fn background_stat(&self, message_id: &str, sent: &Demand) -> Result<(), Error> {
+        let tag = Tag {
+            workload: Workload::Health,
+            demand: Some(sent.clone()),
+            ..Tag::UNTRACKED
+        };
+        self.stat_tagged(message_id, tag).await
+    }
+
+    /// [`stat`](Self::stat) on the stream lane, ordered behind blocking downloads and ahead of background work.
+    /// `sent` hears when a connection takes the request ([`Demand::wait_connected`]).
+    pub async fn stream_stat(&self, message_id: &str, sent: &Demand) -> Result<(), Error> {
+        let tag = Tag {
+            workload: Workload::Stream,
+            demand: Some(sent.clone()),
             ..Tag::UNTRACKED
         };
         self.stat_tagged(message_id, tag).await

@@ -140,15 +140,22 @@ async fn after_a_refused_prepare_too() {
         let world = world(plan).await;
         let (_, asked) = posted(&world, "gone", 600, late(plan));
         for piece in 300..600 {
-            world.provider.fault(&format!("gone{piece}@x"), Fault::Gone);
+            world
+                .provider
+                .fault(&format!("gone{piece}@x"), Fault::GoneHeld);
         }
-        let said = world.post("/v1/prepare", &asked).await;
-        assert_ne!(said.status, 200, "plan {plan}");
-        let peak = world.provider.peak();
-        assert!(
-            peak >= usable(plan).min(SPARE + 1),
-            "plan {plan}: only {peak}"
-        );
+        // It is refused only once there are spare connections, whichever piece is asked for first.
+        world.provider.hold(true);
+        let open = async {
+            until("there are spare connections", || {
+                world.provider.peak() >= usable(plan).min(SPARE + 1)
+            })
+            .await;
+            world.provider.hold(false);
+        };
+        let (said, ()) = tokio::join!(world.post("/v1/prepare", &asked), open);
+        let missing = (422, "missing_articles".to_owned(), true);
+        assert_eq!(said.reason(), missing, "plan {plan}");
         goes_down_to(&world, usable(plan).min(SPARE)).await;
         assert!(world.provider.peak() <= plan, "plan {plan}");
     })
@@ -258,7 +265,7 @@ fn big_film(world: &World, id: &str, pieces: usize, late: Duration) -> Vec<u8> {
 /// A player that reads the film from `piece` on, 3 MB a second, until this is dropped.
 async fn player(world: &World, id: &str, piece: usize) -> JoinSet<()> {
     let head = format!("Range: bytes={}-\r\n", piece * BIG);
-    let path = format!("/v1/stream/{id}");
+    let path = format!("/v1/stream/{id}?biome=tv");
     let mut stream = world.open("GET", &path, &head, "").await;
     let mut reading = JoinSet::new();
     reading.spawn(async move {
@@ -331,7 +338,8 @@ async fn jump(world: &World, id: &str, film: &[u8], piece: usize) -> Duration {
 async fn jump_over(world: &World, id: &str, film: &[u8], piece: usize, pieces: usize) -> Duration {
     let (from, to) = (piece * BIG, (piece + pieces) * BIG);
     let started = Instant::now();
-    let got = world.part(id, &format!("{from}-{}", to - 1)).await;
+    let id = format!("{id}?biome=tv");
+    let got = world.part(&id, &format!("{from}-{}", to - 1)).await;
     let took = started.elapsed();
     assert_eq!(got.status, 206, "after {took:?}: {}", got.json());
     same(&got.body, &film[from..to], "the jump");

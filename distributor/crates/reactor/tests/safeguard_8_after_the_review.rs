@@ -56,6 +56,12 @@ impl House {
         self.world.app.usenet.client().let_go_of_spare(keep)
     }
 
+    /// The connections the pool counts, those that are saying goodbye too.
+    fn counted(&self) -> usize {
+        let stats = self.world.app.usenet.client().stats();
+        stats.iter().map(|provider| provider.live).sum()
+    }
+
     /// Jumps to a part nothing was read of, and says how long all of it took.
     async fn jump(&self, to: usize) -> Duration {
         self.read(to * JUMP, JUMP).await
@@ -65,7 +71,7 @@ impl House {
         let bytes = from * PIECE..(from + pieces) * PIECE;
         let started = Instant::now();
         let range = format!("{}-{}", bytes.start, bytes.end - 1);
-        let got = self.world.part("film", &range).await;
+        let got = self.world.part("film?biome=tv", &range).await;
         let took = started.elapsed();
         assert_eq!(got.status, 206, "piece {from}, {took:?}: {}", got.json());
         same(&got.body, &self.film[bytes], "the jump");
@@ -141,7 +147,11 @@ async fn after_a_trim_a_films_dead_connections_are_all_replaced() {
     house.jump(1).await;
     until("the dead one is closed", || provider.open() < all).await;
     house.let_go_of_spare(SPARE);
-    until("the spare ones are closed", || provider.open() <= SPARE).await;
+    // The pool counts one until its goodbye is over, a little longer than the provider, and would open that many fewer.
+    until("the spare ones are closed", || {
+        provider.open() <= SPARE && house.counted() <= SPARE
+    })
+    .await;
     house.open(PLAYBACK_MOST).await;
     tokio::time::sleep(PAUSE).await;
     let numbers = provider.numbers();

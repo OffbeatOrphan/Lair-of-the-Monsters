@@ -61,8 +61,7 @@ def build_script(seed: int = 1) -> list[tuple[float, dict[str, Any]]]:
     )
 
     plan_connections = 100
-    send_threshold = 300
-    gate_threshold = 750
+    gate_threshold = 300
 
     events: list[tuple[float, dict[str, Any]]] = []
 
@@ -92,9 +91,8 @@ def build_script(seed: int = 1) -> list[tuple[float, dict[str, Any]]]:
         cid = f"c-{show_id}-1"
         add(0.08, "copy", show=show_id, copy=cid, rank=1, name=release, indexer=indexer, step="nzb", state="ok", ms=jitter(200), why=None, yes=None)
         add(0.08, "copy", show=show_id, copy=cid, rank=1, name=release, indexer=indexer, step="health", state="ok", ms=jitter(42, 10), why=None, yes=None)
-        add(0.08, "copy", show=show_id, copy=cid, rank=1, name=release, indexer=indexer, step="gate_send", state="ok", ms=jitter(430), why=None, yes=send_threshold)
         add(0.08, "copy", show=show_id, copy=cid, rank=1, name=release, indexer=indexer, step="altmount", state="ok", ms=jitter(740), why=None, yes=None)
-        add(0.08, "copy", show=show_id, copy=cid, rank=1, name=release, indexer=indexer, step="gate_open", state="ok", ms=jitter(920), why=None, yes=gate_threshold)
+        add(0.08, "copy", show=show_id, copy=cid, rank=1, name=release, indexer=indexer, step="gate", state="ok", ms=jitter(920), why=None, yes=gate_threshold)
         add(0.08, "copy", show=show_id, copy=cid, rank=1, name=release, indexer=indexer, step="playing", state="ok", ms=jitter(1150), why=None, yes=None)
         add(0.08, "show_step", show=show_id, step="video", ms=start_ms)
         add(0.08, "show_step", show=show_id, step="watch", ms=18000)
@@ -119,19 +117,18 @@ def build_script(seed: int = 1) -> list[tuple[float, dict[str, Any]]]:
         version=f"0.5.{seed % 9}-demo",
         planned=19,
         plan_connections=plan_connections,
-        send_threshold=send_threshold,
         gate_threshold=gate_threshold,
         head_start=True,
         distributor_settings=[
             {"key": "piece_inflight", "label": "Body requests per connection", "value": 4, "default": 4},
             {"key": "stat_inflight", "label": "Stat requests per connection", "value": 10, "default": 10},
-            {"key": "send_threshold", "label": "Send threshold (pieces)", "value": send_threshold, "default": 300},
-            {"key": "gate_threshold", "label": "Gate threshold (pieces)", "value": gate_threshold, "default": 750},
+            {"key": "check_ahead_inflight", "label": "Pieces to check at once before you press play", "value": 500, "default": 500},
+            {"key": "gate_threshold", "label": "Gate threshold (pieces)", "value": gate_threshold, "default": 300},
             {"key": "slow_copy_sec", "label": "Slow copy timeout (seconds)", "value": 4.5, "default": 4.5},
             {"key": "gate_wait_sec", "label": "Gate wait timeout (seconds)", "value": 2, "default": 2},
             {"key": "retry_late_sec", "label": "Late check retry (seconds)", "value": 0.5, "default": 0.5},
             {"key": "silent_provider_sec", "label": "Silent provider timeout (seconds)", "value": 2, "default": 2},
-            {"key": "check_ahead", "label": "Check ahead while playing", "value": True, "default": True},
+            {"key": "check_ahead", "label": "Forewatch", "value": True, "default": True},
             {"key": "big_hole_pieces", "label": "Big hole threshold (pieces)", "value": 5, "default": 5},
         ],
         features=[
@@ -177,7 +174,7 @@ def build_script(seed: int = 1) -> list[tuple[float, dict[str, Any]]]:
     # 3. Stage: titles (12 base titles + 3 viewer extras = 15 shows)
     add(0.1, "stage", name="titles", say="Checking 12 everyday titles and 3 viewer extras with varied browse pauses and 3-seek watches")
 
-    # --- Show 1 (base 1): contains </script>, very long release & indexer, drops at nzb/health/gate_send/altmount/gate_open, then winner ---
+    # --- Show 1 (base 1): contains </script>, very long release & indexer, drops at nzb/health/gate/altmount, then winner ---
     add(0.1, "show", show="show-1", title=t1_title, kind="film", role="title")
     add(0.1, "show_step", show="show-1", step="list", ms=jitter(410), sources=14)
     add(0.08, "connections", total=18, open=18)
@@ -193,46 +190,43 @@ def build_script(seed: int = 1) -> list[tuple[float, dict[str, Any]]]:
     add(0.08, "copy", show="show-1", copy="c-1-2", rank=2, name=c12, indexer=idx_a, step="health", state="now", ms=None, why=None, yes=None)
     add(0.08, "copy", show="show-1", copy="c-1-2", rank=2, name=c12, indexer=idx_a, step="health", state="no", ms=jitter(90, 15), why="Hole in NZB: missing article 412 of 980", yes=None)
 
-    # Copy 3: dropped at gate_send
+    # Copy 3: dropped at the gate
     c13 = f"{t1_slug}.2160p.BluRay.REMUX.H265-Driftwood"
     add(0.08, "copy", show="show-1", copy="c-1-3", rank=3, name=c13, indexer=idx_b, step="nzb", state="ok", ms=jitter(290), why=None, yes=None)
     add(0.08, "copy", show="show-1", copy="c-1-3", rank=3, name=c13, indexer=idx_b, step="health", state="ok", ms=jitter(65, 10), why=None, yes=None)
     add(0.08, "connections", total=44, open=44)
-    add(0.08, "copy", show="show-1", copy="c-1-3", rank=3, name=c13, indexer=idx_b, step="gate_send", state="now", ms=jitter(400), why=None, yes=118)
-    add(0.08, "copy", show="show-1", copy="c-1-3", rank=3, name=c13, indexer=idx_b, step="gate_send", state="no", ms=jitter(920), why="Only 184 of 300 pieces found on provider", yes=184)
+    add(0.08, "copy", show="show-1", copy="c-1-3", rank=3, name=c13, indexer=idx_b, step="gate", state="now", ms=jitter(400), why=None, yes=118)
+    add(0.08, "copy", show="show-1", copy="c-1-3", rank=3, name=c13, indexer=idx_b, step="gate", state="no", ms=jitter(920), why="Only 184 of 750 pieces found on provider", yes=184)
 
-    # Copy 4: dropped at altmount (while gate_open overlaps)
+    # Copy 4: dropped at altmount (while the gate overlaps)
     c14 = f"{t1_slug}.1080p.BluRay.REMUX.AVC-Harborline"
     add(0.08, "copy", show="show-1", copy="c-1-4", rank=4, name=c14, indexer=idx_c, step="nzb", state="ok", ms=jitter(260), why=None, yes=None)
     add(0.06, "copy", show="show-1", copy="c-1-4", rank=4, name=c14, indexer=idx_c, step="health", state="ok", ms=jitter(55, 10), why=None, yes=None)
-    add(0.06, "copy", show="show-1", copy="c-1-4", rank=4, name=c14, indexer=idx_c, step="gate_send", state="now", ms=jitter(310), why=None, yes=170)
-    add(0.06, "copy", show="show-1", copy="c-1-4", rank=4, name=c14, indexer=idx_c, step="gate_send", state="ok", ms=jitter(610), why=None, yes=send_threshold)
+    add(0.06, "copy", show="show-1", copy="c-1-4", rank=4, name=c14, indexer=idx_c, step="gate", state="now", ms=jitter(310), why=None, yes=170)
     add(0.06, "copy", show="show-1", copy="c-1-4", rank=4, name=c14, indexer=idx_c, step="altmount", state="now", ms=None, why=None, yes=None)
-    add(0.06, "copy", show="show-1", copy="c-1-4", rank=4, name=c14, indexer=idx_c, step="gate_open", state="now", ms=jitter(890), why=None, yes=435)
+    add(0.06, "copy", show="show-1", copy="c-1-4", rank=4, name=c14, indexer=idx_c, step="gate", state="now", ms=jitter(890), why=None, yes=435)
     add(0.08, "copy", show="show-1", copy="c-1-4", rank=4, name=c14, indexer=idx_c, step="altmount", state="no", ms=jitter(1340), why="Yamata Reactor reported corrupt archive volume 03", yes=None)
 
-    # Copy 5: dropped at gate_open (after altmount ok)
+    # Copy 5: dropped at the gate (after altmount ok)
     c15 = f"{t1_slug}.1080p.WEB-DL.DDP5.1.H264-Loom"
     add(0.06, "copy", show="show-1", copy="c-1-5", rank=5, name=c15, indexer=idx_a, step="nzb", state="ok", ms=jitter(240), why=None, yes=None)
     add(0.06, "copy", show="show-1", copy="c-1-5", rank=5, name=c15, indexer=idx_a, step="health", state="ok", ms=jitter(50, 10), why=None, yes=None)
-    add(0.06, "copy", show="show-1", copy="c-1-5", rank=5, name=c15, indexer=idx_a, step="gate_send", state="ok", ms=jitter(540), why=None, yes=send_threshold)
     add(0.06, "copy", show="show-1", copy="c-1-5", rank=5, name=c15, indexer=idx_a, step="altmount", state="now", ms=None, why=None, yes=None)
-    add(0.06, "copy", show="show-1", copy="c-1-5", rank=5, name=c15, indexer=idx_a, step="gate_open", state="now", ms=jitter(900), why=None, yes=520)
+    add(0.06, "copy", show="show-1", copy="c-1-5", rank=5, name=c15, indexer=idx_a, step="gate", state="now", ms=jitter(900), why=None, yes=520)
     add(0.06, "copy", show="show-1", copy="c-1-5", rank=5, name=c15, indexer=idx_a, step="altmount", state="ok", ms=jitter(1080), why=None, yes=None)
-    add(0.08, "copy", show="show-1", copy="c-1-5", rank=5, name=c15, indexer=idx_a, step="gate_open", state="no", ms=jitter(1490), why="Stopped at 618 of 750 pieces; missing tail articles", yes=618)
+    add(0.08, "copy", show="show-1", copy="c-1-5", rank=5, name=c15, indexer=idx_a, step="gate", state="no", ms=jitter(1490), why="Stopped at 618 of 750 pieces; missing tail articles", yes=618)
 
-    # Copy 6: passes all 6 steps and plays with 3-seek watch
+    # Copy 6: passes all 5 steps and plays with 3-seek watch
     add(0.06, "show_step", show="show-1", step="press", ms=35)
     c16 = f"{t1_slug}.1080p.BluRay.x264-Beacon"
     add(0.06, "connections", total=58, open=58)
     add(0.06, "copy", show="show-1", copy="c-1-6", rank=6, name=c16, indexer=idx_c, step="nzb", state="ok", ms=jitter(210), why=None, yes=None)
     add(0.06, "copy", show="show-1", copy="c-1-6", rank=6, name=c16, indexer=idx_c, step="health", state="ok", ms=jitter(45, 10), why=None, yes=None)
-    add(0.06, "copy", show="show-1", copy="c-1-6", rank=6, name=c16, indexer=idx_c, step="gate_send", state="now", ms=jitter(260), why=None, yes=162)
-    add(0.06, "copy", show="show-1", copy="c-1-6", rank=6, name=c16, indexer=idx_c, step="gate_send", state="ok", ms=jitter(510), why=None, yes=send_threshold)
+    add(0.06, "copy", show="show-1", copy="c-1-6", rank=6, name=c16, indexer=idx_c, step="gate", state="now", ms=jitter(260), why=None, yes=162)
     add(0.06, "copy", show="show-1", copy="c-1-6", rank=6, name=c16, indexer=idx_c, step="altmount", state="now", ms=None, why=None, yes=None)
-    add(0.06, "copy", show="show-1", copy="c-1-6", rank=6, name=c16, indexer=idx_c, step="gate_open", state="now", ms=jitter(830), why=None, yes=540)
+    add(0.06, "copy", show="show-1", copy="c-1-6", rank=6, name=c16, indexer=idx_c, step="gate", state="now", ms=jitter(830), why=None, yes=540)
     add(0.06, "copy", show="show-1", copy="c-1-6", rank=6, name=c16, indexer=idx_c, step="altmount", state="ok", ms=jitter(960), why=None, yes=None)
-    add(0.06, "copy", show="show-1", copy="c-1-6", rank=6, name=c16, indexer=idx_c, step="gate_open", state="ok", ms=jitter(1210), why=None, yes=gate_threshold)
+    add(0.06, "copy", show="show-1", copy="c-1-6", rank=6, name=c16, indexer=idx_c, step="gate", state="ok", ms=jitter(1210), why=None, yes=gate_threshold)
     add(0.06, "copy", show="show-1", copy="c-1-6", rank=6, name=c16, indexer=idx_c, step="playing", state="now", ms=jitter(1320), why=None, yes=None)
     add(0.06, "copy", show="show-1", copy="c-1-6", rank=6, name=c16, indexer=idx_c, step="playing", state="ok", ms=jitter(1480), why=None, yes=None)
     add(0.06, "show_step", show="show-1", step="video", ms=jitter(3420))
@@ -290,9 +284,8 @@ def build_script(seed: int = 1) -> list[tuple[float, dict[str, Any]]]:
     c41_ep = "Cedar.Valley.S02E04.1080p.WEB-DL.DDP5.1.H264-Tidepool"
     add(0.05, "copy", show="show-4", copy="c-4-1", rank=1, name=c41_ep, indexer=idx_b, step="nzb", state="ok", ms=jitter(230), why=None, yes=None)
     add(0.05, "copy", show="show-4", copy="c-4-1", rank=1, name=c41_ep, indexer=idx_b, step="health", state="ok", ms=jitter(48, 10), why=None, yes=None)
-    add(0.05, "copy", show="show-4", copy="c-4-1", rank=1, name=c41_ep, indexer=idx_b, step="gate_send", state="ok", ms=jitter(490), why=None, yes=send_threshold)
     add(0.05, "copy", show="show-4", copy="c-4-1", rank=1, name=c41_ep, indexer=idx_b, step="altmount", state="ok", ms=jitter(880), why=None, yes=None)
-    add(0.05, "copy", show="show-4", copy="c-4-1", rank=1, name=c41_ep, indexer=idx_b, step="gate_open", state="ok", ms=jitter(1050), why=None, yes=gate_threshold)
+    add(0.05, "copy", show="show-4", copy="c-4-1", rank=1, name=c41_ep, indexer=idx_b, step="gate", state="ok", ms=jitter(1050), why=None, yes=gate_threshold)
     add(0.05, "copy", show="show-4", copy="c-4-1", rank=1, name=c41_ep, indexer=idx_b, step="playing", state="now", ms=jitter(1150), why=None, yes=None)
     add(0.06, "copy", show="show-4", copy="c-4-1", rank=1, name=c41_ep, indexer=idx_b, step="playing", state="no", ms=jitter(2410), why="Stream stalled before first video frame arrived", yes=None)
 
@@ -300,9 +293,8 @@ def build_script(seed: int = 1) -> list[tuple[float, dict[str, Any]]]:
     add(0.05, "connections", total=52, open=52)
     add(0.05, "copy", show="show-4", copy="c-4-2", rank=2, name=c42_ep, indexer=idx_a, step="nzb", state="ok", ms=jitter(200), why=None, yes=None)
     add(0.05, "copy", show="show-4", copy="c-4-2", rank=2, name=c42_ep, indexer=idx_a, step="health", state="ok", ms=jitter(40, 10), why=None, yes=None)
-    add(0.05, "copy", show="show-4", copy="c-4-2", rank=2, name=c42_ep, indexer=idx_a, step="gate_send", state="ok", ms=jitter(440), why=None, yes=send_threshold)
     add(0.05, "copy", show="show-4", copy="c-4-2", rank=2, name=c42_ep, indexer=idx_a, step="altmount", state="ok", ms=jitter(760), why=None, yes=None)
-    add(0.05, "copy", show="show-4", copy="c-4-2", rank=2, name=c42_ep, indexer=idx_a, step="gate_open", state="ok", ms=jitter(930), why=None, yes=gate_threshold)
+    add(0.05, "copy", show="show-4", copy="c-4-2", rank=2, name=c42_ep, indexer=idx_a, step="gate", state="ok", ms=jitter(930), why=None, yes=gate_threshold)
     add(0.05, "copy", show="show-4", copy="c-4-2", rank=2, name=c42_ep, indexer=idx_a, step="playing", state="ok", ms=jitter(1120), why=None, yes=None)
     add(0.05, "show_step", show="show-4", step="video", ms=jitter(3850))
     add(0.05, "show_step", show="show-4", step="watch", ms=18000)
@@ -376,12 +368,11 @@ def build_script(seed: int = 1) -> list[tuple[float, dict[str, Any]]]:
     c16_1 = "Saltwater.Observatory.2022.2160p.UHD.BluRay.REMUX.H265-Cairn"
     add(0.12, "copy", show="show-16", copy="c-16-1", rank=1, name=c16_1, indexer=idx_a, step="nzb", state="ok", ms=jitter(220), why=None, yes=None)
     add(0.12, "copy", show="show-16", copy="c-16-1", rank=1, name=c16_1, indexer=idx_a, step="health", state="ok", ms=jitter(45, 10), why=None, yes=None)
-    add(0.12, "copy", show="show-16", copy="c-16-1", rank=1, name=c16_1, indexer=idx_a, step="gate_send", state="now", ms=jitter(280), why=None, yes=195)
-    add(0.12, "copy", show="show-16", copy="c-16-1", rank=1, name=c16_1, indexer=idx_a, step="gate_send", state="ok", ms=jitter(510), why=None, yes=send_threshold)
+    add(0.12, "copy", show="show-16", copy="c-16-1", rank=1, name=c16_1, indexer=idx_a, step="gate", state="now", ms=jitter(280), why=None, yes=195)
     add(0.12, "copy", show="show-16", copy="c-16-1", rank=1, name=c16_1, indexer=idx_a, step="altmount", state="now", ms=None, why=None, yes=None)
-    add(0.12, "copy", show="show-16", copy="c-16-1", rank=1, name=c16_1, indexer=idx_a, step="gate_open", state="now", ms=jitter(780), why=None, yes=580)
+    add(0.12, "copy", show="show-16", copy="c-16-1", rank=1, name=c16_1, indexer=idx_a, step="gate", state="now", ms=jitter(780), why=None, yes=580)
     add(0.12, "copy", show="show-16", copy="c-16-1", rank=1, name=c16_1, indexer=idx_a, step="altmount", state="ok", ms=jitter(910), why=None, yes=None)
-    add(0.12, "copy", show="show-16", copy="c-16-1", rank=1, name=c16_1, indexer=idx_a, step="gate_open", state="ok", ms=jitter(1120), why=None, yes=gate_threshold)
+    add(0.12, "copy", show="show-16", copy="c-16-1", rank=1, name=c16_1, indexer=idx_a, step="gate", state="ok", ms=jitter(1120), why=None, yes=gate_threshold)
     add(0.12, "copy", show="show-16", copy="c-16-1", rank=1, name=c16_1, indexer=idx_a, step="playing", state="ok", ms=jitter(1340), why=None, yes=None)
     add(0.15, "show_step", show="show-16", step="video", ms=jitter(2150))
     add(0.15, "show_step", show="show-16", step="watch", ms=600000)
@@ -397,13 +388,12 @@ def build_script(seed: int = 1) -> list[tuple[float, dict[str, Any]]]:
     c17_1 = "Windward.Freight.2021.1080p.BluRay.x264-Vesper"
     add(0.25, "copy", show="show-17", copy="c-17-1", rank=1, name=c17_1, indexer=idx_c, step="nzb", state="ok", ms=jitter(215), why=None, yes=None)
     add(0.25, "copy", show="show-17", copy="c-17-1", rank=1, name=c17_1, indexer=idx_c, step="health", state="ok", ms=jitter(42, 10), why=None, yes=None)
-    add(0.25, "copy", show="show-17", copy="c-17-1", rank=1, name=c17_1, indexer=idx_c, step="gate_send", state="now", ms=jitter(310), why=None, yes=210)
-    add(0.25, "copy", show="show-17", copy="c-17-1", rank=1, name=c17_1, indexer=idx_c, step="gate_send", state="ok", ms=jitter(580), why=None, yes=send_threshold)
+    add(0.25, "copy", show="show-17", copy="c-17-1", rank=1, name=c17_1, indexer=idx_c, step="gate", state="now", ms=jitter(310), why=None, yes=210)
     add(0.25, "connections", total=96, open=96)
     add(0.25, "copy", show="show-17", copy="c-17-1", rank=1, name=c17_1, indexer=idx_c, step="altmount", state="now", ms=None, why=None, yes=None)
-    add(0.25, "copy", show="show-17", copy="c-17-1", rank=1, name=c17_1, indexer=idx_c, step="gate_open", state="now", ms=jitter(880), why=None, yes=610)
+    add(0.25, "copy", show="show-17", copy="c-17-1", rank=1, name=c17_1, indexer=idx_c, step="gate", state="now", ms=jitter(880), why=None, yes=610)
     add(0.25, "copy", show="show-17", copy="c-17-1", rank=1, name=c17_1, indexer=idx_c, step="altmount", state="ok", ms=jitter(1020), why=None, yes=None)
-    add(0.25, "copy", show="show-17", copy="c-17-1", rank=1, name=c17_1, indexer=idx_c, step="gate_open", state="ok", ms=jitter(1280), why=None, yes=gate_threshold)
+    add(0.25, "copy", show="show-17", copy="c-17-1", rank=1, name=c17_1, indexer=idx_c, step="gate", state="ok", ms=jitter(1280), why=None, yes=gate_threshold)
     add(0.25, "copy", show="show-17", copy="c-17-1", rank=1, name=c17_1, indexer=idx_c, step="playing", state="ok", ms=jitter(1490), why=None, yes=None)
     add(0.25, "show_step", show="show-17", step="video", ms=jitter(2680))
     add(0.25, "show_step", show="show-17", step="watch", ms=45000)
@@ -442,9 +432,8 @@ def build_script(seed: int = 1) -> list[tuple[float, dict[str, Any]]]:
     c18_1 = "Iron.Bridge.Over.Fog.2020.1080p.BluRay.x264-Anvil"
     add(0.15, "copy", show="show-18", copy="c-18-1", rank=1, name=c18_1, indexer=idx_a, step="nzb", state="ok", ms=jitter(210), why=None, yes=None)
     add(0.15, "copy", show="show-18", copy="c-18-1", rank=1, name=c18_1, indexer=idx_a, step="health", state="ok", ms=jitter(45, 10), why=None, yes=None)
-    add(0.15, "copy", show="show-18", copy="c-18-1", rank=1, name=c18_1, indexer=idx_a, step="gate_send", state="ok", ms=jitter(470), why=None, yes=send_threshold)
     add(0.15, "copy", show="show-18", copy="c-18-1", rank=1, name=c18_1, indexer=idx_a, step="altmount", state="ok", ms=jitter(810), why=None, yes=None)
-    add(0.15, "copy", show="show-18", copy="c-18-1", rank=1, name=c18_1, indexer=idx_a, step="gate_open", state="ok", ms=jitter(990), why=None, yes=gate_threshold)
+    add(0.15, "copy", show="show-18", copy="c-18-1", rank=1, name=c18_1, indexer=idx_a, step="gate", state="ok", ms=jitter(990), why=None, yes=gate_threshold)
     add(0.2, "copy", show="show-18", copy="c-18-1", rank=1, name=c18_1, indexer=idx_a, step="playing", state="ok", ms=jitter(1210), why=None, yes=None)
     add(0.2, "show_step", show="show-18", step="video", ms=jitter(2310))
     add(0.2, "show_step", show="show-18", step="watch", ms=18000)
@@ -462,9 +451,8 @@ def build_script(seed: int = 1) -> list[tuple[float, dict[str, Any]]]:
     c19_1 = "Cedar.Valley.S02E05.1080p.WEB-DL.H264-Tidepool"
     add(0.15, "copy", show="show-19", copy="c-19-1", rank=1, name=c19_1, indexer=idx_b, step="nzb", state="ok", ms=jitter(290), why=None, yes=None)
     add(0.15, "copy", show="show-19", copy="c-19-1", rank=1, name=c19_1, indexer=idx_b, step="health", state="ok", ms=jitter(55, 10), why=None, yes=None)
-    add(0.2, "copy", show="show-19", copy="c-19-1", rank=1, name=c19_1, indexer=idx_b, step="gate_send", state="ok", ms=jitter(620), why=None, yes=send_threshold)
     add(0.2, "copy", show="show-19", copy="c-19-1", rank=1, name=c19_1, indexer=idx_b, step="altmount", state="now", ms=None, why=None, yes=None)
-    add(0.2, "copy", show="show-19", copy="c-19-1", rank=1, name=c19_1, indexer=idx_b, step="gate_open", state="no", ms=jitter(1820), why="Provider missing articles past 390 of 750 pieces", yes=390)
+    add(0.2, "copy", show="show-19", copy="c-19-1", rank=1, name=c19_1, indexer=idx_b, step="gate", state="no", ms=jitter(1820), why="Provider missing articles past 390 of 750 pieces", yes=390)
     add(0.2, "copy", show="show-19", copy="c-19-1", rank=1, name=c19_1, indexer=idx_b, step="altmount", state="no", ms=jitter(25050, 50), why="Yamata Reactor timed out after 25 s", yes=None)
     add(0.2, "connections", total=38, open=38)
     add(0.2, "show_step", show="show-19", step="done", ms=30100)

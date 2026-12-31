@@ -34,8 +34,9 @@ RULES = os.path.join(HERE, 'masking-rules.json')
 LIST_OWN = ('list_filter', 'list_sort', 'regeneration_group', 'list_build', 'head_start', 'list')
 EVENTS = ('played', 'play_failed')
 # Kaiju Search's evidence lines (dev switch only, #285), the title lookup's (#1037) and the holes check ahead finds in a
-# copy that plays (051-05), and a video's waits for the Yamata Reactor (#1345): no step, so never where it failed
-EVIDENCE_LINES = ('search', 'title_lookup', 'title_request', 'check_ahead_hole', 'stream_wait')
+# copy that plays (051-05), what the check of every piece found (#1431) and a video's waits for the Yamata Reactor (#1345): no step, so
+# never where it failed
+EVIDENCE_LINES = ('search', 'title_lookup', 'title_request', 'check_ahead_hole', 'forewatch', 'stream_wait')
 
 
 def _stream_went_on(s):

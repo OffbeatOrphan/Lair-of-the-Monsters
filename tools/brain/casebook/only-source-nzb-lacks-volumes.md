@@ -8,6 +8,8 @@ status: open
 match:
   - rules: 3
     sign: nothing to play | gate_send not ok | every Source <app> looked at failed its check (<n> of <n>)
+  - rules: 3
+    sign: nothing to play | gate not ok | every Source <app> looked at failed its check (<n> of <n>)
 confirm:
   - clue: blocked-sources-lack-rar-volumes
     answer: yes
@@ -26,7 +28,7 @@ Nothing to play for The Cat in the Hat (tt2321555, the 2026 film): every Source 
 
 ## Signs
 
-The fingerprint: `nothing to play | gate_send not ok | every Source <app> looked at failed its check (<n> of <n>)`
+The fingerprint: `nothing to play | gate_send not ok | every Source <app> looked at failed its check (<n> of <n>)` (since 0.9.6 the step line is `gate`, so `gate not ok`)
 
 - Clue blocked-sources-lack-rar-volumes, 2026-12-18T073013Z-drill-down: "the NZB lists 23 of the 35 volumes rar to r33, and leaves out 12: r02, r03, r06, r09, r15, r17, r18, r20, r22, r23, r26, r29"
 - `logs/kaijuflow-test.log`, 2026-12-18T073013Z-drill-down: "→ Blocked: The NZB leaves out whole volumes of its RAR set, the lowest The.Cat.in.The.Hat.DVDRiP.HeB.DubbeD-DDL-IL.ReUp.r02"

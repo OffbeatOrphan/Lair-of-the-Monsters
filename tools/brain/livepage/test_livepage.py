@@ -80,6 +80,7 @@ class TestFakeCheck(unittest.TestCase):
                 "end",
             }
             self.assertEqual(types, expected_types)
+            self.assertNotIn("send_threshold", events[0])  # with one, the page draws the two gates of before 0.9.6
 
             stages = {ev["name"] for ev in events if ev["type"] == "stage"}
             self.assertEqual(
@@ -112,7 +113,7 @@ class TestFakeCheck(unittest.TestCase):
             }
             self.assertEqual(
                 dropped_steps,
-                {"nzb", "health", "gate_send", "altmount", "gate_open", "playing"},
+                {"nzb", "health", "gate", "altmount", "playing"},
             )
 
             end_results = {ev["result"] for ev in events if ev["type"] == "show_end"}
@@ -404,7 +405,7 @@ class TestArticleBuilder(unittest.TestCase):
             folder = Path(td)
             tricky_title = "Tricky </script><img src=x onerror=1> \u2028 line \u2029 end"
             events = [
-                {"n": 1, "t": "2026-12-17T10:00:00.000Z", "type": "check", "kind": "quick check", "version": "0.1", "planned": 1, "plan_connections": 10, "send_threshold": 300, "gate_threshold": 750, "features": []},
+                {"n": 1, "t": "2026-12-17T10:00:00.000Z", "type": "check", "kind": "quick check", "version": "0.1", "planned": 1, "plan_connections": 10, "gate_threshold": 750, "features": []},
                 {"n": 2, "t": "2026-12-17T10:00:01.000Z", "type": "show", "show": "s1", "title": tricky_title, "kind": "film", "role": "title"},
             ]
             (folder / "live.jsonl").write_text(
@@ -481,7 +482,6 @@ class TestArticleBuilder(unittest.TestCase):
                     "version": "0.6.0",
                     "planned": 1,
                     "plan_connections": 100,
-                    "send_threshold": 300,
                     "gate_threshold": 750,
                     "head_start": False,
                     "features": [],

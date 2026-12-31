@@ -38,20 +38,33 @@ class Base(unittest.TestCase):
 
 class HuntTest(Base):
     def test_a_copy_goes_from_its_nzb_to_playing(self):
+        for step in (dict(step='play_check', status='verified'), dict(step='gate', yes=750, ended='open'), dict(step='import_wait')):
+            self.hunt.feed(line(title='A', source='x', **step))
+        self.hunt.feed(line(title='A', source='x', step='played', ref=None))  # a played line names no title
+        self.assertEqual([s[1:] for s in self.steps()], [
+            ('nzb', 'ok'), ('health', 'ok'), ('gate', 'now'), ('gate', 'ok'), ('altmount', 'now'), ('altmount', 'ok'),
+            ('playing', 'ok')])
+        self.assertEqual([e['yes'] for e in self.events('copy') if e['step'] == 'gate' and e['state'] == 'ok'], [750])
+        self.assertLessEqual({e['step'] for e in self.events('copy')}, set(livefeed.COPY_STEPS))
+
+    def test_the_two_gate_lines_before_0_9_6_are_the_one_gate(self):
         for step in (dict(step='play_check', status='verified'), dict(step='gate_send', yes=300, ended='send'),
                      dict(step='import_wait'), dict(step='gate_open', yes=750, ended='open')):
             self.hunt.feed(line(title='A', source='x', **step))
         self.hunt.feed(line(title='A', source='x', step='played', ref=None))  # a played line names no title
         self.assertEqual([s[1:] for s in self.steps()], [
-            ('nzb', 'ok'), ('health', 'ok'), ('gate_send', 'now'), ('gate_send', 'ok'), ('altmount', 'now'),
-            ('gate_open', 'now'), ('altmount', 'ok'), ('gate_open', 'ok'), ('playing', 'ok')])
-        self.assertEqual([e.get('yes') for e in self.events('copy') if e['state'] == 'ok' and 'gate' in e['step']], [300, 750])
+            ('nzb', 'ok'), ('health', 'ok'), ('gate', 'now'), ('altmount', 'now'), ('gate', 'now'), ('altmount', 'ok'),
+            ('gate', 'ok'), ('playing', 'ok')])
+        self.assertEqual([e.get('yes') for e in self.events('copy') if e['step'] == 'gate'], [None, 300, 750])
+        self.hunt.feed(line(title='B', source='x', step='gate_send', ok=False, yes=12, ended='bad', reason='missing_430'))
+        last = self.events('copy')[-1]
+        self.assertEqual((last['step'], last['state'], last['why'], last['yes']), ('gate', 'no', 'missing_430', 12))
 
     def test_a_copy_the_yamata_reactor_prepares_goes_from_its_gate_to_playing(self):
-        # Its prepare is the check: the gate's lines (the program's own, with no ref) come before play_check, and
+        # Its prepare is the check: the gate's line (the program's own, with no ref) comes before play_check, and
         # import_wait is the library hit after it.
         hunt = livefeed.Hunt(self.live, {'tt1': 's1'}.get, hunting=lambda: 's1')
-        for step in (dict(step='gate_send', ref=None, yes=300, ended='send'), dict(step='gate_open', ref=None, yes=750, ended='open'),
+        for step in (dict(step='gate', ref=None, yes=750, ended='open'),
                      dict(step='play_check', status='verified_stored', archive_kind='rar', parse_ms=1, gate_ms=900, archive_ms=700,
                           duration_ms=40, ms=960),
                      dict(step='import_wait', includes_upload=True, job='j', archive_kind='rar', library_hit=True, ms=3),
@@ -59,7 +72,7 @@ class HuntTest(Base):
             hunt.feed(line(title='A', source='x', **step))
         self.assertEqual({e['copy'] for e in self.events('copy')}, {'s1-1'})
         last = {e['step']: (e['state'], e.get('ms')) for e in self.events('copy')}
-        self.assertEqual(last, {'nzb': ('ok', None), 'health': ('ok', 960), 'gate_send': ('ok', 5), 'gate_open': ('ok', 5),
+        self.assertEqual(last, {'nzb': ('ok', None), 'health': ('ok', 960), 'gate': ('ok', 5),
                                 'altmount': ('ok', 3), 'playing': ('ok', None)})
 
     def test_a_refused_prepare_names_no_program(self):
@@ -67,29 +80,34 @@ class HuntTest(Base):
         self.assertEqual(self.events('copy')[-1]['why'], 'its prepare was refused')
 
     def test_a_dropped_copy_says_why(self):
-        self.hunt.feed(line(title='A', source='x', step='gate_send', ok=False, yes=12, ended='bad', reason='missing_430'))
+        self.hunt.feed(line(title='A', source='x', step='gate', ok=False, yes=12, ended='bad', reason='missing_430'))
         last = self.events('copy')[-1]
         self.assertEqual((last['state'], last['why'], last['yes']), ('no', 'missing_430', 12))
 
     def test_the_gate_ending_first_is_not_shown_as_still_going(self):
-        self.hunt.feed(line(title='A', source='x', step='gate_send', yes=300))
+        self.hunt.feed(line(title='A', source='x', step='gate', yes=750, ended='open'))
         self.assertNotIn(('s1-1', 'altmount', 'now'), self.steps())
         self.hunt.feed(line(title='A', source='x', step='play_check'))
-        self.assertNotIn(('s1-1', 'gate_send', 'now'), self.steps())
+        self.assertNotIn(('s1-1', 'gate', 'now'), self.steps())
         self.assertIn(('s1-1', 'altmount', 'now'), self.steps())
+        # Before 0.9.6: the first check's end is not the Gate's, and the Reactor went on from it
+        self.hunt.feed(line(title='B', source='x', step='gate_send', yes=300, ended='send'))
+        self.hunt.feed(line(title='B', source='x', step='play_check'))
+        self.assertIn(('s1-2', 'altmount', 'now'), self.steps())
+        self.assertNotIn(('s1-2', 'gate', 'ok'), self.steps())
 
     def test_health_dropped_copy_does_not_light_up_altmount_and_late_stop_does_not_clobber_winner(self):
         self.hunt.feed(line(title='Bad', source='x', step='play_check', ok=False, status='blocked'))
         self.hunt.feed(line(title='Bad', source='x', step='gate_send', ok=True, yes=300))
+        self.assertNotIn(('s1-1', 'gate', 'now'), self.steps())
+        self.hunt.feed(line(title='Bad', source='x', step='gate', ok=True, yes=750, ended='open'))
         self.assertNotIn(('s1-1', 'altmount', 'now'), self.steps())
-        self.assertNotIn(('s1-1', 'gate_open', 'now'), self.steps())
-        # Winning copy keeps green gate_open even if a duplicate handle emits gate_open ok=False stopped later
-        for step in (dict(step='play_check', status='verified'), dict(step='gate_send', yes=300, ended='send'),
-                     dict(step='import_wait'), dict(step='gate_open', yes=750, ended='open')):
+        # The winning copy keeps its green Gate even if a duplicate handle writes a late `stopped` (before 0.9.6)
+        for step in (dict(step='play_check', status='verified'), dict(step='gate', yes=750, ended='open'), dict(step='import_wait')):
             self.hunt.feed(line(title='Win', source='x', **step))
         self.hunt.feed(line(title='Win', source='x', step='played', ref=None))
         self.hunt.feed(line(title='Win', source='x', step='gate_open', ok=False, yes=300, ended='stopped', reason='stopped'))
-        win_gates = [e['state'] for e in self.events('copy') if e['name'] == 'Win' and e['step'] == 'gate_open']
+        win_gates = [e['state'] for e in self.events('copy') if e['name'] == 'Win' and e['step'] == 'gate']
         self.assertEqual(win_gates[-1], 'ok')
 
     def test_two_videos_at_once_keep_their_own_copies(self):
@@ -108,13 +126,12 @@ class HuntTest(Base):
     def test_copies_without_ref_use_hunting_fallback_for_no_head_start(self):
         hunt = livefeed.Hunt(self.live, {'tt1': 's1'}.get, hunting=lambda: 's1')
         for step in (dict(step='nzb_fetch', ref=None), dict(step='play_check', ref=None, status='verified'),
-                     dict(step='gate_send', ref=None, yes=300, ended='send'),
-                     dict(step='import_wait', ref=None), dict(step='gate_open', ref=None, yes=750, ended='open'),
+                     dict(step='gate', ref=None, yes=750, ended='open'), dict(step='import_wait', ref=None),
                      dict(step='played', ref=None)):
             hunt.feed(line(title='ColdCopy', source='altHUB', **step))
         self.assertEqual([s[1:] for s in self.steps()], [
-            ('nzb', 'ok'), ('health', 'ok'), ('gate_send', 'now'), ('gate_send', 'ok'),
-            ('altmount', 'now'), ('gate_open', 'now'), ('altmount', 'ok'), ('gate_open', 'ok'), ('playing', 'ok')])
+            ('nzb', 'ok'), ('health', 'ok'), ('gate', 'now'), ('gate', 'ok'), ('altmount', 'now'), ('altmount', 'ok'),
+            ('playing', 'ok')])
         self.assertEqual({e['show'] for e in self.events('copy')}, {'s1'})
 
     def test_the_distributor_stopping_by_itself_is_a_crash_and_by_the_check_is_not(self):
@@ -152,10 +169,23 @@ class HuntTest(Base):
         for key, _label, default in livefeed.DISTRIBUTOR_SETTINGS:
             want = 'true' if default is True else 'false' if default is False else str(default)
             self.assertRegex(ts, rf'\b{key}:\s*{want}\b')
-        rows = livefeed.distributor_settings_rows({'distributor.settings.send_threshold': 400})
+        rows = livefeed.distributor_settings_rows({'distributor.settings.gate_threshold': 900,
+                                                   'distributor.settings.send_threshold': 400})
         by_key = {r['key']: r for r in rows}
-        self.assertEqual((by_key['send_threshold']['value'], by_key['send_threshold']['default']), (400, 300))
-        self.assertEqual(by_key['gate_threshold']['value'], 750)
+        self.assertEqual((by_key['gate_threshold']['value'], by_key['gate_threshold']['default']), (900, 300))
+        self.assertNotIn('send_threshold', by_key)  # gone since 0.9.6; a saved one is ignored
+
+    def test_forewatch_has_one_name_on_the_page_in_the_servers_messages_and_on_the_live_check_page(self):
+        def read(path):
+            with open(os.path.join(REPO, path), encoding='utf-8') as f:
+                return f.read()
+        labels = {key: label for key, label, _default in livefeed.DISTRIBUTOR_SETTINGS}
+        self.assertEqual(labels['check_ahead'], 'Forewatch')
+        for key in ('check_ahead', 'check_ahead_inflight', 'big_hole_pieces'):
+            self.assertIn(f"{key}: '{labels[key]}'", read('src/config/distributorSettings.ts'))
+            self.assertIn(f"'{labels[key]}'", read('ui/src/app/usenet/yamataReactorModel.ts'))
+            self.assertIn(f'"key": "{key}", "label": "{labels[key]}"', read('tools/brain/livepage/fake_check.py'))
+        self.assertEqual(next(f['name'] for f in livefeed.FEATURES_040 if f['id'] == 'check_ahead'), 'Forewatch')
 
 
 HEAD = '  sl  local_address rem_address   st\n'
@@ -272,8 +302,8 @@ class PlayCheckWiringTest(unittest.TestCase):
             self.assertIn(want, types)
         check_ev = next(e for e in events if e['type'] == 'check')
         self.assertEqual(len(check_ev['distributor_settings']), len(livefeed.DISTRIBUTOR_SETTINGS))
-        self.assertEqual(check_ev['send_threshold'], 300)
-        self.assertEqual(check_ev['gate_threshold'], 750)
+        self.assertNotIn('send_threshold', check_ev)  # with one, the page draws the two gates of before 0.9.6
+        self.assertEqual(check_ev['gate_threshold'], 300)
         show_kinds = {e['kind'] for e in events if e['type'] == 'show'}
         self.assertEqual(show_kinds, {'film', 'episode'})
         self.assertEqual(events[-1]['type'], 'end')
@@ -288,7 +318,7 @@ class PlayCheckWiringTest(unittest.TestCase):
         self.assertIn('## Distributor', report)
         self.assertIn('## Distributor tuning', report)
         self.assertIn('## Features', report)
-        self.assertIn('Send threshold (pieces)', report)
+        self.assertIn('Gate threshold (pieces)', report)
 
     def test_evaluate_features_marks_worked_failed_and_never_came_up(self):
         check = {
@@ -303,20 +333,34 @@ class PlayCheckWiringTest(unittest.TestCase):
             'visits': [],
         }
         steps = [
-            {'step': 'gate_send', 'ok': True, 'yes': 300},
-            {'step': 'gate_open', 'ok': True, 'yes': 750},
+            {'step': 'gate', 'ok': True, 'yes': 750, 'ended': 'open'},
             {'step': 'list', 'not_waited_for': ['DrunkenSlug']},
         ]
         feats = {f['id']: f for f in livefeed.evaluate_features(check, [{'outcome': 'played'}], steps, '')}
         self.assertEqual(feats['distributor']['result'], 'worked')
         self.assertEqual(feats['connection_plan']['result'], 'worked')
-        self.assertEqual(feats['gate_send']['result'], 'worked')
-        self.assertEqual(feats['gate_open']['result'], 'worked')
+        self.assertEqual(feats['gate']['result'], 'worked')
         self.assertEqual(feats['check_ahead']['result'], 'never came up')
         self.assertEqual(feats['priority_share']['result'], 'worked')
         self.assertEqual(feats['distributor_recovery']['result'], 'failed')
         self.assertEqual(feats['faster_lists']['result'], 'worked')
         self.assertEqual(feats['old_list']['result'], 'worked')
+
+    def test_the_gates_feature_reads_the_one_line_and_the_two_before_it(self):
+        def gate(*steps):
+            feats = livefeed.evaluate_features({'status': 'ok'}, [], [dict(step=s, ok=ok, ended=e) for s, ok, e in steps], '')
+            return next((f['result'], f['say']) for f in feats if f['id'] == 'gate')
+        for steps, want in (
+                ([('gate', True, 'open'), ('gate', False, 'bad')], ('worked', 'Opened for 1 copy/copies, 1 refused.')),
+                ([('gate', False, 'bad')], ('worked', 'Refused 1 copy/copies, opened for none.')),
+                ([('gate', False, 'slow')], ('failed', 'Opened for none of 1 copy/copies, and none was missing pieces.')),
+                ([('gate_send', True, 'send'), ('gate_open', True, 'open'), ('gate_send', False, 'bad')],
+                 ('worked', 'Opened for 1 copy/copies, 1 refused.')),
+                ([('gate_send', True, 'send'), ('gate_open', False, 'timeout')],
+                 ('failed', 'Opened for none of 1 copy/copies, and none was missing pieces.')),
+                ([('gate_send', True, 'send')], ('never came up', "No line of the Gate's end appeared in this check."))):
+            with self.subTest(steps):
+                self.assertEqual(gate(*steps), want)
 
     def test_evaluate_features_priority_share_includes_stress_summary_and_warnings(self):
         check = {
