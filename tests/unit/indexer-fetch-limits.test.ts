@@ -2,6 +2,7 @@
 // grab (src/indexerFetch.ts's fetchFromIndexer), and the searches, the capabilities and the
 // settings' test search. Each limit is tested at four points: nothing, one under, exactly at, and one over.
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/indexer-fetch-limits.test.ts
+import './own-config.ts';
 import { test, after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';

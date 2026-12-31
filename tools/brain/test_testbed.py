@@ -75,6 +75,8 @@ class Bed:
         write(d + "/config/play-sessions.json", '[{"sessionKey": "k:movie:tt1::"}]')
         write(d + "/config/search-memory.json", '{"tt1": {"name": "Frieren"}}')  # #387
         write(d + "/config/stream-links.jsonl", '{"ref": "a"}')  # #1126
+        write(d + "/config/indexer-state.json", '{"indexers": {"drunkenslug": {"cooldownUntil": 9999999999999}}}')
+        write(d + "/config/nzb-cache/a1b2.nzb", "<nzb/>")
         write(d + "/config/config.json", '{"keep": true}')
         write(d + "/config/reactor-catalog/f1.film")  # what the Yamata Reactor prepared and cached (#1317)
         write(d + "/config/reactor-cache/articles-1/block")
@@ -192,8 +194,17 @@ class Reset(unittest.TestCase):
         self.assertFalse(os.path.exists(d + "/config/play-sessions.json"), "the Play entry's remembered plays go too (#190)")
         self.assertFalse(os.path.exists(d + "/config/search-memory.json"), "Search memory goes as Source memory does (#387)")
         self.assertFalse(os.path.exists(d + "/config/stream-links.jsonl"), "the Sources earlier rounds' links name go too (#1126)")
+        self.assertFalse(os.path.exists(d + "/config/indexer-state.json"), "Cooldown and day counts must not reach the next check")
+        self.assertFalse(os.path.exists(d + "/config/nzb-cache"), "kept NZBs must not reach the next check")
         self.assertEqual(read(d + "/uu/config/healthy-nzbs.json"), '{"a": 1}')
         self.assertEqual(sorted(c[-1] for c in runner.calls if c[-2] == "stop"), ["altmount-kf", "kaijuflow"])
+
+    def test_reset_works_on_an_older_version_without_indexer_state_or_nzb_cache(self):
+        d = self.bed.dir
+        os.remove(d + "/config/indexer-state.json")
+        testbed.shutil.rmtree(d + "/config/nzb-cache")
+        testbed.reset(d, sides=["kaijuflow"], runner=Runner(), wait=lambda s: None)
+        self.assertEqual(testbed.check_empty(d, sides=["kaijuflow"], http=http_empty), [])
 
     def test_reset_removes_imported_files_and_blobs(self):
         testbed.reset(self.bed.dir, runner=Runner(self.bed), wait=lambda s: None)
@@ -468,6 +479,18 @@ class CheckEmpty(unittest.TestCase):
         write(self.bed.dir + "/config/play-sessions.json", '[{"sessionKey": "k:movie:tt1::"}]')
         problems = testbed.check_empty(self.bed.dir, http=http_empty)
         self.assertTrue(any("kaijuflow" in p and "play-sessions" in p for p in problems))
+
+    def test_kaijuflows_indexer_state_must_be_gone_too(self):
+        write(self.bed.dir + "/config/indexer-state.json", '{"indexers": {}}')
+        problems = testbed.check_empty(self.bed.dir, http=http_empty)
+        self.assertTrue(any("kaijuflow" in p and "indexer-state.json" in p for p in problems))
+
+    def test_kaijuflows_nzb_cache_must_hold_no_files(self):
+        write(self.bed.dir + "/config/nzb-cache/abc.nzb", "<nzb/>")
+        problems = testbed.check_empty(self.bed.dir, http=http_empty)
+        self.assertTrue(any("kaijuflow" in p and "nzb-cache" in p for p in problems))
+        os.remove(self.bed.dir + "/config/nzb-cache/abc.nzb")
+        self.assertEqual(testbed.check_empty(self.bed.dir, http=http_empty), [])
 
 
 class KaijuFlowDefaultCap(unittest.TestCase):

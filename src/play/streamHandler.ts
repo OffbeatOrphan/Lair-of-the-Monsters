@@ -24,7 +24,7 @@ import { NEVER_PLAYS_PATH } from '../addon/playerPaths.js';
 import { backupsOf } from './backupAsk.js';
 import { getDeliveryLog, isPlayEntryActive } from './utils.js';
 import { episodeOf, playContextOfTile, playManifestKey, sessionOfProfile, type PlayContext } from './playContext.js';
-import { blockedCheckFailure, claimSession, dropSession, getSessionHunt, getSessionPromise, getSessionBackups, isHealthyCheck, leaveHunt, passByInHunt, playEntryFromCandidates, runBackendCheck, SourceOnlyCheckError, stopHunt, walkFoundNothing } from './playEntry.js';
+import { blockedCheckFailure, claimSession, dropSession, getSessionHunt, getSessionPromise, getSessionBackups, isHealthyCheck, leaveHunt, passByInHunt, playEntryFromCandidates, pressedInHunt, runBackendCheck, SourceOnlyCheckError, stopHunt, walkFoundNothing } from './playEntry.js';
 import { hasBigHole, preparedAgain } from './playingFile.js';
 import { WALK_MAX_GRABS, type WalkLimits } from './walk.js';
 import { grabIsFree, grabRelease, indexersLeft, markSourceAlone, refusedBy, ReleaseGrabError } from './releaseGrab.js';
@@ -731,6 +731,7 @@ export async function handleStream(
   const showing = showingOf(huntKey);
   const request = {};
   showing.opened(request, { fresh, ci, clicked: clickedKey });
+  pressedInHunt(huntKey);
   const leave = () => { if (showing.closed(request)) leaveHunt(huntKey); };
   if (res.closed || req.socket.destroyed) { leave(); return; }
   res.once('close', leave);

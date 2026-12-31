@@ -7,17 +7,19 @@
  */
 
 import { nameKeeps, withSearchIndexer, mainName, yearlessFilmKeeps, episodesInRun } from './searchFlow.js';
-import axios from 'axios';
 import { UsenetIndexer, NZBSearchResult, DEFAULT_INDEXER_TIMEOUT_SECONDS } from '../types.js';
 import { config } from '../config/index.js';
 import { SEARCH_SWITCHES } from '../config/searchSwitches.js';
-import { userAgent } from '../userAgent.js';
-import { indexerAxiosOptions, indexerLimitWords } from '../indexerFetch.js';
-import { indexerIsLocal } from '../indexers/indexerPlace.js';
-import { parseNewznabXmlWithMeta, NewznabErrorReply } from './newznabClient.js';
+import { indexerLimitWords } from '../indexerFetch.js';
+import { IndexerNotAskedError } from '../indexers/door.js';
+import { cleanIndexerWords } from '../indexers/reply.js';
+import { NoTurnError } from '../indexers/line.js';
+import { StillOut, type InLine, type ListSearch } from '../indexers/listSearch.js';
+import { askSearchPage } from '../indexers/searchPage.js';
+import { NewznabErrorReply } from './newznabClient.js';
 import { stripDiacritics, tagSeasonPack, normalizeTitle, extractTitleFromRelease, buildSeriesPackPaginationMaxPages, buildSeasonPackPaginationMaxPages, extractSeasonTokens } from './titleMatching.js';
 import { slog, withSubBuffer } from './searchLogger.js';
-import { timeIndexerPage, logStep } from '../utils/stepTiming.js';
+import { logStep } from '../utils/stepTiming.js';
 import { inLatinLetters } from '../anime/otherNames.js';
 import { noteApiLimits } from '../indexers/usage.js';
 import { named } from '../utils/appLog.js';
@@ -31,8 +33,11 @@ function failureWords(error: any): string {
   const limit = indexerLimitWords(error);
   if (limit) return limit;
   const r = error?.response;
-  if (r?.status) return `the indexer answered ${r.status}${r.statusText ? ` ${r.statusText}` : ''}`;
-  return error?.code ? `couldn't reach the indexer (${error.code})` : error?.message || 'the request failed';
+  if (r?.status) {
+    const statusText = typeof r.statusText === 'string' ? cleanIndexerWords(r.statusText, { maxChars: 80, unescape: false }) : '';
+    return `the indexer answered ${r.status}${statusText ? ` ${statusText}` : ''}`;
+  }
+  return error?.code ? `couldn't reach the indexer (${error.code})` : cleanIndexerWords(String(error?.message ?? ''), { maxChars: 200, unescape: false }) || 'the request failed';
 }
 
 /**
@@ -52,19 +57,46 @@ export class UsenetSearcher {
   public timedOut = false;
   /** A request of this search got no answer: it timed out or failed (Search memory). */
   private unanswered = false;
-  /** Requests whose reply was read, and why the first failed request failed. */
+  /** Requests whose reply was read (`sent`: this search's own), pages taken from the search cache, and why the first
+   *  failed request failed. */
   private answered = 0;
+  private sent = 0;
+  private kept = 0;
   private firstFailure: string | undefined;
+  /** A request was sent and got no answer in its time, and one was never sent (no turn in time, or its list stopped). */
+  private silent = false;
+  private unsent = false;
+  /** Its searches still out. */
+  private readonly out = new StillOut();
+  /** Why the first request the indexer was not asked (it rests, or refused the key) was held back. */
+  private heldBack: string | undefined;
 
-  constructor(private indexer: UsenetIndexer) {}
+  /** `list`: the list its requests are for; without one they are a settings page's. `half`: the searches still out of the
+   *  indexers it is asked beside. */
+  constructor(private indexer: UsenetIndexer, private list?: ListSearch, private half = new StillOut()) {}
 
-  /** A request of this search got no answer (Search memory's miss): true when it timed out, false when it failed. */
-  private missedAnswer(error: { code?: string }): boolean {
+  /** A request of this search got no answer (Search memory's miss): how, in words, when the indexer did not fail: it
+   *  timed out, or the request was never sent. It is not asked again in this search then (`timedOut`). */
+  private missedAnswer(error: { code?: string; name?: string }): string | undefined {
     this.unanswered = true;
-    if (error?.code !== 'ECONNABORTED') return false;
+    const dropped = this.list?.droppedBy(error);
+    if (!dropped && error?.code !== 'ECONNABORTED' && error?.name !== 'TimeoutError') return undefined;
     this.timedOut = true;
-    return true;
+    if (dropped) {
+      this.unsent = true;
+      return 'was not asked: nobody waits for this list any more';
+    }
+    if (error instanceof NoTurnError) {
+      this.unsent = true;
+      if (this.list) this.list.unasked = true;
+      return `had no turn for it within ${this.getTimeoutSeconds()}s: not asked`;
+    }
+    this.silent = true;
+    return `timed out after ${this.getTimeoutSeconds()}s`;
   }
+
+  /** How long (ms) it only waited for its turn in the indexer's line: no part of the indexer's own time. */
+  get waitedMs(): number { return this.out.waitedMs; }
 
   /** Whether every request of this search was answered (none timed out or failed): only then did a way that found
    *  nothing miss, so Search memory forgets it. */
@@ -73,36 +105,65 @@ export class UsenetSearcher {
   }
 
   /** Whether a request of this search was answered: an indexer none of whose requests was (an error, "limit reached",
-   *  a timeout) gave Kaiju Search no answer (backup indexers). */
+   *  a timeout) gave Kaiju Search no answer (backup indexers). A kept answer counts only when no request failed. */
   answeredAny(): boolean {
+    return this.answered > 0 || (this.kept > 0 && this.allAnswered());
+  }
+
+  /** Whether the indexer answered a request since this search began: kept answers alone do not say so. */
+  answersNow(): boolean {
     return this.answered > 0;
+  }
+
+  /** Whether this search was answered without a request of its own (from the search cache, or by another list's
+   *  request), or none of its requests was sent: it says nothing of how fast the indexer is, or whether it answers now. */
+  askedNothing(): boolean {
+    if (this.sent > 0 || this.silent || this.firstFailure !== undefined) return false;
+    return this.unsent || (this.answered + this.kept > 0 && this.allAnswered());
   }
 
   /**
    * Why this indexer's search failed, in words, when it did: none of its requests was answered and one got an error (an
-   * error reply such as a reset key's, an HTTP error, no connection). Undefined when one was answered, or when it only
-   * timed out (`timedOut`). The orchestrator keeps it as the indexer's last search, which Status and the Indexers page
+   * error reply such as a reset key's, an HTTP error, no connection). Undefined when one was answered, or when the others
+   * only timed out (`timedOut`) or were held back as it rests. The orchestrator keeps it as the indexer's last search, which Status and the Indexers page
    * read (these errors were once swallowed as "no results").
    */
   failure(): string | undefined {
     return this.answered === 0 ? this.firstFailure : undefined;
   }
 
-  private noteFailure(error: any): void {
-    this.firstFailure ??= failureWords(error);
+  /** The indexer was asked nothing, as it rests or refused the key: no search of it, failed or not. */
+  notAsked(): boolean {
+    return this.answered === 0 && !this.timedOut && this.firstFailure === undefined && this.heldBack !== undefined;
   }
 
-  /** A search reply's releases. The day's use the indexer reports in it is kept for the Indexers page. */
-  private async parseReply(xml: string) {
-    let parsed;
-    try {
-      parsed = await parseNewznabXmlWithMeta(xml);
-    } catch (err) {
-      throw err instanceof NewznabErrorReply ? err : new Error('the indexer\'s answer was not a Newznab reply', { cause: err });
+  /** Keeps why a request failed; true when it was never sent, which is no error to log. */
+  private noteFailure(error: any): boolean {
+    if (error instanceof IndexerNotAskedError) {
+      if (this.heldBack === undefined) slog(`🧊 ${error.message}`);
+      this.heldBack ??= error.message;
+      return true;
+    }
+    this.firstFailure ??= failureWords(error);
+    return false;
+  }
+
+  /** One page of a search. The day's use the indexer reports in it is kept for the Indexers page, unless the page was
+   *  kept: its numbers are of an earlier time. */
+  private async askPage(params: Record<string, string | number>, page: number, inLine: InLine) {
+    const { list } = this, options = { timeoutMs: this.getTimeoutMs(), page };
+    const { reply, from } = await (list
+      ? list.asking(this.indexer.name, inLine, (forList, stop) => askSearchPage(this.indexer, params, { ...options, for: forList, stop }))
+      : askSearchPage(this.indexer, params, { ...options, for: { what: 'page' } }));
+    slog(from === 'kept' ? '🗃️  The same search was answered in the last 30 minutes: taken from memory' : '✅ Response received');
+    if (from === 'kept') {
+      this.kept++;
+      return reply;
     }
     this.answered++;
-    noteApiLimits(this.indexer.name, parsed.apiLimits);
-    return parsed;
+    if (from === 'sent') this.sent++;
+    noteApiLimits(this.indexer.name, reply.apiLimits);
+    return reply;
   }
 
   // Resolved timeout in ms: SEARCH_TIMEOUT override, else the fixed default (15s).
@@ -118,6 +179,34 @@ export class UsenetSearcher {
   // Formatted `[timeout=Ns]` label for inline log lines.
   private timeoutLabel(): string {
     return `[timeout=${this.getTimeoutSeconds()}s]`;
+  }
+
+  /** A search's releases: its first page, whose failure is the search's, and the further ones while the indexer says
+   *  there are more; one of those that fails ends the paging, with what came kept. */
+  private askPages(params: Record<string, string | number>, further?: boolean, maxExtraPages?: number): Promise<NZBSearchResult[]> {
+    return this.half.during(half => this.out.during(own => this.askEachPage(waits => { half(waits); own(waits); }, params, further, maxExtraPages)));
+  }
+
+  private async askEachPage(inLine: InLine, params: Record<string, string | number>, further = this.indexer.pagination === true, maxExtraPages = this.indexer.maxPages ?? 3): Promise<NZBSearchResult[]> {
+    const { results, total } = await this.askPage(params, 1, inLine);
+    slog(`   📦 Found ${results.length} results${total ? ` (total: ${total})` : ''}`);
+    if (!further || !total) return results;
+    for (let page = 2; page <= maxExtraPages + 1 && results.length < total; page++) {
+      slog(`   📄 Fetching page ${page} (offset ${results.length})...`);
+      try {
+        const pageData = await this.askPage({ ...params, offset: results.length }, page, inLine);
+        if (pageData.results.length === 0) break;
+        results.push(...pageData.results);
+        slog(`   📄 Page ${page}: +${pageData.results.length} (total so far: ${results.length})`);
+      } catch (pageError: any) {
+        const missed = this.missedAnswer(pageError);
+        if (missed) slog(`⏱️  ${this.indexer.name} pagination page ${page} ${missed}`);
+        else this.noteFailure(pageError); // the first page may have been a kept one: then nothing was answered
+        slog(`   ⚠️  Pagination page ${page} failed: ${pageError.message}`);
+        break;
+      }
+    }
+    return results;
   }
 
   async search(query: string, category?: string, paginationOverride?: { enabled: boolean; maxPages: number }): Promise<NZBSearchResult[]> {
@@ -144,63 +233,19 @@ export class UsenetSearcher {
       slog(`🔍 Searching ${this.indexer.name}: ${effectiveUrl} ${this.timeoutLabel()}`);
       slog(`   Query: "${named(query)}", Category: ${category || 'all'}`);
 
-      const ua = userAgent();
-      const local = await indexerIsLocal(this.indexer);
-
-      const response = await timeIndexerPage(this.indexer.name, 1, () => axios.get(effectiveUrl, {
-        params,
-        timeout: this.getTimeoutMs(),
-        headers: { 'User-Agent': ua },
-        ...indexerAxiosOptions(this.indexer.url, local),
-      }));
-
-      slog(`✅ Response received (${response.status}), parsing...`);
-
-      const { results, total } = await this.parseReply(response.data);
-      slog(`   📦 Found ${results.length} results${total ? ` (total: ${total})` : ''}`);
-
-      // Pagination: fetch additional pages if enabled and more results available
-      const paginationEnabled = paginationOverride?.enabled ?? (this.indexer.pagination === true);
-      const maxExtraPages = paginationOverride?.maxPages ?? (this.indexer.maxPages ?? 3);
-      if (paginationEnabled && total && results.length < total) {
-        let currentOffset = results.length;
-
-        for (let page = 2; page <= maxExtraPages + 1 && currentOffset < total; page++) {
-          slog(`   📄 Fetching page ${page} (offset ${currentOffset})...`);
-          try {
-            const pageResponse = await timeIndexerPage(this.indexer.name, page, () => axios.get(effectiveUrl, {
-              params: { ...params, offset: currentOffset },
-              timeout: this.getTimeoutMs(),
-              headers: { 'User-Agent': ua },
-              ...indexerAxiosOptions(this.indexer.url, local),
-            }));
-
-            const pageData = await this.parseReply(pageResponse.data);
-            if (pageData.results.length === 0) break;
-
-            results.push(...pageData.results);
-            currentOffset += pageData.results.length;
-            slog(`   📄 Page ${page}: +${pageData.results.length} (total so far: ${results.length})`);
-          } catch (pageError: any) {
-            if (this.missedAnswer(pageError)) {
-              slog(`⏱️  ${this.indexer.name} pagination page ${page} timed out after ${this.getTimeoutSeconds()}s`);
-            }
-            slog(`   ⚠️  Pagination page ${page} failed: ${pageError.message}`);
-            break;
-          }
-        }
-      }
-
-      return results;
+      return await this.askPages(params, paginationOverride?.enabled ?? (this.indexer.pagination === true), paginationOverride?.maxPages ?? (this.indexer.maxPages ?? 3));
     } catch (error: any) {
-      if (this.missedAnswer(error)) {
-        slog(`⏱️  ${this.indexer.name} timed out after ${this.getTimeoutSeconds()}s`);
-      } else {
-        this.noteFailure(error);
+      const missed = this.missedAnswer(error);
+      if (missed) {
+        slog(`⏱️  ${this.indexer.name} ${missed}`);
+      } else if (!this.noteFailure(error)) {
         console.error(`❌ Search error for ${this.indexer.name}:`);
         if (error.response) {
           console.error(`   Status: ${error.response.status}`);
-          console.error(`   Data: ${named(error.response.data?.substring?.(0, 200))}`);
+          const snippet = typeof error.response.data === 'string'
+            ? cleanIndexerWords(error.response.data, { url: this.indexer.url, params: { apikey: this.indexer.apiKey, q: query }, names: [query], maxChars: 200 })
+            : '';
+          console.error(`   Data: ${named(snippet)}`);
         } else {
           console.error(`   ${error.message}`);
         }
@@ -258,59 +303,12 @@ export class UsenetSearcher {
       }
       slog(`🔍 Searching ${this.indexer.name}: ${effectiveUrl}`);
 
-      const ua = userAgent();
-      const local = await indexerIsLocal(this.indexer);
-
-      const response = await timeIndexerPage(this.indexer.name, 1, () => axios.get(effectiveUrl, {
-        params,
-        timeout: this.getTimeoutMs(),
-        headers: { 'User-Agent': ua },
-        ...indexerAxiosOptions(this.indexer.url, local),
-      }));
-
-      slog(`✅ Response received (${response.status}), parsing...`);
-
-      const { results, total } = await this.parseReply(response.data);
-      slog(`   📦 Found ${results.length} results${total ? ` (total: ${total})` : ''}`);
-
-      // Pagination: fetch additional pages if enabled and more results available
-      const paginationEnabled = this.indexer.pagination === true;
-      const maxExtraPages = this.indexer.maxPages ?? 3;
-      if (paginationEnabled && total && results.length < total) {
-        let currentOffset = results.length;
-
-        for (let page = 2; page <= maxExtraPages + 1 && currentOffset < total; page++) {
-          slog(`   📄 Fetching page ${page} (offset ${currentOffset})...`);
-          try {
-            const pageResponse = await timeIndexerPage(this.indexer.name, page, () => axios.get(effectiveUrl, {
-              params: { ...params, offset: currentOffset },
-              timeout: this.getTimeoutMs(),
-              headers: { 'User-Agent': ua },
-              ...indexerAxiosOptions(this.indexer.url, local),
-            }));
-
-            const pageData = await this.parseReply(pageResponse.data);
-            if (pageData.results.length === 0) break;
-
-            results.push(...pageData.results);
-            currentOffset += pageData.results.length;
-            slog(`   📄 Page ${page}: +${pageData.results.length} (total so far: ${results.length})`);
-          } catch (pageError: any) {
-            if (this.missedAnswer(pageError)) {
-              slog(`⏱️  ${this.indexer.name} pagination page ${page} timed out after ${this.getTimeoutSeconds()}s`);
-            }
-            slog(`   ⚠️  Pagination page ${page} failed: ${pageError.message}`);
-            break;
-          }
-        }
-      }
-
-      return results;
+      return await this.askPages(params);
     } catch (error: any) {
-      if (this.missedAnswer(error)) {
-        slog(`⏱️  ${this.indexer.name} timed out after ${this.getTimeoutSeconds()}s`);
-      } else {
-        this.noteFailure(error);
+      const missed = this.missedAnswer(error);
+      if (missed) {
+        slog(`⏱️  ${this.indexer.name} ${missed}`);
+      } else if (!this.noteFailure(error)) {
         console.error(`❌ Movie search error for ${this.indexer.name}:`);
         if (error.response) {
           console.error(`   Status: ${error.response.status}`);
@@ -539,68 +537,21 @@ export class UsenetSearcher {
       }
       slog(`🔍 Searching ${this.indexer.name}: ${effectiveUrl}`);
 
-      const ua = userAgent();
-      const local = await indexerIsLocal(this.indexer);
-
       // Absorb timeout on the main request so the outer flow still reaches the
       // season-pack block below. A season-pack query is semantically a different
       // search (`S01` vs `S01E01`), not a retry, it deserves its own attempt
       // even when the episode search timed out. Pack queries below recurse
       // through `this.search()`.
       let results: NZBSearchResult[] = [];
-      let total: number | undefined;
       try {
-        const response = await timeIndexerPage(this.indexer.name, 1, () => axios.get(effectiveUrl, {
-          params,
-          timeout: this.getTimeoutMs(),
-          headers: { 'User-Agent': ua },
-          ...indexerAxiosOptions(this.indexer.url, local),
-        }));
-
-        slog(`✅ Response received (${response.status}), parsing...`);
-
-        const parsed = await this.parseReply(response.data);
-        results = parsed.results;
-        total = parsed.total;
-        slog(`   📦 Found ${results.length} results${total ? ` (total: ${total})` : ''}`);
+        results = await this.askPages(params);
       } catch (error: any) {
-        if (this.missedAnswer(error)) {
-          slog(`⏱️  ${this.indexer.name} timed out after ${this.getTimeoutSeconds()}s`);
-          // results stays []; outer flow continues to pagination + season-pack
+        const missed = this.missedAnswer(error);
+        if (missed) {
+          slog(`⏱️  ${this.indexer.name} ${missed}`);
+          // results stays []; outer flow continues to season-pack
         } else {
           throw error; // bubble non-timeout errors to the outer catch
-        }
-      }
-
-      // Pagination: fetch additional pages if enabled and more results available
-      const paginationEnabled = this.indexer.pagination === true;
-      const maxExtraPages = this.indexer.maxPages ?? 3;
-      if (paginationEnabled && total && results.length < total) {
-        let currentOffset = results.length;
-
-        for (let page = 2; page <= maxExtraPages + 1 && currentOffset < total; page++) {
-          slog(`   📄 Fetching page ${page} (offset ${currentOffset})...`);
-          try {
-            const pageResponse = await timeIndexerPage(this.indexer.name, page, () => axios.get(effectiveUrl, {
-              params: { ...params, offset: currentOffset },
-              timeout: this.getTimeoutMs(),
-              headers: { 'User-Agent': ua },
-              ...indexerAxiosOptions(this.indexer.url, local),
-            }));
-
-            const pageData = await this.parseReply(pageResponse.data);
-            if (pageData.results.length === 0) break;
-
-            results.push(...pageData.results);
-            currentOffset += pageData.results.length;
-            slog(`   📄 Page ${page}: +${pageData.results.length} (total so far: ${results.length})`);
-          } catch (pageError: any) {
-            if (this.missedAnswer(pageError)) {
-              slog(`⏱️  ${this.indexer.name} pagination page ${page} timed out after ${this.getTimeoutSeconds()}s`);
-            }
-            slog(`   ⚠️  Pagination page ${page} failed: ${pageError.message}`);
-            break;
-          }
         }
       }
 
@@ -650,10 +601,10 @@ export class UsenetSearcher {
 
       return results;
     } catch (error: any) {
-      if (this.missedAnswer(error)) {
-        slog(`⏱️  ${this.indexer.name} timed out after ${this.getTimeoutSeconds()}s`);
-      } else {
-        this.noteFailure(error);
+      const missed = this.missedAnswer(error);
+      if (missed) {
+        slog(`⏱️  ${this.indexer.name} ${missed}`);
+      } else if (!this.noteFailure(error)) {
         console.error(`❌ TV search error for ${this.indexer.name}:`);
         if (error.response) {
           console.error(`   Status: ${error.response.status}`);

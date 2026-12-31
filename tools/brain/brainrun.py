@@ -1231,6 +1231,15 @@ def key_file_names(path):
     return sorted(str(k) for k in names) if isinstance(names, dict) else []
 
 
+def key_file_paces(path):
+    """{slug: pace_s} for every indexer in the key file with a stand-in pace (common.pace_of); {} when it cannot be read."""
+    data = br.read_json(path)
+    names = data.get('indexers') if isinstance(data, dict) else None
+    if not isinstance(names, dict):
+        return {}
+    return {str(k): p for k, v in names.items() if isinstance(v, dict) and (p := common.pace_of(v))}
+
+
 def _get(url, timeout):
     """(status, body) of a GET, or None when nothing answered."""
     try:
@@ -1600,6 +1609,18 @@ def key_file_problems(cfg, io, rep, readable):
             problems.append(switch_problem(f'The key file switches on {_list(key)}, but ' + '; '.join(differ), key,
                                            key_file_names(path), rep, readable, port,
                                            path == os.path.join(cfg['test_dir'], testbed.KEY_FILE)))
+        paces = key_file_paces(path)
+        for s in readable:
+            for r in rep['indexers'][s]:
+                if not r['enabled']:
+                    continue
+                slug = testbed.standin_slug(r['url'], port)
+                pacing = testbed.pacing_limits_of(r) if slug and slug in paces else ()
+                if pacing:
+                    problems.append(Problem(
+                        f'{slug} has a stand-in pace ({paces[slug]} s) in the key file and Rate limits in {titles[s]} '
+                        f'({testbed.pacing_limits_text(pacing)}), which would slow it twice: take the stand-in pace away '
+                        f"({TESTBED} indexer pace {slug} 0), or clear those Rate limits on Codename: Kaiju's Indexers page."))
     return problems
 
 

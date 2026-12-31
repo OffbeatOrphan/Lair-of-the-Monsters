@@ -23,6 +23,10 @@
 import type { BiomePicks } from './biome/picks.js';
 import type { EntryStyle } from './config/entryStyle.js';
 
+// Their home is beside their check, which the settings app uses too.
+import type { RateLimits } from './indexers/rateLimits.js';
+export type { RateLimits };
+
 // Stremio Stream - what we return to Stremio
 export interface Stream {
   name?: string;           // Addon name shown in stream list
@@ -54,6 +58,8 @@ export interface UsenetIndexer {
    *  NZB links lead to such addresses. Settled when it is added or its address edited; an entry without it is settled
    *  once from its address (src/indexers/indexerPlace.ts). */
   local?: boolean;
+  /** Its limits from the Indexers page's Rate limits; absent: none but the Ambush's 3 downloads. */
+  rateLimits?: RateLimits;
 }
 
 // Discovered indexer capabilities from Newznab ?t=caps endpoint
