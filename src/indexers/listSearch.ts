@@ -7,35 +7,13 @@ import { AsyncResource } from 'node:async_hooks';
 import type { RequestFor } from './door.js';
 import { line } from './line.js';
 
-/** Whom a searcher's requests are for: how each is made for them, and what of it they are told. */
-export interface Asker {
-  /** A request got no turn in an indexer's line in time, or was dropped as nobody waits any more. */
-  unasked: boolean;
-  asking<T>(indexer: string, inLine: InLine, ask: (forWhom: RequestFor, stop: AbortSignal | undefined) => Promise<T>): Promise<T>;
-  /** Whether this request failed because nobody waits any more. */
-  droppedBy(error: unknown): boolean;
-}
-
-/** A Survey's searches: behind everything else in an indexer's line, and cut off once who asked has gone (`stop`). */
-export class SurveySearch implements Asker {
-  unasked = false;
-  constructor(private readonly stop?: AbortSignal) {}
-  async asking<T>(_indexer: string, inLine: InLine, ask: (forWhom: RequestFor, stop: AbortSignal | undefined) => Promise<T>): Promise<T> {
-    this.stop?.throwIfAborted();
-    return ask({ what: 'survey', inLine }, this.stop);
-  }
-  droppedBy(error: unknown): boolean {
-    return this.stop?.aborted === true && error === this.stop.reason;
-  }
-}
-
 /** How many lists were searched for since the start. */
 let lists = 0;
 
 /** Told when a request begins to wait in an indexer's line, and when it no longer does. */
 export type InLine = (waits: boolean) => void;
 
-export class ListSearch implements Asker {
+export class ListSearch {
   /** A request got no turn in an indexer's line in time, or was dropped as the list was stopped. */
   unasked = false;
   private dropped = false;

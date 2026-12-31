@@ -68,10 +68,9 @@ function keptAnswer(key: string): Buffer | undefined {
 /**
  * THE PLACE where a newer list joins a request that may still wait in the line for an older one. `request.for` is the
  * object the door hands to the line (`TurnAsked.for`), so a line that reads it when it picks who goes next sees the
- * newer list's number. Whoever joins a Survey's request makes it theirs, as a Survey goes behind everything else.
+ * newer list's number.
  */
 function joinedBy({ request, inLine, tell }: UnderWay, asker: RequestFor): void {
-  if (request.for.what === 'survey' && asker.what !== 'survey') Object.assign(request.for, asker, { inLine: request.for.inLine });
   if (asker.what !== 'list') return;
   if (request.for.what === 'list') request.for.list = Math.max(request.for.list, asker.list);
   if (!asker.inLine) return;
@@ -83,7 +82,7 @@ function start<T>(key: string, asker: RequestFor, send: (request: SharedRequest)
   const cut = new AbortController();
   const tell: UnderWay['tell'] = new Set(asker.what === 'list' && asker.inLine ? [asker.inLine] : []);
   const inLine = (waits: boolean) => { shared.inLine = waits; for (const each of tell) each(waits); };
-  const request: SharedRequest = { for: asker.what === 'list' || asker.what === 'survey' ? { ...asker, inLine } : { ...asker }, stop: cut.signal };
+  const request: SharedRequest = { for: asker.what === 'list' ? { ...asker, inLine } : { ...asker }, stop: cut.signal };
   const run = async () => {
     try {
       const { answer, good } = await send(request);
