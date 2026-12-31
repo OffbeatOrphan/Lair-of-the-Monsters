@@ -317,9 +317,9 @@ try {
     await page.keyboard.press('ArrowDown');
     await said();
     assert.equal(await chosen(), 'Backup 2');
-    await note(' and the backups with a lower number').waitFor();
+    await note(' and lower backups').waitFor();
     assert.deepEqual(kept(), [true, 2]);
-    assert.equal(await place().evaluate((e) => e === document.activeElement), true, 'the focus stays on it');
+    assert.deepEqual(await place().evaluate((e) => [e === document.activeElement, getComputedStyle(e).outlineStyle, getComputedStyle(e).outlineWidth]), [true, 'solid', '2px'], 'the focus stays on it, with its ring');
 
     await world.restart();
     await page.reload();
