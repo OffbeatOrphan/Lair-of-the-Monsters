@@ -71,3 +71,18 @@ export const saveRateLimits = (name: string, rateLimits: RateLimits) => post(`${
 export const removeIndexer = (name: string) => post<{ undo?: string }>(`${at(name)}/remove`);
 export const restoreIndexer = (undo: string) => post('/api/indexers/restore', { undo });
 export const updateIndexer = (name: string, body: { url?: string; apiKey?: string }) => post(`${at(name)}/update`, body);
+
+type ConfigBody = { survey?: boolean; error?: string; message?: string };
+
+/** Whether the Survey is on (Codename: Kaiju's settings, /api/config); undefined when that can't be read. */
+export async function getSurvey(): Promise<boolean | undefined> {
+  const r = await api<ConfigBody>('/api/config');
+  return r.status === 200 ? r.body.survey === true : undefined;
+}
+
+/** Switch the Survey; resolves with what Codename: Kaiju now holds. */
+export async function saveSurvey(on: boolean): Promise<boolean> {
+  const r = await api<ConfigBody>('/api/settings', { method: 'PUT', body: { survey: on } });
+  if (r.status === 200) return r.body.survey === true;
+  throw new Error(r.status === 401 ? 'you are signed out. Sign in again, then switch it.' : words(r.status, r.body));
+}

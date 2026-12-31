@@ -1,6 +1,6 @@
 // The Indexers page. Main column: your indexers, failing first, then the
 // title lookups (TMDB, and TVDB with its PIN). Rail: Add indexer (setup's preset search and manual entry) level
-// with the table. Below 1280px it is one column.
+// with the table, and the Survey's switch under it. Below 1280px it is one column.
 // Codename: Kaiju searches only the indexers added here.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 import { loadTable, markBackup, removeIndexer, restoreIndexer, switchIndexer, tryIndexer, type IndexerRow, type IndexerTable, type RateLimits } from './api';
 import { IndexerItem, RemovedItem, cols } from './IndexerList';
 import { EditDialog, LookupDialog } from './Dialogs';
+import { SurveyBox } from './Survey';
 
 type Load = { phase: 'loading' } | { phase: 'ready'; table: IndexerTable } | { phase: 'failed'; error: string; signedOut: boolean };
 type Removed = { name: string; undo: string; at: number; busy: boolean; error?: string };
@@ -314,6 +315,7 @@ export function IndexersPage() {
           />
           <TitleLookups table={table} onOpen={setLookup} />
           <AddPanel onAdded={() => void reload()} />
+          {status === 'authenticated' && <SurveyBox />}
         </div>
       )}
       <EditDialog

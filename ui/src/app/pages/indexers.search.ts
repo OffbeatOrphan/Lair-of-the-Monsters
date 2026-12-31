@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 export const entries: SearchEntry[] = [
   { id: 'setting-tmdb-key', group: 'Settings', label: 'TMDB key', detail: 'Indexers, Finding titles', words: 'title lookups themoviedb api read access token', to: '/indexers', target: 'tmdb-key' },
   { id: 'setting-tvdb-key', group: 'Settings', label: 'TVDB key and PIN', detail: 'Indexers, Finding titles', words: 'title lookups thetvdb subscriber', to: '/indexers', target: 'tvdb-key' },
+  { id: 'setting-survey', group: 'Settings', label: 'Survey', detail: 'Indexers, Searching', words: 'one indexer at a time fewer searches no downloads', to: '/indexers', target: 'survey' },
   { id: 'action-add-indexer', group: 'Actions', label: 'Add indexer', detail: 'Indexers', words: 'newznab preset manual new', to: '/indexers', target: 'add-indexer' },
 ];
 
