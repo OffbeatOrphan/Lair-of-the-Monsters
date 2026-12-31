@@ -627,8 +627,8 @@ export async function findSources(type: 'movie' | 'series', imdbId: string, mani
 function surveyRetryAfterS(): number | undefined {
   const now = Date.now();
   const waits = config.indexers.filter(i => i.enabled).flatMap(i => {
-    const s = cooldown.standing(i.name);
-    return s.is === 'resting' && s.only !== 'grab' && s.until ? [Math.max(1, Math.ceil((s.until - now) / 1000))] : [];
+    const until = cooldown.searchRestUntil(i.name);
+    return until ? [Math.max(1, Math.ceil((until - now) / 1000))] : [];
   });
   return waits.length ? Math.min(...waits) : undefined;
 }

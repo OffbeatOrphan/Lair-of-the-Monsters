@@ -120,10 +120,22 @@ export function cleanIndexerWords(
   return withoutSavedSecrets(oneLine, opts.maxChars, mask);
 }
 
-/** What the indexer said in words: its error's text, a page's title, or an answer in plain text. */
+/** What the indexer said in words: its error's text, visible text of an HTML/XML error page (title only for a
+ *  protection challenge page), or an answer in plain text. */
 export function wordsOf(reply: IndexerReply): string {
   if (reply.error) return reply.error.description ?? '';
-  if (/^\s*</.test(reply.body)) return /<title>([^<]*)/i.exec(reply.body)?.[1] ?? '';
+  if (/^\s*</.test(reply.body)) {
+    const title = (/<title[^>]*>([^<]*)/i.exec(reply.body)?.[1] ?? '').replace(/\s+/g, ' ').trim();
+    if (title && (/just a moment/i.test(title) || reply.headers.get('cf-mitigated') === 'challenge')) return title;
+    const text = reply.body
+      .replace(/<(?:script|style|head)\b[^>]*>[\s\S]*?(?:<\/(?:script|style|head)>|$)/gi, ' ')
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!text) return title;
+    if (!title || text.toLowerCase().startsWith(title.toLowerCase())) return text;
+    return `${title} ${text}`;
+  }
   return reply.body;
 }
 

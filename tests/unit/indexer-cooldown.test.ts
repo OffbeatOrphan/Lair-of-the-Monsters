@@ -362,6 +362,53 @@ test('Try now and Retry: the test search goes out, and a good answer ends the re
   assert.equal(cooldown.standing('Rests').lastReset, Date.now());
 });
 
+test('Try now keeps a time-named download-only refusal in single-probe mode rather than clearing it, without recording lastReset', async () => {
+  refuses = { grab: error('501', 'Download limit reached (100/100). Retry in 5 hours') };
+  await quietly(() => ask.grab());
+  pass(SECOND);
+  await quietly(ask.tryNow);
+  assert.deepEqual(cooldown.standing('Rests'), { is: 'resting', only: 'grab', why: 'It asked to be left alone for a while' });
+  refuses = {};
+  assert.deepEqual(await askedIn(() => Promise.all([ask.grab(), ask.grab()])), ['grab']);
+  assert.equal(cooldown.standing('Rests').is, 'open');
+  assert.equal(cooldown.standing('Rests').lastReset, undefined);
+});
+
+test('when both downloads and searches rest, standing omits only and own (when any is an indexer refusal) and searchRestUntil returns the search rest end', async () => {
+  cooldown.rest('Rests', { kind: 'grab', until: Date.now() + 20 * HOUR, why: 'Your limit of 100 downloads a day is reached' });
+  refuses = { search: DAILY[0][1] };
+  await quietly(ask.search);
+  const s = cooldown.standing('Rests');
+  assert.equal(s.is, 'resting');
+  if (s.is === 'resting') {
+    assert.equal(s.only, undefined, 'both kinds rest, so not labeled Downloads only');
+    assert.equal(s.own, undefined, 'Try now stays available for the search refusal');
+    assert.equal(s.until, Date.now() + 20 * HOUR);
+  }
+  assert.equal(cooldown.searchRestUntil('Rests'), Date.now() + HOUR);
+});
+
+test('non-Newznab HTML and XML error bodies expose visible body text for Retry in N and daily-limit detection', async () => {
+  refuses = {
+    search: {
+      status: 429,
+      body: '<html><head><title>429 Too Many Requests</title><style>.x{color:red}</style><script>var a=1;</script></head><body><p>Daily limit reached (1000/1000). Retry in 15 minutes.</p></body></html>',
+    },
+  };
+  await quietly(ask.search);
+  assert.equal(restMs(), 15 * MINUTE);
+  assert.equal(cooldown.standing('Rests').is, 'resting');
+  if (cooldown.standing('Rests').is === 'resting') {
+    assert.equal((cooldown.standing('Rests') as { only?: string }).only, 'search', 'daily limit detected from HTML body makes rest search-only');
+  }
+  assert.deepEqual(await askedIn(() => ask.grab()), ['grab']);
+
+  forgetIndexerState('Rests');
+  refuses = { search: { status: 429, body: '<div>Rate limit reached. Retry in 7 minutes.</div>' } };
+  await quietly(ask.search);
+  assert.equal(restMs(), 7 * MINUTE);
+});
+
 test('the user\'s own daily limit rests that kind alone, no answer ends it, and it does by itself or when it is raised', async () => {
   cooldown.rest('Rests', { kind: 'grab', until: Date.now() + 3 * HOUR, why: 'Your limit of 100 downloads a day is reached' });
   assert.deepEqual(await askedIn(everything), ['search']);

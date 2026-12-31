@@ -28,9 +28,9 @@ export type RestKind = 'search' | 'grab';
 /** A rest by the user's own daily limit: when it began (ms, absent in older files), until when (ms), and why. */
 export interface OwnRest { since?: number; until: number; why: string }
 
-/** asked: it said for how long; daily: its daily limit; busy: it said neither. */
+/** asked: it said for how long; daily: its daily limit; busy: it said neither. `probe`: after Try now, one real download proves whether downloads are open. */
 type Cause = 'asked' | 'protection' | 'daily' | 'busy';
-interface Rest { since: number; until: number; cause: Cause }
+interface Rest { since: number; until: number; cause: Cause; probe?: true }
 
 interface Entry {
   /** The whole indexer rests, or one kind of request only. A rest that is over stays until an answer ends it. */
@@ -87,7 +87,7 @@ function restOf(v: unknown): Rest | undefined {
   if (!isObject(v)) return undefined;
   const since = timeOf(v.since), until = timeOf(v.until), cause = v.cause as Cause;
   if (!since || !until || !['asked', 'protection', 'daily', 'busy'].includes(cause)) return undefined;
-  return clampSpan({ since, until, cause }, Date.now(), boundOf(cause));
+  return clampSpan({ since, until, cause, ...(v.probe === true ? { probe: true as const } : {}) }, Date.now(), boundOf(cause));
 }
 
 function ownOf(v: unknown): OwnRest | undefined {
@@ -264,13 +264,13 @@ function answeredWell(indexer: string, kind: RestKind, sentAt: number): void {
   if (!entry) return;
   const next = { ...entry };
   if (entry.all && sentAt > entry.all.since) { next.all = undefined; next.inARow = 0; }
-  const own = entry[kind];
-  if (own && sentAt > own.since) {
+  const kindRest = entry[kind];
+  if (kindRest && sentAt > kindRest.since) {
     next[kind] = undefined;
-    if (own.cause === 'daily') next.lastReset = Date.now();
+    if (kindRest.cause === 'daily') next.lastReset = Date.now();
   }
-  if (next.all === entry.all && next[kind] === own) return;
-  next.restEnded = endOf(entry, Date.now(), next.all ? undefined : entry.all, next[kind] ? undefined : own);
+  if (next.all === entry.all && next[kind] === kindRest) return;
+  next.restEnded = endOf(entry, Date.now(), next.all ? undefined : entry.all, next[kind] ? undefined : kindRest);
   console.log(`🧊 ${indexer} answers again`);
   keep(indexer, next);
 }
@@ -297,7 +297,7 @@ export const cooldown = {
       const rest = entry[k];
       if (!rest) continue;
       if (lasts(rest, now)) return no(indexer, restsWhy(whyOf(rest.cause, k), rest.until));
-      if (rest.cause !== 'daily') continue;
+      if (rest.cause !== 'daily' && !rest.probe) continue;
       const one = tried.get(triedKey(indexer, k));
       if (kind === 'caps' || (one && one !== request)) return no(indexer, 'its daily limit was reached, and one request at a time shows whether it is open again');
       if (claim) tried.set(triedKey(indexer, k), request);
@@ -345,18 +345,21 @@ export const cooldown = {
   },
 
   /**
-   * A test search with the saved key was answered: the indexer is open. It says nothing of downloads, so after a daily
-   * limit on those the next one is let through to show it.
+   * A test search with the saved key was answered: the indexer is open for searches. It says nothing of downloads, so an
+   * active download-only rest stays in single-probe mode for the next real download to prove whether downloads are open.
    */
   passedTest(indexer: string): void {
     const entry = state.get(indexer);
     if (!entry) return;
     const { grab } = entry, now = Date.now();
+    const nextGrab: Rest | undefined = grab?.cause === 'daily'
+      ? { ...grab, until: Math.min(grab.until, now) }
+      : grab && lasts(grab, now) ? { ...grab, until: Math.min(grab.until, now), probe: true } : undefined;
     keep(indexer, {
       own: entry.own,
-      grab: grab?.cause === 'daily' ? { ...grab, until: Math.min(grab.until, now) } : undefined,
+      grab: nextGrab,
       lastReset: entry.search?.cause === 'daily' ? now : entry.lastReset,
-      restEnded: endOf(entry, now, entry.all, entry.search, grab),
+      restEnded: endOf(entry, now, entry.all, entry.search, nextGrab ? undefined : grab),
     });
   },
 
@@ -383,12 +386,35 @@ export const cooldown = {
     const rests = (['search', 'grab'] as const).flatMap((only): { only: RestKind; why: string; until?: number; own?: true }[] => {
       const rest = entry[only], own = entry.own?.[only];
       return [
-        ...(rest && (lasts(rest, now) || rest.cause === 'daily') ? [{ only, why: whyOf(rest.cause, only), ...(lasts(rest, now) ? { until: rest.until } : {}) }] : []),
+        ...(rest && (lasts(rest, now) || rest.cause === 'daily' || rest.probe) ? [{ only, why: whyOf(rest.cause, only), ...(lasts(rest, now) ? { until: rest.until } : {}) }] : []),
         ...(own && now < own.until ? [{ only, why: own.why, until: own.until, own: true as const }] : []),
       ];
     });
-    const [rest] = rests.sort((a, b) => (b.until ?? 0) - (a.until ?? 0));
-    return rest ? { is: 'resting', ...rest, ...last } : { is: 'open', ...last };
+    const [top] = rests.sort((a, b) => (b.until ?? 0) - (a.until ?? 0));
+    if (!top) return { is: 'open', ...last };
+    const both = rests.some(r => r.only === 'search') && rests.some(r => r.only === 'grab');
+    const allOwn = rests.every(r => r.own);
+    return {
+      is: 'resting',
+      why: top.why,
+      ...(!both ? { only: top.only } : {}),
+      ...(top.until ? { until: top.until } : {}),
+      ...(allOwn ? { own: true as const } : {}),
+      ...last,
+    };
+  },
+
+  /** When the active rest(s) blocking searches end (ms), or undefined when none has a known end time. */
+  searchRestUntil(indexer: string): number | undefined {
+    const now = Date.now();
+    const entry = rebased(indexer, now);
+    if (!entry || entry.keyRefused) return undefined;
+    const ends = [
+      ...(entry.all && lasts(entry.all, now) ? [entry.all.until] : []),
+      ...(entry.search && lasts(entry.search, now) ? [entry.search.until] : []),
+      ...(entry.own?.search && now < entry.own.search.until ? [entry.own.search.until] : []),
+    ];
+    return ends.length ? Math.max(...ends) : undefined;
   },
 
   /** When the last rest after a refusal ended or will end (ms): a search that failed before it failed by that refusal. */

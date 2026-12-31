@@ -25,6 +25,7 @@ const { configData } = await import('../../src/config/index.ts');
 const { clearSearchCache, searchCacheCount, streamsFor } = await import('../../src/addon/index.ts');
 const { AskAgainLater } = await import('../../src/addon/addonRouter.ts');
 const { forgetIndexerState } = await import('../../src/indexers/state.ts');
+const { cooldown } = await import('../../src/indexers/cooldown.ts');
 const { playedFrom, rememberedWay } = await import('../../src/play/searchMemory.ts');
 const { indexerSearch } = await import('../../src/addon/searchOrchestrator.ts');
 const { listRuleOf } = await import('./list-rule-of.ts');
@@ -213,6 +214,10 @@ test('Survey on: an indexer that could not be asked goes on to the next; 503 wit
   b.sureOn = new Set();
   const missing = newFilm();
   await assert.rejects(ask(missing.id), (e: unknown) => e instanceof AskAgainLater && typeof e.retryAfterS === 'number' && e.retryAfterS >= 60 && e.retryAfterS <= 120);
+
+  // Even when a longer user-set download limit rests alongside the search rest, Survey's Retry-After still reports the search wait.
+  cooldown.rest('MainA', { kind: 'grab', until: Date.now() + 20 * 3600_000, why: 'Your limit of 10 downloads a day is reached' });
+  await assert.rejects(ask(newFilm().id), (e: unknown) => e instanceof AskAgainLater && typeof e.retryAfterS === 'number' && e.retryAfterS >= 60 && e.retryAfterS <= 120);
 });
 
 test('Survey on: waiting in a Rate-limit line stays on the current indexer instead of fanning out to later ones', async () => {

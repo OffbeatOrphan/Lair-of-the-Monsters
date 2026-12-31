@@ -138,6 +138,11 @@ test('a page of the indexer\'s protection is said by its title, on one line', as
   assert.deepEqual(await refusalLines(KINDS.search), ['🚧 Door answered a search request with status 503, "Just a moment..."']);
 });
 
+test('a non-protection HTML error page logs its visible error text without script or style markup', async () => {
+  answer = { status: 429, body: '<html><head><title>429 Too Many Requests</title><script>secret()</script></head><body><p>Daily limit reached (1000/1000). Retry in 15 minutes.</p></body></html>' };
+  assert.deepEqual(await refusalLines(KINDS.search), ['🚧 Door answered a search request with status 429, "429 Too Many Requests Daily limit reached (1000/1000). Retry in 15 minutes."']);
+});
+
 test('a refused download that never ends is let go of, its words kept', { timeout: 10_000 }, async () => {
   const closed = new Promise<void>(r => { sawClosed = r; });
   answer = { status: 429, never: true, body: '<error code="501" description="Download limit reached"/>' };
