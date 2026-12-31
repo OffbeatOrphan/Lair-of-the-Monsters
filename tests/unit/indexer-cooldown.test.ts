@@ -232,6 +232,16 @@ test('a refusal of the old key, by a request on its way or a link in an older li
   assert.equal(cooldown.standing('Rests').is, 'key refused');
 });
 
+test('why it refused the key is kept in its own words, over a restart, without the key they repeat', async () => {
+  pass(1000 * HOUR); // past the key changes of the tests before
+  refuses = { search: error('101', `Account of ${KEY} suspended &amp; closed`) };
+  await quietly(ask.search);
+  assert.doesNotMatch(fs.readFileSync(indexerStateFile.path, 'utf8'), /cooldown-key/);
+  rereadIndexerState();
+  const state = await checkIndexer(configData.indexers[0]);
+  assert.deepEqual([state.tone, state.message], ['danger', 'It refused the API key: Account of ••• suspended & closed']);
+});
+
 test('a test search with another key neither asks nor tells the Cooldown', async () => {
   refuses = { search: { status: 401 } };
   await quietly(() => runTestSearch(fetchThroughDoor, `${base}/api`, 'wrong', 'ua', true, 'Rests', true));

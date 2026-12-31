@@ -4,6 +4,7 @@
 // server for each Source's articles. Application modules are real; indexer, news server and Backend are fake.
 // One setup for every suite that plays in it (parity-play-time-check, parity-play-time-failures, parity-keep-alive,
 // parity-go-back-preparing, parity-go-back-ready).
+import { noneRests } from './no-rests.mjs';
 import fs from 'node:fs';
 import { createFakeReactor } from './fake-reactor.mjs';
 import { useFakeNews } from './fake-nntp.mjs';
@@ -237,5 +238,5 @@ export async function createPlayTimeWorld({ root, listen, anime }) {
   const stats = await load('statsTracker');
   // Captured NZBs (tests/fixtures/nzbs, scrubbed), copied next to the scenarios by in-namespace.sh.
   const nzbFixture = name => fs.readFileSync(`${root}/fixtures/nzbs/${name}`, 'utf8');
-  return { root, kaiju, backend, reactor, news, indexer, second, refusing, limited, tvdb, cinemeta, tmdb, anilist, animeLists, tvmaze, list, config, configData, stats, nzbFixture, load };
+  return { root, kaiju, backend, reactor, news, indexer, second, refusing, limited, tvdb, cinemeta, tmdb, anilist, animeLists, tvmaze, list, config, configData, stats, nzbFixture, load, noneRests: () => noneRests(load) };
 }

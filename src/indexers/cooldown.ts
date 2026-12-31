@@ -7,14 +7,16 @@
  * daily limit's 60 minutes one real request is let through: refused, another 60; answered, open. One that refuses the key
  * is not asked until a new key is saved or a test search passes. Nothing is asked here by itself.
  *
- * Kept in indexer-state.json (state.ts), with no word of the indexer's, as those can repeat a key. The user's own daily
+ * Kept in indexer-state.json (state.ts), of the indexer's own words only why it refused the key, with every saved key taken
+ * out. The user's own daily
  * limits rest here too (`rest`): they are no refusal, and no answer ends them.
  */
+import { withoutSavedSecrets } from '../config/savedSecrets.js';
 import { configData } from '../config/schema.js';
 import { formsOf } from '../utils/appLog.js';
 import type { RequestKind } from './door.js';
 import { rateLimitsOf } from './rateLimits.js';
-import { isSuccess, wordsOf, type IndexerReply } from './reply.js';
+import { isSuccess, unescapeXml, wordsOf, type IndexerReply } from './reply.js';
 import { statePart } from './state.js';
 
 /** `why`, in words, is the failure the caller gets when the request may not go. */
@@ -36,8 +38,9 @@ interface Entry {
   search?: Rest;
   grab?: Rest;
   own?: { search?: OwnRest; grab?: OwnRest };
-  /** When it refused the key. */
+  /** When it refused the key, and why in its own words, when it said. */
   keyRefused?: number;
+  keyWords?: string;
   /** Refusals that named no time, since the last good answer. */
   inARow?: number;
   /** When its daily limit was last seen to be open again. */
@@ -47,7 +50,7 @@ interface Entry {
 /** How an indexer stands, for the pages. */
 export type Standing = { lastReset?: number } & (
   | { is: 'open' }
-  | { is: 'key refused' }
+  | { is: 'key refused'; words?: string }
   /** `until` absent: the time is over, and the next real request of that kind shows whether it is open. */
   | { is: 'resting'; why: string; only?: RestKind; until?: number; own?: true });
 
@@ -57,6 +60,8 @@ const DAILY_MS = 60 * MINUTE;
 const STEPS_MIN = [1, 5, 15, 30];
 /** The longest rest, so that a senseless number leaves no indexer unasked for years. */
 const LONGEST_MS = 31 * DAY;
+/** The most of its words about a refused key that is kept. */
+const KEY_WORDS_MAX = 160;
 
 const isObject = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const timeOf = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 && v < 8e15 ? v : undefined);
@@ -84,7 +89,7 @@ function tidy(entry: Entry): Entry | undefined {
 const state = statePart<Entry>('cooldowns', saved => (isObject(saved) ? tidy({
   all: restOf(saved.all), search: restOf(saved.search), grab: restOf(saved.grab),
   own: isObject(saved.own) ? { search: ownOf(saved.own.search), grab: ownOf(saved.own.grab) } : undefined,
-  keyRefused: timeOf(saved.keyRefused), inARow: timeOf(saved.inARow), lastReset: timeOf(saved.lastReset),
+  keyRefused: timeOf(saved.keyRefused), keyWords: typeof saved.keyWords === 'string' ? saved.keyWords : undefined, inARow: timeOf(saved.inARow), lastReset: timeOf(saved.lastReset),
 }) : undefined));
 
 // --------------------------------------------------------------------------- What an answer says
@@ -163,13 +168,14 @@ function keep(indexer: string, entry: Entry): void {
   state.set(indexer, tidy(entry));
 }
 
-function refusedKey(indexer: string, sentAt: number, url: string | undefined): void {
+function refusedKey(indexer: string, reply: IndexerReply, sentAt: number, url: string | undefined): void {
   const old = oldKeys.get(indexer);
   if (old && (sentAt <= old.at || (url && [...old.keys].some(key => formsOf(key).some(form => url.includes(form)))))) return;
   const entry = state.get(indexer) ?? {};
   if (entry.keyRefused) return;
   console.warn(`🔑 ${indexer} refused the API key: not asked until a new key is saved or Retry is clicked`);
-  keep(indexer, { ...entry, keyRefused: Date.now() });
+  const said = unescapeXml(reply.error?.description ?? '').replace(/[\s\p{Cc}]+/gu, ' ').trim();
+  keep(indexer, { ...entry, keyRefused: Date.now(), keyWords: said ? withoutSavedSecrets(said, KEY_WORDS_MAX) : undefined });
 }
 
 function refused(indexer: string, kind: RequestKind, said: Extract<Said, { what: 'rest' }>, sentAt: number): void {
@@ -243,7 +249,7 @@ export const cooldown = {
     if (said.what === 'good') {
       if (kind === 'test') cooldown.passedTest(indexer);
       else if (kind !== 'caps') answeredWell(indexer, kind, sentAt);
-    } else if (said.what === 'key') refusedKey(indexer, sentAt, url);
+    } else if (said.what === 'key') refusedKey(indexer, reply, sentAt, url);
     else if (said.what === 'rest') refused(indexer, kind, said, sentAt);
     if (said.what === 'key' || said.what === 'rest') for (const tell of [...waiting.get(indexer) ?? []]) tell();
   },
@@ -295,7 +301,7 @@ export const cooldown = {
     keys.delete('');
     oldKeys.set(indexer, { keys, at: Date.now() });
     const entry = state.get(indexer);
-    if (entry?.keyRefused) keep(indexer, { ...entry, keyRefused: undefined });
+    if (entry?.keyRefused) keep(indexer, { ...entry, keyRefused: undefined, keyWords: undefined });
   },
 
   /** How the indexer stands now: a refused key first, then what keeps it resting the longest. */
@@ -303,7 +309,7 @@ export const cooldown = {
     const entry = state.get(indexer);
     if (!entry) return { is: 'open' };
     const last = entry.lastReset ? { lastReset: entry.lastReset } : {};
-    if (entry.keyRefused) return { is: 'key refused', ...last };
+    if (entry.keyRefused) return { is: 'key refused', ...(entry.keyWords ? { words: entry.keyWords } : {}), ...last };
     const now = Date.now();
     if (entry.all && now < entry.all.until) return { is: 'resting', why: whyOf(entry.all.cause, 'search'), until: entry.all.until, ...last };
     const rests = (['search', 'grab'] as const).flatMap((only): { only: RestKind; why: string; until?: number; own?: true }[] => {

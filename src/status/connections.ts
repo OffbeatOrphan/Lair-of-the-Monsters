@@ -102,20 +102,13 @@ export function noteIndexerChanged(): void {
   last = null;
 }
 
-/** That it refused the key, with its own words when its last search was refused for it ("Account suspended"). */
-function keyRefusedWords(name: string): string {
-  const last = getIndexerStats(name)?.queryHistory?.at(-1);
-  const said = last && !last.success && last.errorMessage && indexerWords(last.errorMessage);
-  return said ? `It refused the API key: ${said}` : 'It refused the API key';
-}
-
 /** The state of an indexer that is not asked now, as it rests or refused its key; undefined when it may be. */
 export function heldBackState(name: string): IndexerState | undefined {
   const s = cooldown.standing(name);
   if (s.is === 'open') return undefined;
   const checkedAt = new Date().toISOString();
   return s.is === 'resting' ? { name, tone: 'warn', is: s.is, message: s.why, checkedAt }
-    : { name, tone: 'danger', is: s.is, message: keyRefusedWords(name), checkedAt };
+    : { name, tone: 'danger', is: s.is, message: `It refused the API key${s.words ? `: ${s.words}` : ''}`, checkedAt };
 }
 
 /** The indexer's answer to a request, in words: its error description, or the request's failure. */

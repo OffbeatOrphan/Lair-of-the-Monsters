@@ -2,7 +2,8 @@
 // real Codename: Kaiju server serves the built UI with the world's fakes on loopback, plus two indexers of this suite's own:
 // one that reports its daily limits in every search reply (Newznab's <newznab:apilimits>), and one that refuses every
 // key but one, as an indexer does after its key was reset. Headless Chromium, signed in, finds the failing indexer
-// first with its reason and fixes its key; switches an indexer off (Saved); makes one a backup, which survives a
+// first (Key refused) with its reason, where Retry says it is still refused, and fixes its key; sees one that asked to be
+// left alone Resting with the time left, and asks it again with Try now; switches an indexer off (Saved); makes one a backup, which survives a
 // restart; fills in an indexer's Rate limits, which need no key and survive a restart; removes one and undoes it; adds one from
 // the rail's preset list as setup does; reads the title lookups; and finds no indexer proxy (it was removed).
 import assert from 'node:assert/strict';
@@ -54,10 +55,13 @@ async function serve(handler) {
 }
 
 const limitsAsked = [];
+/** While set, it asks to be left alone for 25 minutes instead. */
+let limitsRefuses = false;
 /** Reports 16 of 100 searches and 3 of 25 downloads used today in every search reply, as nZEDb-based indexers do. */
 const limitsIndexer = () => serve((req, res) => {
   const t = new URL(req.url, 'http://x').searchParams.get('t');
   limitsAsked.push(t);
+  if (limitsRefuses) { res.writeHead(429, { 'Retry-After': '1500' }); return res.end('Too many requests'); }
   res.writeHead(200, { 'Content-Type': 'application/xml' });
   res.end(t === 'caps' ? CAPS
     : '<rss xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/"><channel>'
@@ -111,7 +115,7 @@ try {
     await row('Refusing indexer').getByText('Incorrect user credentials').waitFor({ timeout: 30_000 });
     const names = await table().getByRole('heading').allTextContents();
     assert.deepEqual(names, ['Refusing indexer', 'Limits indexer']);
-    await row('Refusing indexer').getByText('Failing').first().waitFor();
+    await row('Refusing indexer').getByText('Key refused', { exact: true }).waitFor();
     await row('Refusing indexer').getByRole('button', { name: 'Update API key' }).waitFor();
     assert.equal(await row('Limits indexer').getByRole('button', { name: 'Update API key' }).count(), 0);
     await row('Limits indexer').getByText('Answering').waitFor();
@@ -180,6 +184,62 @@ try {
     await used.getByRole('meter', { name: 'Searches' }).waitFor();
     assert.equal(await used.getByRole('meter', { name: 'Searches' }).getAttribute('aria-valuetext'), '16 of 100');
     assert.equal(await used.getByRole('meter', { name: 'Downloads' }).getAttribute('aria-valuetext'), '3 of 25');
+  });
+
+  /** The page as it is now, by axe and for sideways scroll, wide and on a phone, light and dark. */
+  const looksRight = async (there) => {
+    const found = [];
+    for (const [width, colorScheme] of [[1440, 'light'], [1440, 'dark'], [390, 'light'], [390, 'dark']]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme });
+      await page.reload();
+      await there();
+      for (const v of (await new AxeBuilder({ page }).analyze()).violations) found.push(`${width} ${colorScheme}: ${v.id} ${v.nodes[0]?.target}`);
+      if (!await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)) found.push(`${width}: sideways scroll`);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.reload();
+    await there();
+    assert.deepEqual(found, []);
+  };
+
+  await check('Key refused: Retry sends one test search and says it is still refused', async () => {
+    const refusing = row('Refusing indexer');
+    await refusing.getByRole('button', { name: 'Retry Refusing indexer' }).click();
+    await refusing.getByRole('status').getByText('Test search failed: the indexer answered “Incorrect user credentials”.').waitFor();
+    await refusing.getByText('Key refused', { exact: true }).waitFor();
+  });
+
+  await check('Resting: why and the time left, no failure in the sidebar or on Status, nothing sent by the page; Try now asks once and opens it', async () => {
+    const resting = row('Limits indexer');
+    const there = () => resting.getByText('Resting', { exact: true }).waitFor();
+    limitsRefuses = true;
+    try {
+      const refused = await api('/api/indexers/' + encodeURIComponent('Limits indexer') + '/try', { method: 'POST' });
+      assert.equal(refused.status, 422, JSON.stringify(refused.json));
+      const asked = limitsAsked.length;
+      await page.reload();
+      await there();
+      await resting.getByText('25 min left').waitFor();
+      await resting.getByText('It asked to be left alone for a while.').waitFor();
+      await page.getByText('0 answering, 1 resting, 1 failing').waitFor();
+      await page.waitForFunction(() => [...document.querySelectorAll('nav a')].some((a) => /Indexers\s*1 failing/.test(a.textContent)));
+      assert.equal((await api('/api/status?fresh=1')).json.connections.indexers.state, '0 answering, 1 resting, 1 failing');
+      await looksRight(there);
+      assert.equal(limitsAsked.length, asked, 'the pages asked it nothing');
+      await resting.getByRole('button', { name: 'Try now Limits indexer' }).click();
+      await resting.getByRole('status').getByText(/^Test search failed: the indexer answered 429/).waitFor();
+      await there();
+    } finally {
+      limitsRefuses = false;
+    }
+    const asked = limitsAsked.length;
+    await resting.getByRole('button', { name: 'Try now Limits indexer' }).click();
+    await resting.getByRole('status').getByText('The test search worked: Limits indexer is asked again.').waitFor();
+    await resting.getByText('Answering').waitFor();
+    assert.equal(limitsAsked.length, asked + 1, 'one test search');
+    await page.waitForFunction(() => document.activeElement?.textContent === 'Limits indexer');
   });
 
   await check('Update API key: a wrong key is refused in words and kept; the right one is saved after a test search, and the row answers', async () => {
