@@ -24,8 +24,8 @@ export type MayAsk = { go: true } | { go: false; why: string };
 /** What rests apart when a day's limit is reached. */
 export type RestKind = 'search' | 'grab';
 
-/** A rest by the user's own daily limit: until when (ms), and why, in words for the page. */
-export interface OwnRest { until: number; why: string }
+/** A rest by the user's own daily limit: when it began (ms, absent in older files), until when (ms), and why. */
+export interface OwnRest { since?: number; until: number; why: string }
 
 /** asked: it said for how long; daily: its daily limit; busy: it said neither. */
 type Cause = 'asked' | 'protection' | 'daily' | 'busy';
@@ -65,20 +65,36 @@ const KEY_WORDS_MAX = 160;
 const isObject = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const timeOf = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 && v < 8e15 ? v : undefined);
 
+/** Holds a rest that seems to begin after `now` to at most its own length from `now`, and any rest to LONGEST_MS. */
+function clampSpan<T extends { since?: number; until: number }>(rest: T, now: number): T {
+  const since = rest.since ?? Math.min(now, rest.until);
+  if (since > now) {
+    const length = Math.min(Math.max(0, rest.until - since), LONGEST_MS);
+    return { ...rest, since: now, until: now + length };
+  }
+  const maxUntil = now + LONGEST_MS;
+  if (rest.until > maxUntil) return { ...rest, since, until: maxUntil };
+  return rest.since === undefined ? { ...rest, since } : rest;
+}
+
 function restOf(v: unknown): Rest | undefined {
   if (!isObject(v)) return undefined;
   const since = timeOf(v.since), until = timeOf(v.until), cause = v.cause as Cause;
   if (!since || !until || !['asked', 'protection', 'daily', 'busy'].includes(cause)) return undefined;
-  return { since, until, cause };
+  return clampSpan({ since, until, cause }, Date.now());
 }
 
 function ownOf(v: unknown): OwnRest | undefined {
-  const until = isObject(v) ? timeOf(v.until) : undefined;
-  return until && typeof (v as { why?: unknown }).why === 'string' ? { until, why: (v as { why: string }).why } : undefined;
+  if (!isObject(v)) return undefined;
+  const until = timeOf(v.until);
+  if (!until || typeof v.why !== 'string') return undefined;
+  const why = cleanIndexerWords(v.why, { maxChars: 200, unescape: false });
+  if (!why) return undefined;
+  return clampSpan({ since: timeOf(v.since), until, why }, Date.now());
 }
 
-/** Whether a rest lasts yet. One that began later than now was begun by a clock since set back: it could last for years. */
-const lasts = (rest: Rest, now: number) => rest.since <= now && now < rest.until;
+/** Whether a rest lasts yet (after any clock step back has been rebased by `rebased`). */
+const lasts = (rest: Rest, now: number) => now < rest.until;
 
 /** Without the fields that hold nothing; undefined when none is left. */
 function tidy(entry: Entry): Entry | undefined {
@@ -90,7 +106,9 @@ function tidy(entry: Entry): Entry | undefined {
 const state = statePart<Entry>('cooldowns', saved => (isObject(saved) ? tidy({
   all: restOf(saved.all), search: restOf(saved.search), grab: restOf(saved.grab),
   own: isObject(saved.own) ? { search: ownOf(saved.own.search), grab: ownOf(saved.own.grab) } : undefined,
-  keyRefused: timeOf(saved.keyRefused), keyWords: typeof saved.keyWords === 'string' ? saved.keyWords : undefined, inARow: timeOf(saved.inARow), lastReset: timeOf(saved.lastReset),
+  keyRefused: timeOf(saved.keyRefused),
+  keyWords: typeof saved.keyWords === 'string' ? cleanIndexerWords(saved.keyWords, { maxChars: KEY_WORDS_MAX, unescape: false }) || undefined : undefined,
+  inARow: timeOf(saved.inARow), lastReset: timeOf(saved.lastReset),
 }) : undefined));
 
 // --------------------------------------------------------------------------- What an answer says
@@ -169,6 +187,22 @@ function keep(indexer: string, entry: Entry): void {
   state.set(indexer, tidy(entry));
 }
 
+/** The entry as it stands at `now`, rebasing any rest whose start lies ahead of a clock set back. */
+function rebased(indexer: string, now: number): Entry | undefined {
+  const entry = state.get(indexer);
+  if (!entry) return undefined;
+  const all = entry.all && clampSpan(entry.all, now);
+  const search = entry.search && clampSpan(entry.search, now);
+  const grab = entry.grab && clampSpan(entry.grab, now);
+  const ownSearch = entry.own?.search && clampSpan(entry.own.search, now);
+  const ownGrab = entry.own?.grab && clampSpan(entry.own.grab, now);
+  if (all === entry.all && search === entry.search && grab === entry.grab
+    && ownSearch === entry.own?.search && ownGrab === entry.own?.grab) return entry;
+  const next: Entry = { ...entry, all, search, grab, own: ownSearch || ownGrab ? { search: ownSearch, grab: ownGrab } : undefined };
+  keep(indexer, next);
+  return next;
+}
+
 function refusedKey(indexer: string, reply: IndexerReply, sentAt: number, url: string | undefined, params: Record<string, unknown> | undefined): void {
   const old = oldKeys.get(indexer);
   if (old && (sentAt <= old.at || (url && [...old.keys].some(key => formsOf(key).some(form => url.includes(form)))))) return;
@@ -180,18 +214,17 @@ function refusedKey(indexer: string, reply: IndexerReply, sentAt: number, url: s
 }
 
 function refused(indexer: string, kind: RequestKind, said: Extract<Said, { what: 'rest' }>, sentAt: number): void {
-  const entry = state.get(indexer) ?? {};
+  const now = Date.now();
+  const entry = rebased(indexer, now) ?? {};
   const restKind: RestKind = kind === 'grab' ? 'grab' : 'search';
   const slot = said.kindOnly ? restKind : 'all';
-  const kept = entry[slot];
-  const before = kept && kept.since <= Date.now() ? kept : undefined; // else begun by a clock since set back
+  const before = entry[slot];
   // Sent before the rest began: the same refusal again, unless it names a longer time.
   const late = before !== undefined && sentAt <= before.since;
   if (late && said.cause !== 'asked') return;
   const inARow = entry.inARow ?? 0;
   const ms = said.cause === 'asked' ? said.ms! : said.cause === 'protection' ? PROTECTION_MS : said.cause === 'daily' ? DAILY_MS
     : (cooldownMinutes(indexer) ?? STEPS_MIN[Math.min(inARow, STEPS_MIN.length - 1)]) * MINUTE;
-  const now = Date.now();
   const until = now + Math.min(ms, LONGEST_MS);
   const longer = !before || until > before.until;
   if (late && !longer) return;
@@ -225,9 +258,9 @@ export const cooldown = {
    */
   mayAsk(indexer: string, kind: RequestKind, request: object = {}, hasTurn = false): MayAsk {
     // A test search is what the user asks for: Try now, Retry, a new key.
-    const entry = kind === 'test' ? undefined : state.get(indexer);
-    if (!entry) return { go: true };
     const now = Date.now();
+    const entry = kind === 'test' ? undefined : rebased(indexer, now);
+    if (!entry) return { go: true };
     if (entry.keyRefused) return no(indexer, KEY_REFUSED);
     if (entry.all && lasts(entry.all, now)) return no(indexer, restsWhy(whyOf(entry.all.cause, 'search'), entry.all.until));
     // The capabilities prove nothing, so they wait for whatever rests.
@@ -269,9 +302,10 @@ export const cooldown = {
   },
 
   /** The user's own daily limit is reached: that kind rests until `until` (ms). Calling it again replaces it. */
-  rest(indexer: string, { kind, until, why }: { kind: RestKind } & OwnRest): void {
-    const entry = state.get(indexer) ?? {};
-    keep(indexer, { ...entry, own: { ...entry.own, [kind]: { until, why } } });
+  rest(indexer: string, { kind, since, until, why }: { kind: RestKind } & OwnRest): void {
+    const now = Date.now();
+    const entry = rebased(indexer, now) ?? {};
+    keep(indexer, { ...entry, own: { ...entry.own, [kind]: clampSpan({ since: since ?? now, until, why }, now) } });
   },
 
   /** The user's own daily limit was raised or taken away: its rest is over. */
@@ -308,11 +342,11 @@ export const cooldown = {
 
   /** How the indexer stands now: a refused key first, then what keeps it resting the longest. */
   standing(indexer: string): Standing {
-    const entry = state.get(indexer);
+    const now = Date.now();
+    const entry = rebased(indexer, now);
     if (!entry) return { is: 'open' };
     const last = entry.lastReset ? { lastReset: entry.lastReset } : {};
     if (entry.keyRefused) return { is: 'key refused', ...(entry.keyWords ? { words: entry.keyWords } : {}), ...last };
-    const now = Date.now();
     if (entry.all && lasts(entry.all, now)) return { is: 'resting', why: whyOf(entry.all.cause, 'search'), until: entry.all.until, ...last };
     const rests = (['search', 'grab'] as const).flatMap((only): { only: RestKind; why: string; until?: number; own?: true }[] => {
       const rest = entry[only], own = entry.own?.[only];

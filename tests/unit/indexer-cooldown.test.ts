@@ -345,18 +345,93 @@ test('a restart keeps a rest and its step, and the file holds no key and no word
   assert.equal(restMs(), 15 * MINUTE);
 });
 
-test('a rest begun by a clock that is set back since does not last until that clock\'s time', async () => {
+test('a clock set back a little keeps a rest going, and one set back far caps it to its own length from now', async () => {
+  // Small backward step on a whole-indexer rest: does not end it.
+  refuses = { search: { status: 429, headers: { 'Retry-After': '1800' } } };
+  await quietly(ask.search);
+  pass(SECOND);
+  mock.timers.setTime(Date.now() - 2 * SECOND);
+  assert.equal(cooldown.standing('Rests').is, 'resting');
+  assert.equal(restMs(), 30 * MINUTE);
+  assert.deepEqual(await askedIn(everything), []);
+  refuses = {};
+  pass(30 * MINUTE);
+  assert.deepEqual(await askedIn(ask.search), ['search']);
+
+  // Small backward step on a daily limit: does not let a probe go early.
+  refuses = { search: DAILY[0][1] };
+  await quietly(ask.search);
+  pass(SECOND);
+  mock.timers.setTime(Date.now() - 2 * SECOND);
+  assert.equal(restMs(), HOUR);
+  assert.deepEqual(await askedIn(ask.search), []);
+  refuses = {};
+  pass(HOUR);
+  assert.deepEqual(await askedIn(ask.search), ['search']);
+
+  // Large backward step on a 1-minute rest: lasts at most 1 minute from now, not years.
   pass(1000 * 24 * HOUR);
   refuses = { search: { status: 429 } };
   await quietly(ask.search);
-  mock.timers.reset();
-  mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-31T12:00:00Z') });
-  assert.equal(cooldown.standing('Rests').is, 'open');
+  mock.timers.setTime(Date.parse('2026-12-31T12:00:00Z'));
+  assert.equal(cooldown.standing('Rests').is, 'resting');
+  assert.equal(restMs(), MINUTE);
+  assert.deepEqual(await askedIn(ask.search), []);
+  pass(MINUTE);
   assert.deepEqual(await askedIn(ask.search), ['search']);
   assert.equal(restMs(), 5 * MINUTE);
   refuses = {};
   pass(5 * MINUTE);
   assert.deepEqual(await askedIn(ask.search), ['search']);
+
+  // Large backward step on the user's own rest: lasts at most its own length from now, not years.
+  pass(1000 * 24 * HOUR);
+  cooldown.rest('Rests', { kind: 'grab', until: Date.now() + 3 * HOUR, why: 'Your limit of 10 downloads a day is reached' });
+  mock.timers.setTime(Date.parse('2026-12-31T12:00:00Z'));
+  assert.equal(cooldown.standing('Rests').is, 'resting');
+  assert.equal(restMs(), 3 * HOUR);
+  assert.deepEqual(await askedIn(ask.grab), []);
+  pass(3 * HOUR);
+  assert.deepEqual(await askedIn(ask.grab), ['grab']);
+});
+
+test('a rest loaded from disk is held to 31 days at most, and an older own-rest entry without since still loads', async () => {
+  const now = Date.now();
+  fs.writeFileSync(indexerStateFile.path, JSON.stringify({
+    cooldowns: {
+      Rests: {
+        all: { since: now, until: now + 500 * 24 * HOUR, cause: 'asked' },
+      },
+    },
+  }));
+  rereadIndexerState();
+  assert.equal(restMs(), 31 * 24 * HOUR);
+
+  // Older settings folder: own rest has only until + why (no since).
+  fs.writeFileSync(indexerStateFile.path, JSON.stringify({
+    cooldowns: {
+      Rests: {
+        own: { grab: { until: now + 2 * HOUR, why: 'Your own limit of 5 downloads per day is reached' } },
+      },
+    },
+  }));
+  rereadIndexerState();
+  assert.deepEqual(cooldown.standing('Rests'), {
+    is: 'resting', only: 'grab', own: true,
+    why: 'Your own limit of 5 downloads per day is reached',
+    until: now + 2 * HOUR,
+  });
+
+  // Own rest from disk far in the future is also held to 31 days.
+  fs.writeFileSync(indexerStateFile.path, JSON.stringify({
+    cooldowns: {
+      Rests: {
+        own: { grab: { until: now + 500 * 24 * HOUR, why: 'Your own limit of 5 downloads per day is reached' } },
+      },
+    },
+  }));
+  rereadIndexerState();
+  assert.equal(restMs(), 31 * 24 * HOUR);
 });
 
 test('no answer, a server\'s error or a link that is gone begins no rest', async () => {
