@@ -193,13 +193,12 @@ const scenarios = [
       return { ms: Math.round(seen.ms) };
     },
   },
-  ...[false, true].map((searchesOnly) => ({
-    name: searchesOnly ? '"searches only": a press\'s download takes no turn, and the searches still wait for theirs'
-      : 'a press\'s download goes out before the searches that wait',
+  {
+    name: 'a press\'s download goes out before the searches that wait',
     async run() {
       const [film, ...fillers] = [newFilm(), newFilm(), newFilm()], films = [film, ...fillers];
-      const its = await indexer(searchesOnly ? 'SearchesOnly' : 'Whole', films, { rateLimits: { maxConcurrent: 1, ...(searchesOnly ? { searchesOnly } : {}) } });
-      const witness = await indexer(searchesOnly ? 'WitnessTwo' : 'WitnessOne', films, { has: [] });
+      const its = await indexer('Whole', films, { rateLimits: { maxConcurrent: 1 } });
+      const witness = await indexer('WitnessOne', films, { has: [] });
       const listed = await list(film, 0);
       assert.ok(from(listed, its));
       await until(() => its.open === 0 && askedInFull([film], its, witness), 'every search of its list is over');
@@ -209,18 +208,12 @@ const scenarios = [
       // Asked of the indexer without limits, so asked of this one too: one search is open, the rest wait.
       await until(() => its.came.length === before + 1 && askedInFull(fillers, witness), 'the line is full');
       const mark = world.log().length, press = plays(listed, film);
-      if (searchesOnly) {
-        await press;
-        assert.deepEqual(its.came.slice(before).map((r) => r.kind), ['search', 'grab'], 'it played while the one search was open, and no other was sent');
-        assert.equal(its.held.length, 1, 'that search is still open');
-      } else {
-        await nzbAskedFor(mark);
-        assert.deepEqual(its.came.slice(before).map((r) => r.kind), ['search'], 'with the turn taken the download waits too');
-        its.release();
-        await until(() => its.came.length >= before + 2, 'the next turn is given');
-        assert.equal(its.came[before + 1].kind, 'grab', 'the press, which came last, goes first');
-        await press;
-      }
+      await nzbAskedFor(mark);
+      assert.deepEqual(its.came.slice(before).map((r) => r.kind), ['search'], 'with the turn taken the download waits too');
+      its.release();
+      await until(() => its.came.length >= before + 2, 'the next turn is given');
+      assert.equal(its.came[before + 1].kind, 'grab', 'the press, which came last, goes first');
+      await press;
       its.most = its.open;
       its.releaseAll();
       await Promise.all(others);
@@ -229,13 +222,13 @@ const scenarios = [
       assert.equal(its.of(film, 'grab').length, 1, 'one download');
       return { order: its.came.slice(before).map((r) => r.kind) };
     },
-  })),
+  },
   {
     name: 'a limit changed through the settings works without a restart, for those that wait too',
     async run() {
       const [film, ...two] = [newFilm(), newFilm(), newFilm()], films = [film, ...two];
       const its = await indexer('Changed', films, { has: two, rateLimits: { burst: 1, perMinute: 1 } });
-      const witness = await indexer('WitnessThree', films, { has: [] });
+      const witness = await indexer('WitnessTwo', films, { has: [] });
       const waiting = list(film, 0);
       await until(() => its.came.length === 1 && witness.of(film).length > 1, 'one is sent, and the rest wait for a minute');
       await saveLimits('Changed', { burst: 10, perMinute: 600 });

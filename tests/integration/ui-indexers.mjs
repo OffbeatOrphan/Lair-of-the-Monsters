@@ -401,7 +401,7 @@ try {
       await field(label).fill(before);
     }
     await field('Burst').focus();
-    for (let i = 1; i <= 7; i++) {
+    for (let i = 1; i <= 6; i++) {
       await page.keyboard.press('Tab');
       await inSight(`Tab ${i}`, page.locator(':focus'));
     }
@@ -414,13 +414,9 @@ try {
     const before = searches(), key = savedIndexer('Limits indexer').apiKey;
     await limitsForm().getByLabel('Searches per day').fill('1000');
     await limitsForm().getByLabel('Downloads before a press').fill('0');
-    const only = () => limitsForm().getByRole('switch', { name: 'Limit searches only' });
-    assert.equal(await only().getAttribute('aria-checked'), 'false', 'off by default');
-    await only().click();
-    assert.equal(await limitsForm().locator('output').textContent(), '30 searches');
     await limitsForm().getByRole('button', { name: 'Save rate limits' }).click();
     await limitsForm().getByRole('status').getByText('Saved', { exact: true }).waitFor();
-    const limits = { burst: 5, perMinute: 25, searchesPerDay: 1000, searchesOnly: true, ambushGrabs: 0 };
+    const limits = { burst: 5, perMinute: 25, searchesPerDay: 1000, ambushGrabs: 0 };
     assert.deepEqual([savedIndexer('Limits indexer').rateLimits, savedIndexer('Limits indexer').apiKey], [limits, key]);
     assert.equal(searches(), before, 'no search was sent');
     await fold().getByText('3 set, no limit on downloads before a press').waitFor();
@@ -432,7 +428,6 @@ try {
     await fold().click();
     assert.equal(await limitsForm().getByLabel('Requests per minute').inputValue(), '25');
     assert.equal(await limitsForm().getByLabel('Downloads before a press').inputValue(), '0');
-    assert.equal(await only().getAttribute('aria-checked'), 'true', 'the switch too');
     await page.keyboard.press('Escape');
   });
 
