@@ -3,7 +3,7 @@
 // one that reports its daily limits in every search reply (Newznab's <newznab:apilimits>), and one that refuses every
 // key but one, as an indexer does after its key was reset. Headless Chromium, signed in, finds the failing indexer
 // first with its reason and fixes its key; switches an indexer off (Saved); makes one a backup, which survives a
-// restart; removes one and undoes it; adds one from
+// restart; fills in an indexer's Rate limits, which need no key and survive a restart; removes one and undoes it; adds one from
 // the rail's preset list as setup does; reads the title lookups; and finds no indexer proxy (it was removed).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -53,9 +53,11 @@ async function serve(handler) {
   return `http://127.0.0.1:${s.address().port}/api`;
 }
 
+const limitsAsked = [];
 /** Reports 16 of 100 searches and 3 of 25 downloads used today in every search reply, as nZEDb-based indexers do. */
 const limitsIndexer = () => serve((req, res) => {
   const t = new URL(req.url, 'http://x').searchParams.get('t');
+  limitsAsked.push(t);
   res.writeHead(200, { 'Content-Type': 'application/xml' });
   res.end(t === 'caps' ? CAPS
     : '<rss xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/"><channel>'
@@ -244,6 +246,97 @@ try {
     assert.equal((await api('/api/indexers')).json.find((i) => i.name === 'Limits indexer').backup, false);
   });
 
+  const limitsForm = () => page.getByRole('dialog', { name: 'Edit Limits indexer' }).getByRole('form', { name: 'Rate limits' });
+  const fold = () => page.getByRole('dialog', { name: 'Edit Limits indexer' }).getByRole('button', { name: /^Rate limits/ });
+  const openEdit = () => row('Limits indexer').getByRole('button', { name: 'Edit Limits indexer' }).click();
+
+  await check('Rate limits: folded in Edit and saying none is set; Max in 60 s follows typing; what can\'t be used is refused beside its field', async () => {
+    await openEdit();
+    await fold().getByText('None set, at most 3 downloads before a press').waitFor();
+    assert.equal(await limitsForm().count(), 0, 'folded');
+    await fold().click();
+    const field = (label) => limitsForm().getByLabel(label, { exact: true });
+    const max = () => limitsForm().locator('output').textContent();
+    for (const label of ['Burst', 'Requests per minute', 'Most at once', 'Cooldown (minutes)', 'Searches per day', 'Downloads per day']) {
+      assert.equal(await field(label).inputValue(), '', label);
+    }
+    assert.equal(await field('Downloads before a press').inputValue(), '3');
+    assert.equal(await max(), 'no limit');
+    const save = () => limitsForm().getByRole('button', { name: 'Save rate limits' }).click();
+    await field('Burst').fill('5');
+    await save();
+    await limitsForm().getByText('It needs Requests per minute too. Fill that in, or clear this.').waitFor();
+    assert.equal(await field('Burst').evaluate((e) => e === document.activeElement), true, 'focus on the refused number');
+    await field('Requests per minute').fill('25');
+    assert.equal(await max(), '30');
+    assert.equal(await limitsForm().getByText('It needs Requests per minute too.').count(), 0, 'filling it in answers the refusal');
+    for (const bad of ['1.5', '-2', '0', 'many']) {
+      await field('Searches per day').fill(bad);
+      await save();
+      await limitsForm().getByText('Type a whole number of 1 or more, or leave it blank for no limit.').waitFor();
+      await field('Searches per day').fill('');
+    }
+    assert.equal(savedIndexer('Limits indexer').rateLimits, undefined, 'nothing was saved');
+  });
+
+  await check('Rate limits are saved without the key or a test search, say so folded, and survive a restart', async () => {
+    const searches = () => limitsAsked.filter((t) => t !== 'caps').length;
+    const before = searches(), key = savedIndexer('Limits indexer').apiKey;
+    await limitsForm().getByLabel('Searches per day').fill('1000');
+    await limitsForm().getByLabel('Downloads before a press').fill('0');
+    const only = () => limitsForm().getByRole('switch', { name: 'Limit searches only' });
+    assert.equal(await only().getAttribute('aria-checked'), 'false', 'off by default');
+    await only().click();
+    assert.equal(await limitsForm().locator('output').textContent(), '30 searches');
+    await limitsForm().getByRole('button', { name: 'Save rate limits' }).click();
+    await limitsForm().getByRole('status').getByText('Saved', { exact: true }).waitFor();
+    const limits = { burst: 5, perMinute: 25, searchesPerDay: 1000, searchesOnly: true, ambushGrabs: 0 };
+    assert.deepEqual([savedIndexer('Limits indexer').rateLimits, savedIndexer('Limits indexer').apiKey], [limits, key]);
+    assert.equal(searches(), before, 'no search was sent');
+    await fold().getByText('3 set, no limit on downloads before a press').waitFor();
+    await page.keyboard.press('Escape');
+    await world.restart();
+    await page.reload();
+    await openEdit();
+    await fold().getByText('3 set, no limit on downloads before a press').waitFor();
+    await fold().click();
+    assert.equal(await limitsForm().getByLabel('Requests per minute').inputValue(), '25');
+    assert.equal(await limitsForm().getByLabel('Downloads before a press').inputValue(), '0');
+    assert.equal(await only().getAttribute('aria-checked'), 'true', 'the switch too');
+    await page.keyboard.press('Escape');
+  });
+
+  await check('the search box finds Rate limits, by a number\'s name too, and lands on the open section of that indexer', async () => {
+    const box = page.getByRole('combobox', { name: /Search/ });
+    await page.goto(base + '/status');
+    await box.click();
+    await box.fill('burst');
+    await page.getByRole('option', { name: /Rate limits.*Limits indexer/ }).click();
+    await limitsForm().waitFor();
+    await page.waitForFunction(() => document.activeElement?.getAttribute('data-search-target') === 'rate-limits-Limits indexer');
+    await page.keyboard.press('Escape');
+    await limitsForm().waitFor({ state: 'detached' });
+  });
+
+  await check('Rate limits on a phone: no axe violation and no sideways scroll, light and dark', async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const colorScheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme });
+      await page.reload();
+      await openEdit();
+      await fold().click();
+      await limitsForm().waitFor();
+      await page.waitForFunction(() => getComputedStyle(document.querySelector('[role=dialog]')).opacity === '1');
+      const { violations } = await new AxeBuilder({ page }).include('[role=dialog]').analyze();
+      assert.deepEqual(violations.map((v) => `${v.id}: ${v.nodes[0]?.target}`), [], colorScheme);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.reload();
+    await row('Limits indexer').waitFor();
+  });
+
   await check('Remove offers "Removed. Undo", never a confirm box; Undo puts the indexer back where it was, as it was', async () => {
     const before = savedIndexers();
     let dialogs = 0;
@@ -317,7 +410,7 @@ try {
     const box = page.getByRole('combobox', { name: /Search/ });
     await box.click();
     await box.fill('limits');
-    await page.getByRole('option', { name: /Limits indexer/ }).click();
+    await page.getByRole('option', { name: /^Limits indexer/ }).click();
     await page.waitForFunction(() => document.activeElement?.textContent === 'Limits indexer');
     await box.click();
     await box.fill('indexer proxy');

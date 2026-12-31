@@ -1,5 +1,8 @@
 // The Indexers page's server calls (src/routes/indexerTable.ts), through the app's one API call (lib/api).
 import { api } from '@/lib/api';
+import type { RateLimits } from '../../../../../src/indexers/rateLimits.ts';
+
+export type { RateLimits };
 
 export type Tone = 'ok' | 'warn' | 'danger' | 'off';
 
@@ -18,6 +21,8 @@ export interface IndexerRow {
   askedBy: string;
   /** A backup indexer: asked only when the others found nothing sure. */
   backup: boolean;
+  /** Its Rate limits; one that is absent is not set. */
+  rateLimits: RateLimits;
   state: { tone: 'ok' | 'danger' | 'off'; message: string; checkedAt?: string };
   usage?: Usage;
 }
@@ -51,6 +56,7 @@ const at = (name: string) => `/api/indexers/${encodeURIComponent(name)}`;
 
 export const switchIndexer = (name: string, on: boolean) => post(`${at(name)}/switch`, { on });
 export const markBackup = (name: string, on: boolean) => post(`${at(name)}/backup`, { on });
+export const saveRateLimits = (name: string, rateLimits: RateLimits) => post(`${at(name)}/limits`, { rateLimits });
 export const removeIndexer = (name: string) => post<{ undo?: string }>(`${at(name)}/remove`);
 export const restoreIndexer = (undo: string) => post('/api/indexers/restore', { undo });
 export const updateIndexer = (name: string, body: { url?: string; apiKey?: string }) => post(`${at(name)}/update`, body);
