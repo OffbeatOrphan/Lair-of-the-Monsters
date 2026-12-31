@@ -23,7 +23,8 @@ import * as login from './auth/auth.js';
 import { createRecovery } from './auth/recovery.js';
 import { createGuesses } from './auth/guesses.js';
 import { refuseWhileFileUnreadable, requireAuth, unreadableFile, validateManifestKey, cutOpenRequests } from './auth/authMiddleware.js';
-import { endProfileSessions } from './play/playEntry.js';
+import { endProfileSessions, stopUnpressed } from './play/playEntry.js';
+import { surveyBegan } from './indexers/door.js';
 import { createProfileRoutes } from './routes/profiles.js';
 import { profilesOf, addProfile, newProfileName, saveProfilePicks, changeProfile, deleteProfile, renewProfileLink, linksOf, rememberPlayerAddress, profileNameOf } from './config/deviceProfiles.js';
 import { bindDetailedLog } from './utils/appLog.js';
@@ -162,7 +163,10 @@ app.use('/api/indexers', createIndexerRoutes({
 
 app.use('/api', createSettingsRoutes({
   config,
-  updateSettings,
+  updateSettings: (settings) => {
+    updateSettings(settings);
+    if (settings.survey === true) { stopUnpressed(); surveyBegan(); }
+  },
 }));
 
 app.use('/api/distributor-settings', createDistributorSettingsRoutes({

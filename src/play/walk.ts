@@ -40,8 +40,8 @@
  *   Source still to come goes first. A healthy maybe leaves its place in the Walk to a sure Source, never to another maybe, and an unsure odd name to
  *   either. The sure Sources entered are handed over before the maybes, the unsure odd names last, each in list order.
  * - The backups asked when every sure Source fails: when the title's backup indexers were not needed (`backups`),
- *   a Walk with no sure Source left (none walked, none still to reach) and none still to come asks them once
- *   (`askBackups`) and is open until their Sources have joined it (`more`, then `closed`), as a slower indexer's do.
+ *   a Walk with no sure Source left (none walked, none still to reach) and none still to come asks them, one step
+ *   of them each time while some are left (`askBackups`), and is open until their Sources have joined it (`more`, then `closed`), as a slower indexer's do.
  * - Each Source of the list is a Release: one grab, one check, one dead mark, whichever of its
  *   indexers' NZBs the grab fetched (releaseGrab.ts), but for a hole in that NZB (below).
  *   A Release is passed by for refusals only when every indexer that
@@ -214,8 +214,9 @@ export type WalkEvent =
   | { type: 'joined'; indexes: readonly number[] }
   /** A press came, and lifted the indexers' number (`WalkLimits.lift`): the Releases that waited for it may be grabbed. */
   | { type: 'pressed' }
-  /** The list is whole: no more Sources will come (the slower indexers', or the backups', have joined it). */
-  | { type: 'closed' }
+  /** The list is whole: no more Sources will come (the slower indexers', or the backups', have joined it). `backups`, after
+   *  an ask of the backups: some are left to ask. */
+  | { type: 'closed'; backups?: boolean }
   /** The hunt ends: nothing more is started, and the copy being prepared is cancelled. `finish` (the player left): that
    *  copy finishes instead, and settles the hunt for the next showing. */
   | { type: 'stop'; finish?: boolean };
@@ -276,7 +277,7 @@ export interface WalkOptions {
   isGemini?: (ready: number, above: number) => boolean;
   /** A season pack the remake filter lists last (`listedLast`): it goes before no Source that is not. */
   isListedLast?: (index: number) => boolean;
-  /** The title's backup indexers were not needed: asked once, when no sure Source is left. */
+  /** Some of the title's backup indexers were not needed: asked when no sure Source is left. */
   backups?: boolean;
   /** The showing's limits, which a clicked entry's own grab counts in too. None: the Walk's own. */
   limits?: WalkLimits;
@@ -366,7 +367,10 @@ export class Walk {
     if (this.leaving && ['more', 'closed', 'joined', 'grabbed', 'madeSure'].includes(event.type)) return out;
     if (event.type === 'more' || event.type === 'closed') {
       if (event.type === 'more') this.insert(event.at, event.count);
-      else this.open = false;
+      else {
+        this.open = false;
+        if (event.backups) this.backupsLeft = true;
+      }
       this.advance(out);
       return out;
     }
@@ -545,7 +549,7 @@ export class Walk {
     return tier;
   }
 
-  /** No sure Source left and none to come: the backups not needed by the list are asked now, once, and the Walk
+  /** No sure Source left and none to come: the next backups not asked yet are asked now, and the Walk
    *  is open until their Sources have joined it, a healthy maybe held meanwhile. Not past the Walk's grabs. */
   private askBackups(out: WalkDecision[]): void {
     if (!this.backupsLeft || this.open || this.limits.stopped || !this.noSureLeft()) return;

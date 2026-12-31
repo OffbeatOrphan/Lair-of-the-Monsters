@@ -278,6 +278,17 @@ try {
         await page.reload();
         await page.getByRole('button', { name: 'Clear history' }).click();
         await page.getByRole('dialog', { name: 'Clear the play history?' }).waitFor();
+      },
+      survey: async (page) => {
+        await signIn(page);
+        await page.unrouteAll();
+        await page.route('**/api/config', async (r) => {
+          const json = await (await r.fetch()).json();
+          await r.fulfill({ json: { ...json, survey: true } });
+        });
+        await page.reload();
+        await page.getByText('Survey is on: nothing plays or downloads.').waitFor();
+        await page.waitForLoadState('networkidle');
       } },
     '/setup/connect': { 'new-version': newVersion },
     // The login: the recovery key after a change, "Forgot your login?" signed out, and the login an older copy still needs.
@@ -459,6 +470,15 @@ try {
         await page.reload();
         await page.getByText('Resting', { exact: true }).waitFor();
       },
+      // The same three in an order: one Main, two backups, the last just chosen.
+      backups: async (page) => {
+        const long = 'Digital Carnage Usenet Indexer Community Edition';
+        await call('/api/indexers/Quiet%20Harbour/backup', { place: 1 });
+        await call(`/api/indexers/${encodeURIComponent(long)}/backup`, { place: 0 });
+        await page.reload();
+        await page.getByLabel(`Use as (${long})`).selectOption('Backup 2');
+        await page.getByText('Saved', { exact: true }).waitFor();
+      },
       edit: async (page) => {
         await page.getByRole('button', { name: /Update API key/ }).click();
         await page.getByRole('dialog').waitFor();
@@ -478,6 +498,18 @@ try {
         await page.getByLabel('Requests per minute').fill('2.5');
         await page.getByRole('button', { name: 'Save rate limits' }).click();
         await page.getByText('Not saved').waitFor();
+      },
+      survey: async (page) => {
+        await page.unrouteAll();
+        await page.route('**/api/config', async (r) => {
+          const json = await (await r.fetch()).json();
+          await r.fulfill({ json: { ...json, survey: true } });
+        });
+        await page.reload();
+        const sw = page.getByRole('switch', { name: 'Survey' });
+        await sw.waitFor();
+        await page.waitForFunction((el) => el.getAttribute('aria-checked') === 'true', await sw.elementHandle());
+        await page.waitForLoadState('networkidle');
       },
     },
     // Biomes: two added (once), one with a long name and a note.

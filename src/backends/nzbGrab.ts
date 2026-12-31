@@ -47,6 +47,15 @@ export const grabTimes = {
   againMs: 10_000,
 };
 
+export interface GrabNzbOptions {
+  budgetMs?: number;
+  logPrefix?: string;
+  indexerName?: string;
+  stop?: AbortSignal;
+  asker?: RequestFor;
+  onSent?: () => void;
+}
+
 /**
  * NZB grab shared by every Backend: cached copy or indexer download,
  * content validation and grab tracking. Returns the
@@ -63,13 +72,9 @@ export const grabTimes = {
 export async function grabNzb(
   nzbUrl: string,
   title: string,
-  budgetMs?: number,
-  logPrefix = '',
-  indexerName?: string,
-  stop?: AbortSignal,
-  asker: RequestFor = { what: 'press' },
-  onSent?: () => void,
+  opts: GrabNzbOptions = {},
 ): Promise<string> {
+  const { budgetMs, logPrefix = '', indexerName, stop, asker = { what: 'press' }, onSent } = opts;
   hideBracedPasswords({ nzbUrl, title });
   const budgetStart = Date.now();
   const remainingBudget = () => budgetMs ? Math.max(1000, budgetMs - (Date.now() - budgetStart)) : grabTimes.nzbMs;
@@ -78,6 +83,7 @@ export async function grabNzb(
   let nzbContent = await getCachedNzbContent(nzbUrl);
   let freshlyDownloaded = false;
   let downloadMs: number | undefined; // the indexer's download time, kept with the grab (the fastest indexer)
+  let finalUrl: string | undefined;
   if (nzbContent) {
     console.log(`${logPrefix}  \u{1F4BE} Using the kept NZB (${nzbContent.length} bytes)`);
   } else {
@@ -107,6 +113,7 @@ export async function grabNzb(
         local: await namedIndexerIsLocal(indexerName),
       });
       began = true;
+      finalUrl = nzbResponse.url;
       if (nzbResponse.ok) body = await nzbResponse.text();
       else status = { code: nzbResponse.status, text: `${nzbResponse.status} ${nzbResponse.statusText}`.trim() };
     } catch (err) {
@@ -145,7 +152,7 @@ export async function grabNzb(
     // privileges, 5xx request or download limit, ...) is the indexer refusing us, the Source kept.
     const errorTag = parseNewznabErrorTag(nzbContent);
     if (errorTag) {
-      const errorMsg = cleanIndexerWords(errorTag.description ?? '', { url: nzbUrl, names: [title], maxChars: 200 }) || 'Unknown indexer error';
+      const errorMsg = cleanIndexerWords(errorTag.description ?? '', { url: nzbUrl, finalUrl, names: [title], maxChars: 200 }) || 'Unknown indexer error';
       const code = errorTag.code;
       if (code === '300') throw new LinkGoneError(`Indexer says the NZB is gone (code 300): ${errorMsg}`);
       throw new Error(`Indexer ${indexerForLog} refused the grab: ${errorMsg} (code ${code ?? 'none'}; indexer unavailable, Source kept)`);
@@ -172,7 +179,12 @@ export async function grabNzb(
  * `stop` cuts the grab off, unless another waits for the same NZB (`underWay`): the error then says whether the
  * indexer was asked for it (`neverAsked`). A press that joins an Ambush's grab moves it up in the indexer's line.
  */
-export async function walkGrab(nzbUrl: string, title: string, logPrefix = '', indexerName?: string, stop?: AbortSignal, asker: RequestFor = { what: 'press' }): Promise<void> {
+export async function walkGrab(
+  nzbUrl: string,
+  title: string,
+  opts: Omit<GrabNzbOptions, 'budgetMs' | 'onSent'> = {},
+): Promise<void> {
+  const { logPrefix = '', indexerName, stop, asker = { what: 'press' } } = opts;
   if (hasCachedNzb(nzbUrl)) return;
   const stopped = (sent: boolean) => Object.assign(new Error(`NZB download stopped for ${indexerName || '(unknown)'}`), { unsent: !sent });
   if (stop?.aborted) throw stopped(false);
@@ -182,7 +194,7 @@ export async function walkGrab(nzbUrl: string, title: string, logPrefix = '', in
     const its = asker.what === 'ambush' ? { ...asker, pressed: pressed.signal } : asker;
     const mine: SharedGrab = {
       cut, pressed, waiting: 0, sent: false,
-      done: grabOnce(nzbUrl, title, logPrefix, indexerName, cut.signal, its, () => { mine.sent = true; }).finally(() => letGo(nzbUrl, mine)),
+      done: grabOnce(nzbUrl, title, { logPrefix, indexerName, stop: cut.signal, asker: its, onSent: () => { mine.sent = true; } }).finally(() => letGo(nzbUrl, mine)),
     };
     underWay.set(nzbUrl, shared = mine);
   }
@@ -216,12 +228,12 @@ const underWay = new Map<string, SharedGrab>();
 export const nzbNeedsNoDownload = (nzbUrl: string): boolean => underWay.has(nzbUrl) || hasCachedNzb(nzbUrl);
 const letGo = (nzbUrl: string, grab: SharedGrab): void => { if (underWay.get(nzbUrl) === grab) underWay.delete(nzbUrl); };
 
-async function grabOnce(nzbUrl: string, title: string, logPrefix: string, indexerName: string | undefined, stop: AbortSignal, asker: RequestFor, onSent: () => void): Promise<void> {
-  const grab = (budgetMs?: number) => grabNzb(nzbUrl, title, budgetMs, logPrefix, indexerName, stop, asker, onSent);
+async function grabOnce(nzbUrl: string, title: string, opts: Omit<GrabNzbOptions, 'budgetMs'> & { stop: AbortSignal }): Promise<void> {
+  const grab = (budgetMs?: number) => grabNzb(nzbUrl, title, { ...opts, budgetMs });
   try {
     await grab().catch(async (err: unknown) => {
-      if (!(err instanceof IndexerSilentError) || stop?.aborted) throw err;
-      const now = await reachIndexer(indexerName, err.message, stop);
+      if (!(err instanceof IndexerSilentError) || opts.stop.aborted) throw err;
+      const now = await reachIndexer(opts.indexerName, err.message, opts.stop);
       if (now === 'not' || (now === 'there' && err.timedOut && err.began)) throw err;
       return grab(now === 'there' && err.timedOut ? grabTimes.againMs : undefined);
     });

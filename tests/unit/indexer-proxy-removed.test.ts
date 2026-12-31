@@ -64,8 +64,8 @@ test('with HTTP_PROXY and HTTPS_PROXY set, a search, the capabilities, the test 
   await captureLogs(async () => {
     found = await new UsenetSearcher({ name: 'Mine', url: `${base}/api`, apiKey: 'k' } as any).search('anything');
     await fetchIndexerCaps(`${base}/caps`, 'k', true);
-    assert.equal((await runTestSearch(fetchFromIndexer, `${base}/api`, 'k', 'ua', true)).ok, true);
-    await grabNzb(`${base}/nzb/grab`, 'Synthetic', undefined, '', 'Mine');
+    assert.equal((await runTestSearch(fetchFromIndexer, `${base}/api`, 'k', 'ua', { local: true })).ok, true);
+    await grabNzb(`${base}/nzb/grab`, 'Synthetic', { indexerName: 'Mine' });
   });
   assert.equal(found.length, 1);
   assert.deepEqual(viaProxy, [], 'nothing went through the proxy');

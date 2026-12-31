@@ -3,8 +3,8 @@
 // one that reports its daily limits in every search reply (Newznab's <newznab:apilimits>), and one that refuses every
 // key but one, as an indexer does after its key was reset. Headless Chromium, signed in, finds the failing indexer
 // first (Key refused) with its reason, where Retry says it is still refused, and fixes its key; sees one that asked to be
-// left alone Resting with the time left, and asks it again with Try now; switches an indexer off (Saved); makes one a backup, which survives a
-// restart; fills in an indexer's Rate limits, which need no key and survive a restart; removes one and undoes it; adds one from
+// left alone Resting with the time left, and asks it again with Try now; switches an indexer off (Saved); gives one a place among the backups, which
+// survives a restart; fills in an indexer's Rate limits, which need no key and survive a restart; removes one and undoes it; adds one from
 // the rail's preset list as setup does; reads the title lookups; and finds no indexer proxy (it was removed).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -150,13 +150,12 @@ try {
   });
 
   // axe does not measure borders.
-  await check('a switched-off switch in a failing indexer\'s row has an edge of at least 3:1 on the row, light and dark', async () => {
-    const edge = (name) => row(name).getByRole('switch', { name: `${name} as a backup` }).evaluate((sw) => {
+  await check('the Main or Backup choice in a failing indexer\'s row has an edge of at least 3:1 on the row, light and dark', async () => {
+    const edge = (name) => row(name).getByLabel(`Use as (${name})`).evaluate((choice) => {
       const rgb = (c) => c.match(/^rgb\((\d+), (\d+), (\d+)\)$/).slice(1).map(Number);
       const light = (c) => rgb(c).map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
         .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
-      const colour = getComputedStyle(sw).borderTopColor, on = getComputedStyle(sw.closest('li')).backgroundColor;
-      if (sw.getAttribute('aria-checked') !== 'false') throw new Error('the switch is on');
+      const colour = getComputedStyle(choice).borderTopColor, on = getComputedStyle(choice.closest('li')).backgroundColor;
       return { colour, on, ratio: on === 'rgba(0, 0, 0, 0)' ? null : (Math.max(light(colour), light(on)) + 0.05) / (Math.min(light(colour), light(on)) + 0.05) };
     });
     const faint = [];
@@ -285,25 +284,71 @@ try {
     await row('Limits indexer').getByText('Answering').waitFor();
   });
 
-  await check('the Backup switch: off by default; on, it saves at once, says Saved and survives a restart', async () => {
+  await check('the Main or Backup choice: Main by default, a Backup for each other indexer; saved at once, kept over a restart, and chosen by keyboard', async () => {
     await page.reload(); // the On switch's Saved above is gone
-    const backup = () => row('Limits indexer').getByRole('switch', { name: 'Limits indexer as a backup' });
-    assert.equal(await backup().getAttribute('aria-checked'), 'false', 'off by default');
-    assert.equal((await api('/api/indexers')).json.find((i) => i.name === 'Limits indexer').backup ?? false, false);
-    await backup().click();
-    await row('Limits indexer').getByRole('status').getByText('Saved').waitFor();
-    assert.equal(await backup().getAttribute('aria-checked'), 'true');
-    assert.equal(JSON.parse(fs.readFileSync(root + '/config/config.json', 'utf8')).indexers.find((i) => i.name === 'Limits indexer').backup, true, 'saved in the indexer\'s config');
-    await row('Limits indexer').getByText('Asked only when your other indexers find nothing sure').waitFor();
+    const place = (name = 'Limits indexer') => row(name).getByRole('combobox', { name: `Use as (${name})` });
+    const chosen = (name) => place(name).evaluate((e) => e.selectedOptions[0].textContent);
+    const offered = () => place().getByRole('option').allTextContents();
+    const said = () => row('Limits indexer').getByRole('status').getByText('Saved', { exact: true }).waitFor();
+    const kept = () => {
+      const { backup, backupLevel } = JSON.parse(fs.readFileSync(root + '/config/config.json', 'utf8')).indexers.find((i) => i.name === 'Limits indexer');
+      return [backup, backupLevel];
+    };
+    const note = (more = '') => row('Limits indexer').getByText(`Asked only when your main indexers${more} find nothing sure`, { exact: true });
+    assert.equal(await chosen(), 'Main');
+    assert.equal(await row('Limits indexer').getByText('Asked only when').count(), 0);
+    assert.deepEqual(await offered(), ['Main', 'Backup 1'], 'with two indexers');
+    const third = { name: 'Third indexer', url: await limitsIndexer(), apiKey: 'synthetic-third-key' };
+    assert.equal((await api('/api/indexers', { method: 'POST', body: JSON.stringify(third) })).status, 201);
+    await page.reload();
+    await place('Third indexer').waitFor();
+    const all = ['Main', 'Backup 1', 'Backup 2'];
+    assert.deepEqual(await offered(), all, 'with three');
+
+    await place().selectOption('Backup 1');
+    await said();
+    await note().waitFor();
+    assert.deepEqual(kept(), [true, undefined], 'as the Backup switch saved it');
+
+    // By keyboard, past a place without waiting for its save: the last one chosen is the one kept.
+    await place().focus();
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await said();
+    assert.equal(await chosen(), 'Backup 2');
+    await note(' and lower backups').waitFor();
+    assert.deepEqual(kept(), [true, 2]);
+    assert.deepEqual(await place().evaluate((e) => [e === document.activeElement, getComputedStyle(e).outlineStyle, getComputedStyle(e).outlineWidth]), [true, 'solid', '2px'], 'the focus stays on it, with its ring');
+
     await world.restart();
     await page.reload();
-    await backup().waitFor();
-    assert.equal(await backup().getAttribute('aria-checked'), 'true', 'still a backup after a restart');
-    assert.equal((await api('/api/indexers')).json.find((i) => i.name === 'Limits indexer').backup, true);
-    assert.equal(await row('Refusing indexer').getByRole('switch', { name: 'Refusing indexer as a backup' }).getAttribute('aria-checked'), 'false', 'the other stays asked first');
-    await backup().click();
-    await row('Limits indexer').getByRole('status').getByText('Saved').waitFor();
-    assert.equal((await api('/api/indexers')).json.find((i) => i.name === 'Limits indexer').backup, false);
+    await place().waitFor();
+    assert.equal(await chosen(), 'Backup 2', 'after a restart');
+    assert.equal(await chosen('Refusing indexer'), 'Main', 'the other stays asked first');
+
+    // One in use above what the indexers give stays offered, on every row, with nothing between.
+    const post = (name, to) => api(`/api/indexers/${encodeURIComponent(name)}/backup`, { method: 'POST', body: JSON.stringify({ place: to }) });
+    assert.equal((await post('Refusing indexer', 40)).status, 200);
+    await page.reload();
+    await place().waitFor();
+    assert.deepEqual(await offered(), [...all, 'Backup 40']);
+    assert.equal(await chosen('Refusing indexer'), 'Backup 40');
+    assert.equal((await post('Refusing indexer', 0)).status, 200);
+
+    // Not saved: said in words, and the choice goes back.
+    await page.route('**/api/indexers/*/backup', (r) => r.fulfill({ status: 500, json: { ok: false, message: 'The disk is full.' } }));
+    await place().selectOption('Main');
+    await row('Limits indexer').getByText('Not saved: The disk is full.').waitFor();
+    assert.equal(await chosen(), 'Backup 2');
+    await page.unroute('**/api/indexers/*/backup');
+
+    await place().selectOption('Main');
+    await said();
+    assert.deepEqual(kept(), [false, undefined]);
+    assert.equal((await api('/api/indexers/Third%20indexer/remove', { method: 'POST', body: '{}' })).status, 200);
+    await page.reload();
+    await place().waitFor();
   });
 
   const limitsForm = () => page.getByRole('dialog', { name: 'Edit Limits indexer' }).getByRole('form', { name: 'Rate limits' });
@@ -499,15 +544,29 @@ try {
     await page.keyboard.press('Escape');
   });
 
+  await check('Survey: off by default, saves at once on the Indexers page, survives a reload, and switches back off', async () => {
+    const sw = page.getByRole('switch', { name: 'Survey' });
+    await sw.waitFor();
+    assert.equal(await sw.getAttribute('aria-checked'), 'false');
+    for (const on of [true, false]) {
+      await sw.click();
+      await page.locator('[data-search-target="survey"]').getByRole('status').filter({ hasText: /^Saved$/ }).waitFor();
+      assert.equal(savedConfig().survey, on);
+      await page.reload();
+      await sw.waitFor();
+      assert.equal(await sw.getAttribute('aria-checked'), String(on));
+    }
+  });
+
   await check('Undo of an unknown removal, and a switch of an unknown indexer, say why in words', async () => {
     const post = (path, json) => api(path, { method: 'POST', body: JSON.stringify(json) });
     const undo = await post('/api/indexers/restore', { undo: 'nothing' });
     assert.deepEqual(undo, { status: 410, json: { ok: false, message: 'This removal can no longer be undone. Add the indexer again.' } });
     const flip = await post('/api/indexers/Nobody/switch', { on: false });
     assert.deepEqual(flip, { status: 404, json: { ok: false, message: 'There is no indexer called Nobody. Reload the page to see your indexers.' } });
-    const backup = await post('/api/indexers/Nobody/backup', { on: true });
+    const backup = await post('/api/indexers/Nobody/backup', { place: 1 });
     assert.deepEqual(backup, { status: 404, json: { ok: false, message: 'There is no indexer called Nobody. Reload the page to see your indexers.' } });
-    assert.deepEqual(await post('/api/indexers/Limits%20indexer/backup', { on: 'yes' }), { status: 400, json: { ok: false, message: 'Say on or off.' } });
+    assert.deepEqual(await post('/api/indexers/Limits%20indexer/backup', { place: 'first' }), { status: 400, json: { ok: false, message: 'Choose Main or one of the Backup numbers.' } });
   });
 
   report.status = report.results.every((r) => r.status === 'pass') ? 'pass' : 'fail';

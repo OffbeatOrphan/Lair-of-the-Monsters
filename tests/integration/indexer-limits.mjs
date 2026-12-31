@@ -85,7 +85,7 @@ async function indexer(name, films, { has = films, rateLimits, backup } = {}) {
   });
   await post('/api/indexers/add', { name, url: base + '/api', apiKey: 'marked-indexer-key' });
   if (rateLimits) await saveLimits(name, rateLimits);
-  if (backup) await post(`/api/indexers/${name}/backup`, { on: true });
+  if (backup) await post(`/api/indexers/${name}/backup`, { place: 1 });
   Object.assign(its, { came: [], most: 0 }); // the test search of its adding
   using.push(its);
   return its;

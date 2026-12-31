@@ -241,7 +241,7 @@ try {
     backupIndexer.offer([healthy]);
     const added = await post('/api/indexers/add', { name: 'Backup indexer', url: backupIndexer.url, apiKey: 'synthetic-backup-key' });
     assert.equal(added.status, 200, JSON.stringify(added.json));
-    assert.equal((await post('/api/indexers/Backup%20indexer/backup', { on: true })).status, 200);
+    assert.equal((await post('/api/indexers/Backup%20indexer/backup', { place: 1 })).status, 200);
     try {
       const asked = backupIndexer.searches.length;
       const r = await post('/api/setup/try', {});

@@ -36,9 +36,17 @@ function testSearchUrl(url: string, apiKey: string): string {
   }
 }
 
-export async function runTestSearch(fetchFn: FetchLike, url: string, apiKey: string, userAgent: string, local = false, indexer?: string, notAsSaved = false): Promise<TestSearch> {
+export interface TestSearchOptions {
+  local?: boolean;
+  indexer?: string;
+  notAsSaved?: boolean;
+}
+
+export async function runTestSearch(fetchFn: FetchLike, url: string, apiKey: string, userAgent: string, opts: TestSearchOptions = {}): Promise<TestSearch> {
+  const { local = false, indexer, notAsSaved = false } = opts;
   const searchUrl = testSearchUrl(url, apiKey);
   let status: number, statusText: string, body: string;
+  let finalUrl: string | undefined;
   try {
     const r = await fetchFn(searchUrl, {
       headers: { 'User-Agent': userAgent },
@@ -51,7 +59,7 @@ export async function runTestSearch(fetchFn: FetchLike, url: string, apiKey: str
       local,
       ...(local ? { firstHopLocal: true } : {}),
     });
-    ({ status, statusText } = r);
+    ({ status, statusText, url: finalUrl } = r);
     body = await r.text();
   } catch (e) {
     if (e instanceof BodyTooLargeError) return { ok: false, message: `Test search failed: ${host(url)} sent an answer larger than the app reads. Check the API address.` };
@@ -61,7 +69,7 @@ export async function runTestSearch(fetchFn: FetchLike, url: string, apiKey: str
   }
   const error = parseNewznabErrorTag(body);
   if (error?.description !== undefined) {
-    const said = cleanIndexerWords(error.description, { url: searchUrl, maxChars: 200 });
+    const said = cleanIndexerWords(error.description, { url: searchUrl, finalUrl, maxChars: 200 });
     return { ok: false, message: `Test search failed: the indexer answered “${said}”.` };
   }
   if (status < 200 || status >= 300) {

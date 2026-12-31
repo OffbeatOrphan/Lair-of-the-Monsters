@@ -406,6 +406,26 @@ try {
     await ctx.close();
   });
 
+  await check('Survey on: Status shows the one-line banner linking to the Survey switch, and hides it when off', async () => {
+    assert.equal((await api('/api/settings', { method: 'PUT', body: JSON.stringify({ survey: true }) })).status, 200);
+    const { ctx, page } = await open();
+    try {
+      await page.goto(base + '/status');
+      await page.getByText('Survey is on: nothing plays or downloads.').waitFor({ timeout: 30_000 });
+      await page.getByRole('link', { name: 'Switch Survey off' }).click();
+      await page.locator('main h1').filter({ hasText: 'Indexers' }).waitFor();
+      assert.equal(new URL(page.url()).pathname, '/indexers');
+    } finally {
+      assert.equal((await api('/api/settings', { method: 'PUT', body: JSON.stringify({ survey: false }) })).status, 200);
+      await ctx.close();
+    }
+    const { ctx: offCtx, page: offPage } = await open();
+    await offPage.goto(base + '/status');
+    await verdict(offPage).getByText('Everything plays. One indexer is failing.').waitFor({ timeout: 30_000 });
+    assert.equal(await offPage.getByText('Survey is on: nothing plays or downloads.').count(), 0);
+    await offCtx.close();
+  });
+
   await check('signed out, Status says so and signs in in place; then it shows the verdict', async () => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
     const page = await ctx.newPage();

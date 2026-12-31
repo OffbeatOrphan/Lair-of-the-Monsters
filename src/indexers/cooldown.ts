@@ -28,9 +28,9 @@ export type RestKind = 'search' | 'grab';
 /** A rest by the user's own daily limit: when it began (ms, absent in older files), until when (ms), and why. */
 export interface OwnRest { since?: number; until: number; why: string }
 
-/** asked: it said for how long; daily: its daily limit; busy: it said neither. */
+/** asked: it said for how long; daily: its daily limit; busy: it said neither. `probe`: after Try now, one real download proves whether downloads are open. */
 type Cause = 'asked' | 'protection' | 'daily' | 'busy';
-interface Rest { since: number; until: number; cause: Cause }
+interface Rest { since: number; until: number; cause: Cause; probe?: true }
 
 interface Entry {
   /** The whole indexer rests, or one kind of request only. A rest that is over stays until an answer ends it. */
@@ -87,7 +87,7 @@ function restOf(v: unknown): Rest | undefined {
   if (!isObject(v)) return undefined;
   const since = timeOf(v.since), until = timeOf(v.until), cause = v.cause as Cause;
   if (!since || !until || !['asked', 'protection', 'daily', 'busy'].includes(cause)) return undefined;
-  return clampSpan({ since, until, cause }, Date.now(), boundOf(cause));
+  return clampSpan({ since, until, cause, ...(v.probe === true ? { probe: true as const } : {}) }, Date.now(), boundOf(cause));
 }
 
 function ownOf(v: unknown): OwnRest | undefined {
@@ -222,14 +222,14 @@ function rebased(indexer: string, now: number): Entry | undefined {
   return next;
 }
 
-function refusedKey(indexer: string, reply: IndexerReply, sentAt: number, url: string | undefined, params: Record<string, unknown> | undefined): void {
+function refusedKey(indexer: string, reply: IndexerReply, sentAt: number, url: string | undefined, params: Record<string, unknown> | undefined, finalUrl?: string): void {
   const now = Date.now();
   const old = liveOldKeys(indexer, now);
   if (old && ((sentAt <= old.at && now - old.at <= OLD_KEY_TTL_MS) || (url && [...old.keys.keys()].some(key => formsOf(key).some(form => url.includes(form)))))) return;
   const entry = state.get(indexer) ?? {};
   if (entry.keyRefused) return;
   console.warn(`🔑 ${indexer} refused the API key: not asked until a new key is saved or Retry is clicked`);
-  const said = cleanIndexerWords(reply.error?.description ?? '', { url, params, maxChars: KEY_WORDS_MAX });
+  const said = cleanIndexerWords(reply.error?.description ?? '', { url, finalUrl, params, maxChars: KEY_WORDS_MAX });
   keep(indexer, { ...entry, keyRefused: now, keyWords: said || undefined });
 }
 
@@ -264,13 +264,13 @@ function answeredWell(indexer: string, kind: RestKind, sentAt: number): void {
   if (!entry) return;
   const next = { ...entry };
   if (entry.all && sentAt > entry.all.since) { next.all = undefined; next.inARow = 0; }
-  const own = entry[kind];
-  if (own && sentAt > own.since) {
+  const kindRest = entry[kind];
+  if (kindRest && sentAt > kindRest.since) {
     next[kind] = undefined;
-    if (own.cause === 'daily') next.lastReset = Date.now();
+    if (kindRest.cause === 'daily') next.lastReset = Date.now();
   }
-  if (next.all === entry.all && next[kind] === own) return;
-  next.restEnded = endOf(entry, Date.now(), next.all ? undefined : entry.all, next[kind] ? undefined : own);
+  if (next.all === entry.all && next[kind] === kindRest) return;
+  next.restEnded = endOf(entry, Date.now(), next.all ? undefined : entry.all, next[kind] ? undefined : kindRest);
   console.log(`🧊 ${indexer} answers again`);
   keep(indexer, next);
 }
@@ -280,9 +280,10 @@ export const cooldown = {
   /**
    * `request`: the request itself, any object, the same at every ask of it, so that the one let through after a daily
    * limit is known again; `ended` lets go of it. `hasTurn`: its turn in the line came, so the user's own daily limit has
-   * counted it already.
+   * counted it already. `claim`: whether to claim the single-probe slot for a daily limit (false while only checking
+   * before entering the line, true when its turn is granted).
    */
-  mayAsk(indexer: string, kind: RequestKind, request: object = {}, hasTurn = false): MayAsk {
+  mayAsk(indexer: string, kind: RequestKind, request: object = {}, hasTurn = false, claim = true): MayAsk {
     // A test search is what the user asks for: Try now, Retry, a new key.
     const now = Date.now();
     const entry = kind === 'test' ? undefined : rebased(indexer, now);
@@ -296,21 +297,21 @@ export const cooldown = {
       const rest = entry[k];
       if (!rest) continue;
       if (lasts(rest, now)) return no(indexer, restsWhy(whyOf(rest.cause, k), rest.until));
-      if (rest.cause !== 'daily') continue;
+      if (rest.cause !== 'daily' && !rest.probe) continue;
       const one = tried.get(triedKey(indexer, k));
       if (kind === 'caps' || (one && one !== request)) return no(indexer, 'its daily limit was reached, and one request at a time shows whether it is open again');
-      tried.set(triedKey(indexer, k), request);
+      if (claim) tried.set(triedKey(indexer, k), request);
     }
     return { go: true };
   },
 
   /** Every answer, good ones too. `sentAt`: when its request was sent (ms), as several can be under way at a refusal. */
-  answered(indexer: string, kind: RequestKind, reply: IndexerReply, sentAt: number, url?: string, params?: Record<string, unknown>): void {
+  answered(indexer: string, kind: RequestKind, reply: IndexerReply, sentAt: number, url?: string, params?: Record<string, unknown>, finalUrl?: string): void {
     const said = whatItSays(reply);
     if (said.what === 'good') {
       if (kind === 'test') cooldown.passedTest(indexer);
       else if (kind !== 'caps') answeredWell(indexer, kind, sentAt);
-    } else if (said.what === 'key') refusedKey(indexer, reply, sentAt, url, params);
+    } else if (said.what === 'key') refusedKey(indexer, reply, sentAt, url, params, finalUrl);
     else if (said.what === 'rest') refused(indexer, kind, said, sentAt);
     if (said.what === 'key' || said.what === 'rest') for (const tell of [...waiting.get(indexer) ?? []]) tell();
   },
@@ -344,18 +345,21 @@ export const cooldown = {
   },
 
   /**
-   * A test search with the saved key was answered: the indexer is open. It says nothing of downloads, so after a daily
-   * limit on those the next one is let through to show it.
+   * A test search with the saved key was answered: the indexer is open for searches. It says nothing of downloads, so an
+   * active download-only rest stays in single-probe mode for the next real download to prove whether downloads are open.
    */
   passedTest(indexer: string): void {
     const entry = state.get(indexer);
     if (!entry) return;
     const { grab } = entry, now = Date.now();
+    const nextGrab: Rest | undefined = grab?.cause === 'daily'
+      ? { ...grab, until: Math.min(grab.until, now) }
+      : grab && lasts(grab, now) ? { ...grab, until: Math.min(grab.until, now), probe: true } : undefined;
     keep(indexer, {
       own: entry.own,
-      grab: grab?.cause === 'daily' ? { ...grab, until: Math.min(grab.until, now) } : undefined,
+      grab: nextGrab,
       lastReset: entry.search?.cause === 'daily' ? now : entry.lastReset,
-      restEnded: endOf(entry, now, entry.all, entry.search, grab),
+      restEnded: endOf(entry, now, entry.all, entry.search, nextGrab ? undefined : grab),
     });
   },
 
@@ -371,7 +375,8 @@ export const cooldown = {
     if (entry?.keyRefused) keep(indexer, { ...entry, keyRefused: undefined, keyWords: undefined });
   },
 
-  /** How the indexer stands now: a refused key first, then what keeps it resting the longest. */
+  /** How the indexer stands now: a refused key first, then what keeps it resting the longest. When searches and downloads
+   *  both rest, the kind that is back first: then it says how long the other still takes. */
   standing(indexer: string): Standing {
     const now = Date.now();
     const entry = rebased(indexer, now);
@@ -382,12 +387,38 @@ export const cooldown = {
     const rests = (['search', 'grab'] as const).flatMap((only): { only: RestKind; why: string; until?: number; own?: true }[] => {
       const rest = entry[only], own = entry.own?.[only];
       return [
-        ...(rest && (lasts(rest, now) || rest.cause === 'daily') ? [{ only, why: whyOf(rest.cause, only), ...(lasts(rest, now) ? { until: rest.until } : {}) }] : []),
+        ...(rest && (lasts(rest, now) || rest.cause === 'daily' || rest.probe) ? [{ only, why: whyOf(rest.cause, only), ...(lasts(rest, now) ? { until: rest.until } : {}) }] : []),
         ...(own && now < own.until ? [{ only, why: own.why, until: own.until, own: true as const }] : []),
       ];
     });
-    const [rest] = rests.sort((a, b) => (b.until ?? 0) - (a.until ?? 0));
-    return rest ? { is: 'resting', ...rest, ...last } : { is: 'open', ...last };
+    const [longest] = rests.sort((a, b) => (b.until ?? 0) - (a.until ?? 0));
+    if (!longest) return { is: 'open', ...last };
+    const other = rests.find(r => r.only !== longest.only);
+    // One whose time is over is let through to try, so it does not rest beside the one that still does.
+    const both = other !== undefined && (other.until !== undefined || longest.until === undefined);
+    const top = both && other.until ? other : longest;
+    const allOwn = rests.every(r => r.own);
+    return {
+      is: 'resting',
+      why: top.why,
+      ...(!both ? { only: top.only } : {}),
+      ...(top.until ? { until: top.until } : {}),
+      ...(allOwn ? { own: true as const } : {}),
+      ...last,
+    };
+  },
+
+  /** When the active rest(s) blocking searches end (ms), or undefined when none has a known end time. */
+  searchRestUntil(indexer: string): number | undefined {
+    const now = Date.now();
+    const entry = rebased(indexer, now);
+    if (!entry || entry.keyRefused) return undefined;
+    const ends = [
+      ...(entry.all && lasts(entry.all, now) ? [entry.all.until] : []),
+      ...(entry.search && lasts(entry.search, now) ? [entry.search.until] : []),
+      ...(entry.own?.search && now < entry.own.search.until ? [entry.own.search.until] : []),
+    ];
+    return ends.length ? Math.max(...ends) : undefined;
   },
 
   /** When the last rest after a refusal ended or will end (ms): a search that failed before it failed by that refusal. */

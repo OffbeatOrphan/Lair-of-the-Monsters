@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { TvLinkWarning } from '@/pages/install/AddressWarning';
 import { Dialog } from '@/components/Dialog';
 import { SavingSwitch } from '@/components/SavingSwitch';
+import { getSurvey } from '@/pages/indexers/api';
 import { CallError, clearCache, clearHistory, getCaches, getDetailedLog, getStatus, saveDetailedLog, type CacheName, type CachesHeld, type PlayRecord, type StatusData, type Verdict } from './api';
 
 const primary =
@@ -109,6 +110,25 @@ function Strip({ verdict, checking, onCheck }: { verdict: Verdict | 'loading' | 
       </div>
       {action && <div className="ml-auto flex gap-2">{action}</div>}
     </section>
+  );
+}
+
+/** While the Survey is on: why nothing plays, and where it is switched off. Read again with each new status. */
+function SurveyLine({ data }: { data: StatusData | null }) {
+  const [on, setOn] = useState<boolean>();
+  useEffect(() => {
+    let here = true;
+    void getSurvey().then((v) => here && setOn(v));
+    return () => {
+      here = false;
+    };
+  }, [data]);
+  if (!on) return null;
+  return (
+    <div role="status" className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 rounded-md border border-l-4 border-border border-l-warn bg-warn-soft py-2.5 pr-3 pl-4">
+      <StateLine tone="warn">Survey is on: nothing plays or downloads.</StateLine>
+      <Link to="/indexers" state={{ searchTarget: 'survey' }} className={quiet}>Switch Survey off</Link>
+    </div>
   );
 }
 
@@ -499,6 +519,7 @@ export function StatusPage() {
     <div className="flex flex-col gap-6">
       <PageHead title="Status" sub="Whether everything plays, at a glance." />
       <Strip verdict={verdict} checking={checking} onCheck={recheck} />
+      {status === 'authenticated' && <SurveyLine data={data} />}
       {status === 'authenticated' && <TvLinkWarning />}
       {load.phase === 'failed' && load.error.signedOut && status !== 'setup_required' && (
         <Block title="Sign in" note="The login made when Codename: Kaiju was set up" className="max-w-[640px]">

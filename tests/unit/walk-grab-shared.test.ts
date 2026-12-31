@@ -24,7 +24,7 @@ const send = () => asked[0].end('<?xml version="1.0"?><nzb></nzb>');
 
 test('two grabs of one NZB at the same moment are one download', async () => {
   asked = [];
-  const both = [walkGrab(`${base}/one.nzb`, 'One', '', 'Main'), walkGrab(`${base}/one.nzb`, 'One', '', 'Main', new AbortController().signal)];
+  const both = [walkGrab(`${base}/one.nzb`, 'One', { indexerName: 'Main' }), walkGrab(`${base}/one.nzb`, 'One', { indexerName: 'Main', stop: new AbortController().signal })];
   await until(() => asked.length > 0, 'the indexer is asked');
   send();
   await Promise.all(both);
@@ -34,8 +34,8 @@ test('two grabs of one NZB at the same moment are one download', async () => {
 test('the hunt is stopped while the clicked entry waits for the same NZB: the download goes on for it', async () => {
   asked = [];
   const hunt = new AbortController();
-  const stopped = assert.rejects(walkGrab(`${base}/two.nzb`, 'Two', '', 'Main', hunt.signal), /stopped/);
-  const clicked = walkGrab(`${base}/two.nzb`, 'Two', '', 'Main');
+  const stopped = assert.rejects(walkGrab(`${base}/two.nzb`, 'Two', { indexerName: 'Main', stop: hunt.signal }), /stopped/);
+  const clicked = walkGrab(`${base}/two.nzb`, 'Two', { indexerName: 'Main' });
   await until(() => asked.length > 0, 'the indexer is asked');
   hunt.abort();
   await stopped;
@@ -48,7 +48,7 @@ test('the hunt is stopped while the clicked entry waits for the same NZB: the do
 test('the only one that waits is stopped: the download is cut off', async () => {
   asked = [];
   const hunt = new AbortController();
-  const stopped = assert.rejects(walkGrab(`${base}/three.nzb`, 'Three', '', 'Main', hunt.signal), /stopped/);
+  const stopped = assert.rejects(walkGrab(`${base}/three.nzb`, 'Three', { indexerName: 'Main', stop: hunt.signal }), /stopped/);
   await until(() => asked.length > 0, 'the indexer is asked');
   let cut = false;
   asked[0].once('close', () => { cut = true; });
@@ -67,12 +67,12 @@ test('a press that joins an Ambush\'s grab still in the indexer\'s line moves it
     const ambush = { what: 'ambush' as const, pressed: new AbortController().signal };
     const never = () => new AbortController().signal;
     const all = [
-      walkGrab(`${base}/under-way.nzb`, 'Under way', '', 'Main', never(), ambush),
-      walkGrab(`${base}/before.nzb`, 'Before', '', 'Main', never(), ambush),
-      walkGrab(`${base}/clicked.nzb`, 'Clicked', '', 'Main', never(), ambush),
+      walkGrab(`${base}/under-way.nzb`, 'Under way', { indexerName: 'Main', stop: never(), asker: ambush }),
+      walkGrab(`${base}/before.nzb`, 'Before', { indexerName: 'Main', stop: never(), asker: ambush }),
+      walkGrab(`${base}/clicked.nzb`, 'Clicked', { indexerName: 'Main', stop: never(), asker: ambush }),
     ];
     await until(() => asked.length === 1, 'the first is asked');
-    all.push(walkGrab(`${base}/clicked.nzb`, 'Clicked', '', 'Main'));
+    all.push(walkGrab(`${base}/clicked.nzb`, 'Clicked', { indexerName: 'Main' }));
     for (let i = 0; i < 3; i++) {
       await until(() => asked.length === i + 1, `download ${i + 1} is asked`);
       asked[i].end('<?xml version="1.0"?><nzb></nzb>');
@@ -89,7 +89,7 @@ test('an Ambush\'s grab that is over, or was stopped, no longer listens for the 
   const press = new AbortController(), ambush = { what: 'ambush' as const, pressed: press.signal };
   const listening = () => getEventListeners(press.signal, 'abort').length;
   asked = [];
-  const done = walkGrab(`${base}/over.nzb`, 'Over', '', 'Main', new AbortController().signal, ambush);
+  const done = walkGrab(`${base}/over.nzb`, 'Over', { indexerName: 'Main', stop: new AbortController().signal, asker: ambush });
   await until(() => asked.length > 0, 'the indexer is asked');
   assert.equal(listening(), 1);
   send();
@@ -98,8 +98,8 @@ test('an Ambush\'s grab that is over, or was stopped, no longer listens for the 
 
   asked = [];
   const hunt = new AbortController(), other = new AbortController().signal;
-  const stopped = assert.rejects(walkGrab(`${base}/left.nzb`, 'Left', '', 'Main', hunt.signal, ambush), /stopped/);
-  const goesOn = walkGrab(`${base}/left.nzb`, 'Left', '', 'Main', other, { what: 'ambush', pressed: new AbortController().signal });
+  const stopped = assert.rejects(walkGrab(`${base}/left.nzb`, 'Left', { indexerName: 'Main', stop: hunt.signal, asker: ambush }), /stopped/);
+  const goesOn = walkGrab(`${base}/left.nzb`, 'Left', { indexerName: 'Main', stop: other, asker: { what: 'ambush', pressed: new AbortController().signal } });
   await until(() => asked.length > 0, 'the indexer is asked');
   hunt.abort();
   await stopped;

@@ -21,3 +21,4 @@ Rate limits
 Cooldown
 Resting
 Key refused
+Survey

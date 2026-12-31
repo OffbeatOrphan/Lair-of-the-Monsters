@@ -63,9 +63,9 @@ const pass = (ms: number) => mock.timers.tick(ms);
 /** One request of each kind, each search another, as the same one is asked once; true when it was answered well. */
 const ask = {
   search: async () => { const s = new UsenetSearcher(configData.indexers[0]); await s.search(`Quokkazilla ${++n}`); return s.answeredAny(); },
-  grab: (link = `${base}/getnzb/${++n}`) => grabNzb(link, 'Quokkazilla', undefined, '', 'Rests').then(() => true, (e: any) => { assert.ok(!e.isBadSource, e.message); return false; }),
+  grab: (link = `${base}/getnzb/${++n}`) => grabNzb(link, 'Quokkazilla', { indexerName: 'Rests' }).then(() => true, (e: any) => { assert.ok(!e.isBadSource, e.message); return false; }),
   caps: () => fetchIndexerCaps(`${base}/api`, KEY, true, { indexer: 'Rests' }).then(() => true, () => false),
-  tryNow: () => runTestSearch(fetchThroughDoor, `${base}/api`, KEY, 'ua', true, 'Rests').then(r => r.ok),
+  tryNow: () => runTestSearch(fetchThroughDoor, `${base}/api`, KEY, 'ua', { local: true, indexer: 'Rests' }).then(r => r.ok),
 };
 const quietly = async (fn: () => Promise<unknown>) => { await captureLogs(async () => { await fn(); }); };
 /** What the stand-in was asked while `fn` ran. */
@@ -161,6 +161,36 @@ test('the one real request that gets no answer lets the next one try', async () 
   assert.deepEqual(await askedIn(ask.search), ['search']);
 });
 
+test('after a 60-minute daily rest, the single probe slot is claimed on turn grant so a newer list or press waiting in line is not rejected', async () => {
+  refuses = { search: DAILY[0][1] };
+  await quietly(ask.search);
+  pass(HOUR + MINUTE);
+  refuses = {};
+  configData.indexers[0].rateLimits = { maxConcurrent: 1 };
+  held = [];
+  // Occupy the single concurrent slot with a grab (searches are open to probe).
+  const blocker = grabNzb(`${base}/getnzb/block`, 'Block', { indexerName: 'Rests' });
+  while (held.length === 0) await new Promise(r => setImmediate(r));
+  const stopOld = new AbortController();
+  const older = fetchThroughDoor(`${base}/api?t=search&q=old`, {
+    indexer: 'Rests', kind: 'search', for: { what: 'list', list: 10 }, local: true, timeoutMs: 15_000, stop: stopOld.signal,
+  });
+  const newer = fetchThroughDoor(`${base}/api?t=search&q=new`, {
+    indexer: 'Rests', kind: 'search', for: { what: 'list', list: 11 }, local: true, timeoutMs: 15_000,
+  });
+  while (line.waitingFor('Rests') < 2) await new Promise(r => setImmediate(r));
+  stopOld.abort(new Error('superseded'));
+  await assert.rejects(older, /superseded/);
+  held.shift()!(); // finish blocker
+  await blocker;
+  while (held.length === 0) await new Promise(r => setImmediate(r));
+  held.shift()!(); // answer newer's probe
+  const body = await (await newer).text();
+  assert.equal(body, RSS);
+  assert.equal(cooldown.standing('Rests').is, 'open');
+  held = null;
+});
+
 test('refusals that name no time: 1, 5, 15, 30, 30 minutes, and 1 again after a good answer', async () => {
   refuses = { search: { status: 429 } };
   for (const minutes of [1, 5, 15, 30, 30]) {
@@ -244,9 +274,9 @@ test('old keys follow a rename, survive Remove + Undo, drop on removal without U
   updateIndexer('Rests', { apiKey: 'renamed-new-key' });
   updateIndexer('Rests', { name: 'Renamed' });
   pass(SECOND);
-  await quietly(() => grabNzb(`${base}/getnzb/ren-1?apikey=${KEY}`, 'Q', undefined, '', 'Renamed').catch(() => {}));
+  await quietly(() => grabNzb(`${base}/getnzb/ren-1?apikey=${KEY}`, 'Q', { indexerName: 'Renamed' }).catch(() => {}));
   assert.equal(cooldown.standing('Renamed').is, 'open', 'old key refusal still ignored after rename');
-  await quietly(() => grabNzb(`${base}/getnzb/ren-2?apikey=renamed-new-key`, 'Q', undefined, '', 'Renamed').catch(() => {}));
+  await quietly(() => grabNzb(`${base}/getnzb/ren-2?apikey=renamed-new-key`, 'Q', { indexerName: 'Renamed' }).catch(() => {}));
   assert.equal(cooldown.standing('Renamed').is, 'key refused');
 
   // Remove + Undo keeps old keys.
@@ -308,7 +338,7 @@ test('a refused key keeps no link tokens, braced passwords, URL logins, path key
 
 test('a test search with another key neither asks nor tells the Cooldown', async () => {
   refuses = { search: { status: 401 } };
-  await quietly(() => runTestSearch(fetchThroughDoor, `${base}/api`, 'wrong', 'ua', true, 'Rests', true));
+  await quietly(() => runTestSearch(fetchThroughDoor, `${base}/api`, 'wrong', 'ua', { local: true, indexer: 'Rests', notAsSaved: true }));
   assert.equal(cooldown.standing('Rests').is, 'open');
 });
 
@@ -330,6 +360,58 @@ test('Try now and Retry: the test search goes out, and a good answer ends the re
   refuses = {};
   assert.deepEqual(await askedIn(() => Promise.all([ask.grab(), ask.grab()])), ['grab']);
   assert.equal(cooldown.standing('Rests').lastReset, Date.now());
+});
+
+test('Try now keeps a time-named download-only refusal in single-probe mode rather than clearing it, without recording lastReset', async () => {
+  refuses = { grab: error('501', 'Download limit reached (100/100). Retry in 5 hours') };
+  await quietly(() => ask.grab());
+  pass(SECOND);
+  await quietly(ask.tryNow);
+  assert.deepEqual(cooldown.standing('Rests'), { is: 'resting', only: 'grab', why: 'It asked to be left alone for a while' });
+  refuses = {};
+  assert.deepEqual(await askedIn(() => Promise.all([ask.grab(), ask.grab()])), ['grab']);
+  assert.equal(cooldown.standing('Rests').is, 'open');
+  assert.equal(cooldown.standing('Rests').lastReset, undefined);
+});
+
+test('when both downloads and searches rest, standing omits only and own (when any is an indexer refusal) and searchRestUntil returns the search rest end', async () => {
+  cooldown.rest('Rests', { kind: 'grab', until: Date.now() + 20 * HOUR, why: 'Your limit of 100 downloads a day is reached' });
+  refuses = { search: DAILY[0][1] };
+  await quietly(ask.search);
+  const s = cooldown.standing('Rests');
+  assert.equal(s.is, 'resting');
+  if (s.is === 'resting') {
+    assert.equal(s.only, undefined, 'both kinds rest, so not labeled Downloads only');
+    assert.equal(s.own, undefined, 'Try now stays available for the search refusal');
+    assert.equal(s.until, Date.now() + HOUR, 'the time until searches are back, not until downloads are');
+    assert.equal(s.why, 'Its daily limit for searches is reached');
+  }
+  assert.equal(cooldown.searchRestUntil('Rests'), Date.now() + HOUR);
+  pass(HOUR + SECOND);
+  const later = cooldown.standing('Rests');
+  assert.equal(later.is === 'resting' && later.only, 'grab', 'searches are let through again: only the downloads rest');
+  assert.equal(later.is === 'resting' && later.until, Date.now() + 19 * HOUR - SECOND);
+});
+
+test('non-Newznab HTML and XML error bodies expose visible body text for Retry in N and daily-limit detection', async () => {
+  refuses = {
+    search: {
+      status: 429,
+      body: '<html><head><title>429 Too Many Requests</title><style>.x{color:red}</style><script>var a=1;</script></head><body><p>Daily limit reached (1000/1000). Retry in 15 minutes.</p></body></html>',
+    },
+  };
+  await quietly(ask.search);
+  assert.equal(restMs(), 15 * MINUTE);
+  assert.equal(cooldown.standing('Rests').is, 'resting');
+  if (cooldown.standing('Rests').is === 'resting') {
+    assert.equal((cooldown.standing('Rests') as { only?: string }).only, 'search', 'daily limit detected from HTML body makes rest search-only');
+  }
+  assert.deepEqual(await askedIn(() => ask.grab()), ['grab']);
+
+  forgetIndexerState('Rests');
+  refuses = { search: { status: 429, body: '<div>Rate limit reached. Retry in 7 minutes.</div>' } };
+  await quietly(ask.search);
+  assert.equal(restMs(), 7 * MINUTE);
 });
 
 test('the user\'s own daily limit rests that kind alone, no answer ends it, and it does by itself or when it is raised', async () => {
@@ -355,7 +437,7 @@ test('a request that waits for its turn is dropped when the indexer refuses anot
   refuses = { search: { status: 429 } };
   let why = '';
   const got = await askedIn(async () => {
-    const waits = grabNzb(`${base}/getnzb/waits`, 'Waits', undefined, '', 'Rests').catch(e => { why = e.message; });
+    const waits = grabNzb(`${base}/getnzb/waits`, 'Waits', { indexerName: 'Rests' }).catch(e => { why = e.message; });
     await new Promise(r => setImmediate(r));
     await ask.search();
     await waits;
@@ -504,7 +586,7 @@ test('no answer, a server\'s error or a link that is gone begins no rest', async
   for (const answer of [{ status: 500 }, { status: 404 }, error('300', 'No such item'), error('910', 'API disabled')] as Answer[]) {
     refuses = { search: answer, grab: answer };
     await quietly(ask.search);
-    await captureLogs(async () => { await grabNzb(`${base}/getnzb/x`, 'Gone', undefined, '', 'Rests').catch(() => {}); });
+    await captureLogs(async () => { await grabNzb(`${base}/getnzb/x`, 'Gone', { indexerName: 'Rests' }).catch(() => {}); });
     assert.equal(cooldown.standing('Rests').is, 'open', JSON.stringify(answer));
   }
   configData.indexers[0].url = 'http://127.0.0.1:1/api';

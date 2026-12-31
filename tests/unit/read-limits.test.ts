@@ -44,7 +44,7 @@ let n = 0;
 async function grab(path: string): Promise<{ nzb?: string; err?: Error }> {
   let nzb: string | undefined, err: Error | undefined;
   await captureLogs(async () => {
-    try { nzb = await grabNzb(`${base}${path}?n=${++n}`, `Limit Test ${n}`, undefined, '', 'FakeIndexer'); } catch (e) { err = e as Error; }
+    try { nzb = await grabNzb(`${base}${path}?n=${++n}`, `Limit Test ${n}`, { indexerName: 'FakeIndexer' }); } catch (e) { err = e as Error; }
   });
   return { nzb, err };
 }
@@ -125,7 +125,7 @@ test('an indexer answer over the limit stops being read: a search page', () => w
 }));
 
 test('an indexer answer over the limit stops being read: the settings test search', () => withAnswerLimit(async () => {
-  const r = await runTestSearch(fetchFromIndexer, answersBase, 'k', 'ua', true);
+  const r = await runTestSearch(fetchFromIndexer, answersBase, 'k', 'ua', { local: true });
   assert.equal(r.ok, false);
   assert.match(r.message, /larger than/);
 }));
@@ -133,7 +133,7 @@ test('an indexer answer over the limit stops being read: the settings test searc
 test('a large but honest indexer answer is read whole: the settings test search and a search page', async () => {
   assert.ok(Buffer.byteLength(FULL_PAGE) > LARGEST_MEASURED, `${Buffer.byteLength(FULL_PAGE)} bytes, at least the largest measured`);
   const full = answersBase.replace('/api', '/full');
-  const r = await runTestSearch(fetchFromIndexer, full, 'k', 'ua', true);
+  const r = await runTestSearch(fetchFromIndexer, full, 'k', 'ua', { local: true });
   assert.equal(r.ok, true, r.message);
   let found: { title: string }[] = [];
   await captureLogs(async () => { found = await new UsenetSearcher({ name: 'FakeIndexer', url: full, apiKey: 'k' } as any).search('anything'); });

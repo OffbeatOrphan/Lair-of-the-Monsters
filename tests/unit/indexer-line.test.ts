@@ -94,7 +94,39 @@ test('the order: a press, other downloads, the newest list, older lists; first c
   q.ask('newest 1', 'search', newest); q.ask('caps', 'caps'); q.ask('newest 2', 'search', newest);
   q.ask('ambush', 'grab', AMBUSH); q.ask('press', 'grab', PRESS); q.ask('ambush 2', 'grab', AMBUSH);
   for (let i = 0; i < 10; i++) { await settle(); q.sent[i]?.done(); }
-  assert.deepEqual(q.names(), ['first', 'press', 'ambush', 'ambush 2', 'newest 1', 'caps', 'newest 2', 'older 1', 'old 1', 'older 2']);
+  assert.deepEqual(q.names(), ['first', 'press', 'ambush', 'ambush 2', 'newest 1', 'caps', 'newest 2', 'old 1', 'older 1', 'older 2']);
+});
+
+test('newest list is per waiting line: a newer list on another indexer does not demote this line\'s newest list below caps or older lists', async () => {
+  const other = `${name} Other`;
+  limit({ maxConcurrent: 1 });
+  limit({ maxConcurrent: 1 }, other);
+  const q = queue();
+  const list1 = listNo(), list2 = listNo(), list3 = listNo();
+  q.ask('other-block', 'search', list3, { indexer: other });
+  q.ask('other-list3', 'search', list3, { indexer: other });
+  q.ask('block', 'search', list1);
+  q.ask('list1', 'search', list1);
+  q.ask('list2a', 'search', list2);
+  q.ask('caps', 'caps');
+  q.ask('list2b', 'search', list2);
+  for (let i = 0; i < 6; i++) { await settle(); for (const s of q.sent) s.done(); }
+  const onThis = q.names().filter(w => !w.startsWith('other-'));
+  assert.deepEqual(onThis, ['block', 'list2a', 'caps', 'list2b', 'list1']);
+});
+
+test('clearing limits drains waiting requests in priority order rather than arrival order', async () => {
+  limit({ maxConcurrent: 1, grabsPerDay: 1 });
+  const q = queue();
+  q.ask('block');
+  q.ask('ambush', 'grab', AMBUSH);
+  q.ask('press', 'grab', PRESS);
+  await settle();
+  limit({ grabsPerDay: 1 }); // pacing cleared while both downloads wait
+  await pass(1_000);
+  assert.deepEqual(q.names(), ['block', 'press']);
+  assert.equal(q.failed.length, 1);
+  assert.equal(q.failed[0].what, 'ambush');
 });
 
 test('a press that comes while others wait gets the next free turn, and so does an Ambush once it is pressed', async () => {

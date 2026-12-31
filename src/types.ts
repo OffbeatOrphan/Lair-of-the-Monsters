@@ -50,9 +50,10 @@ export interface UsenetIndexer {
   caps?: IndexerCaps;  // Discovered capabilities from ?t=caps: the IDs Kaiju Search asks it by
   pagination?: boolean; // Enable paginated search (default false)
   maxPages?: number;    // Max extra pages to fetch when pagination enabled (1-10, default 3)
-  /** A backup indexer: Kaiju Search asks it for a title only when the others found no sure Source the
-   *  list keeps. Off when absent. */
+  /** A backup indexer: Kaiju Search asks it for a title only when those before it (the main ones, then each lower
+   *  Backup) found no sure Source the list keeps. Off when absent. */
   backup?: boolean;
+  backupLevel?: number; // with `backup`: a whole number from 2 up, for Backup 2, 3 and so on; absent: Backup 1 (src/indexers/backupLevel.ts)
   /** Whether the owner added it at an address on this computer or the home network (a name: with a local address among
    *  those it has): only then may its redirects and
    *  NZB links lead to such addresses. Settled when it is added or its address edited; an entry without it is settled
@@ -88,6 +89,8 @@ export interface Config {
   devDiagnostics: boolean;
   /** Field Notes: titles, release names and usernames are written to the log too (src/utils/appLog.ts). */
   detailedLog: boolean;
+  /** The Survey is on: lists only, with as few searches as possible; nothing plays or downloads. */
+  survey: boolean;
   indexers: UsenetIndexer[];
   searchConfig?: SearchConfig; // The title lookups' keys
   filters?: FilterConfig;       // Sorting and filtering options (default/fallback)

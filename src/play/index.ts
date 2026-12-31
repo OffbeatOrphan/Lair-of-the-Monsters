@@ -22,7 +22,7 @@ export { clearReadyCache, forgetDeadSources, saveCacheToDisk } from './streamCac
 export { headStart, listAsked, clearResolvedSessions } from './playEntry.js';
 
 // The backups asked when every sure Source fails
-export { offerBackups, clearBackupAsks } from './backupAsk.js';
+export { offerBackups, clearBackupAsks, type AskOffered } from './backupAsk.js';
 
 // Shared utilities
 export { isPlayEntryActive } from './utils.js';

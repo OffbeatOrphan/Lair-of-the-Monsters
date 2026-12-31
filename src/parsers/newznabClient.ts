@@ -49,9 +49,9 @@ function apiLimitsOf(channel: any): ApiLimits | undefined {
 export class NewznabErrorReply extends Error {
   readonly code: string;
   readonly description: string;
-  constructor(code: string, description: string) {
+  constructor(code: string, description: string, asked?: { url?: string; finalUrl?: string; params?: Record<string, unknown> }) {
     const cleanCode = String(code ?? '').replace(/[\s\p{Cc}]+/gu, ' ').trim().slice(0, 32);
-    const cleanDescription = cleanIndexerWords(String(description ?? ''), { maxChars: 200, unescape: false });
+    const cleanDescription = cleanIndexerWords(String(description ?? ''), { ...asked, maxChars: 200, unescape: false });
     super(`the indexer answered error ${cleanCode}: ${cleanDescription}`);
     this.name = 'NewznabErrorReply';
     this.code = cleanCode;
@@ -69,10 +69,13 @@ function appendBoundedLanguages(target: string[], raw: string): void {
 
 // Shared Newznab XML parser with pagination metadata
 // Extracts NZBSearchResult[] plus total/offset from <newznab:response>; throws NewznabErrorReply for an error reply.
-export async function parseNewznabXmlWithMeta(xmlData: string): Promise<NewznabParsedResponse> {
+export async function parseNewznabXmlWithMeta(
+  xmlData: string,
+  asked?: { url?: string; finalUrl?: string; params?: Record<string, unknown> },
+): Promise<NewznabParsedResponse> {
   const parsed = await parseStringPromise(xmlData);
   const error = parsed?.error?.$;
-  if (error) throw new NewznabErrorReply(String(error.code ?? ''), String(error.description ?? ''));
+  if (error) throw new NewznabErrorReply(String(error.code ?? ''), String(error.description ?? ''), asked);
 
   // Extract pagination from <newznab:response offset="0" total="500" />
   let total: number | undefined;
@@ -171,9 +174,10 @@ export async function fetchIndexerCaps(
   local = false,
   { indexer, wholeMs, notAsSaved }: { indexer?: string; wholeMs?: number; notAsSaved?: boolean } = {},
 ): Promise<IndexerCaps> {
-  const reply = await askThroughDoor(url, {
+  const params = { t: 'caps', apikey: apiKey };
+  const { body: reply, finalUrl } = await askThroughDoor(url, {
     indexer, notAsSaved, kind: 'caps', for: { what: 'page' }, local, wholeMs,
-    params: { t: 'caps', apikey: apiKey },
+    params,
     timeoutMs: 10000,
     headers: { 'User-Agent': userAgent() },
   });
@@ -182,7 +186,9 @@ export async function fetchIndexerCaps(
   const caps = capsOfReply(parsed);
   if (!caps) {
     const e = parsed?.error?.$;
-    throw e ? new NewznabErrorReply(String(e.code), String(e.description)) : new Error('no <searching> block in the caps reply');
+    throw e
+      ? new NewznabErrorReply(String(e.code ?? ''), String(e.description ?? ''), { url, finalUrl, params })
+      : new Error('no <searching> block in the caps reply');
   }
 
   const shown = (ps?: string[]) => (ps ? `[${ps.join(', ')}]` : 'unknown');

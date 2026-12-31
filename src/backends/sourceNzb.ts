@@ -19,6 +19,6 @@ export async function grabSourceNzb(
 ): Promise<string> {
   const { logPrefix = '', stop, untimed = false, who } = opts;
   const asker = who?.lane === 'background' ? { what: 'ambush' as const, pressed: who.pressed } : { what: 'press' as const };
-  const grab = () => grabNzb(source.nzbUrl, source.title, undefined, logPrefix, source.indexerName, stop, asker);
+  const grab = () => grabNzb(source.nzbUrl, source.title, { logPrefix, indexerName: source.indexerName, stop, asker });
   return untimed ? grab() : timeStep({ step: 'nzb_fetch', source: source.indexerName, title: source.title }, grab);
 }

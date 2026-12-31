@@ -81,9 +81,9 @@ const interceptor = axios.interceptors.request.use((cfg: InternalAxiosRequestCon
 });
 
 interface Offered { title: string; size: number; /** Found by this search only: an odd name by the title's ID, a maybe by its name (an ID find the loose rule fits is sure). */ by?: 'id' | 'name' }
-interface IndexerSays { backup?: boolean; /** Its search answers wait for `release()`. */ held?: boolean; /** How it answers the grab of an NZB, when not with the NZB. */ grab?: (title: string) => number | undefined; /** These releases' NZBs wait for `releaseNzbs()`. */ heldNzbs?: string[]; /** The first grab gets no answer at all, or one that stops halfway. */ firstGrab?: 'silent' | 'stops'; /** Its feed names this address for every NZB, in place of its own. */ linksTo?: string; /** Its number of downloads for an Ambush (0: no limit); absent: the app's 3. */ ambushGrabs?: number }
+interface IndexerSays { backup?: boolean; backupLevel?: number; /** Its search answers wait for `release()`. */ held?: boolean; /** How it answers the grab of an NZB, when not with the NZB. */ grab?: (title: string) => number | undefined; /** These releases' NZBs wait for `releaseNzbs()`. */ heldNzbs?: string[]; /** The first grab gets no answer at all, or one that stops halfway. */ firstGrab?: 'silent' | 'stops'; /** Its feed names this address for every NZB, in place of its own. */ linksTo?: string; /** Its number of downloads for an Ambush (0: no limit); absent: the app's 3. */ ambushGrabs?: number }
 /** An indexer that has `offered`. `grabbed`: the releases whose NZB it was asked for, in order. */
-async function makeIndexer(name: string, offered: Offered[], { backup = false, held = false, grab = () => undefined, heldNzbs = [], firstGrab, linksTo, ambushGrabs }: IndexerSays = {}) {
+async function makeIndexer(name: string, offered: Offered[], { backup = false, backupLevel, held = false, grab = () => undefined, heldNzbs = [], firstGrab, linksTo, ambushGrabs }: IndexerSays = {}) {
   const grabbed: string[] = [], waiting: (() => void)[] = [], waitingNzbs: (() => void)[] = [];
   let asked = 0, holds = held, holdsNzbs = true;
   const base = await listen((req, res) => {
@@ -115,7 +115,7 @@ async function makeIndexer(name: string, offered: Offered[], { backup = false, h
     up: () => new Promise<void>(done => server.listen(port, '127.0.0.1', done)),
     release() { holds = false; waiting.splice(0).forEach(send => send()); },
     releaseNzbs() { holdsNzbs = false; waitingNzbs.splice(0).forEach(send => send()); },
-    entry: { name, url: `${base}/api`, apiKey: 'k', enabled: true, ...(backup ? { backup: true } : {}), ...(ambushGrabs !== undefined ? { rateLimits: { ambushGrabs } } : {}), caps: { version: 2, movieSearchParams: ['q', 'imdbid'], tvSearchParams: ['q'] } },
+    entry: { name, url: `${base}/api`, apiKey: 'k', enabled: true, ...(backup ? { backup: true, ...(backupLevel ? { backupLevel } : {}) } : {}), ...(ambushGrabs !== undefined ? { rateLimits: { ambushGrabs } } : {}), caps: { version: 2, movieSearchParams: ['q', 'imdbid'], tvSearchParams: ['q'] } },
   };
 }
 
@@ -239,6 +239,47 @@ test('a hunt whose every sure Source failed asks a backup that does not answer: 
   forgetDeadSources();
   assert.equal(await plays((await listOf(id, TV))[0].url), good);
   assert.equal(main.asked, asked, 'the list came from the cache');
+});
+
+test('a hunt whose every sure Source failed goes on through the Backups in their order, and stops at the first that plays', async () => {
+  const { id, r, maybe } = film('Lantern Quay');
+  const bad = r('AAAA'), unsure = maybe('MMMM'), badToo = r('BBBB'), good = r('CCCC');
+  reactorSays.set(bad, DEAD).set(badToo, DEAD);
+  const main = await makeIndexer('Main', [{ title: bad, size: 20 }, { title: unsure, size: 15, by: 'name' }]);
+  const one = await makeIndexer('One', [{ title: badToo, size: 12 }], { backup: true });
+  const two = await makeIndexer('Two', [{ title: good, size: 8 }], { backup: true, backupLevel: 2 });
+  const three = await makeIndexer('Three', [{ title: r('DDDD'), size: 6 }], { backup: true, backupLevel: 3 });
+  const entries = await search(id, [main, three, two, one]);
+  assert.equal(one.asked, 0);
+  const from = reactor.prepares.length;
+  assert.equal(await plays(entries[0].url), good);
+  assert.deepEqual(triedSince(from).filter(t => t !== unsure), [bad, badToo, good]);
+  assert.equal(three.asked, 0);
+});
+
+test('a list that needed Backup 1, whose sure Source then fails: the hunt asks Backup 2', async () => {
+  const { id, r, maybe } = film('Harvest Pier');
+  const bad = r('AAAA'), good = r('BBBB');
+  reactorSays.set(bad, DEAD);
+  const one = await makeIndexer('One', [{ title: bad, size: 12 }], { backup: true });
+  const two = await makeIndexer('Two', [{ title: good, size: 8 }], { backup: true, backupLevel: 2 });
+  const main = await makeIndexer('Main', [{ title: maybe('MMMM'), size: 15, by: 'name' }]);
+  await search(id, [main, one, two]);
+  await until(() => one.asked === main.asked, 'Backup 1 is asked every way'); // the list goes out at its first sure Source
+  assert.equal(two.asked, 0);
+  const asks = one.asked;
+  assert.equal(await plays((await listOf(id, TV))[0].url), good, 'another Biome, from the cache');
+  assert.equal(one.asked, asks, 'only the one that is left was asked');
+});
+
+test('a hunt whose Backup 1 has nothing new asks Backup 2, and with none left plays the maybe', async () => {
+  const { id, r, maybe } = film('Orchard Tunnel');
+  const bad = r('AAAA'), unsure = maybe('MMMM');
+  reactorSays.set(bad, DEAD);
+  const one = await makeIndexer('One', [{ title: bad, size: 20 }], { backup: true }), two = await makeIndexer('Two', [], { backup: true, backupLevel: 2 });
+  const entries = await search(id, [await makeIndexer('Main', [{ title: bad, size: 20 }, { title: unsure, size: 15, by: 'name' }]), one, two]);
+  assert.equal(await plays(entries[0].url), unsure);
+  assert.ok(one.asked > 0 && two.asked > 0);
 });
 
 test('a clicked entry of a list from the shared cache asks the backups too', async () => {

@@ -124,7 +124,7 @@ export async function grabRelease(
       console.log(`${logPrefix}⏭️ ${s.indexerName} gave all the NZBs it may before a press: passed by until then`);
     }
     try {
-      await walkGrab(s.nzbUrl, s.title, logPrefix, s.indexerName, stop, asker);
+      await walkGrab(s.nzbUrl, s.title, { logPrefix, indexerName: s.indexerName, stop, asker });
       return { source: s, refused };
     } catch (err) {
       if (counted && neverAsked(err)) beforePress.notAsked(s.indexerName);

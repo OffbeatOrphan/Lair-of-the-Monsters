@@ -1,6 +1,6 @@
 // The Indexers page. Main column: your indexers, failing first, then the
 // title lookups (TMDB, and TVDB with its PIN). Rail: Add indexer (setup's preset search and manual entry) level
-// with the table. Below 1280px it is one column.
+// with the table, and the Survey's switch under it. Below 1280px it is one column.
 // Codename: Kaiju searches only the indexers added here.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
@@ -11,20 +11,13 @@ import { SignInForm } from '@/auth/SignIn';
 import { AddIndexer } from '@/indexers/AddIndexer';
 import { setFailingIndexers } from '@/indexers/failing';
 import { cn } from '@/lib/utils';
-import { loadTable, markBackup, removeIndexer, restoreIndexer, switchIndexer, tryIndexer, type IndexerRow, type IndexerTable, type RateLimits } from './api';
-import { IndexerItem, RemovedItem, cols } from './IndexerList';
+import { loadTable, removeIndexer, restoreIndexer, saveBackupPlace, switchIndexer, tryIndexer, type IndexerRow, type IndexerTable, type RateLimits } from './api';
+import { IndexerItem, RemovedItem, backupPlaces, cols } from './IndexerList';
 import { EditDialog, LookupDialog } from './Dialogs';
+import { SurveyBox } from './Survey';
 
 type Load = { phase: 'loading' } | { phase: 'ready'; table: IndexerTable } | { phase: 'failed'; error: string; signedOut: boolean };
 type Removed = { name: string; undo: string; at: number; busy: boolean; error?: string };
-
-function summaryOf(t: IndexerTable): string {
-  if (t.indexers.length === 0) return 'None yet. Add your first one from the list.';
-  const on = t.indexers.filter((i) => i.enabled);
-  const resting = on.filter((i) => i.state.tone === 'warn').length;
-  const parts = [`${on.length - t.failing - resting} answering`, ...(resting ? [`${resting} resting`] : []), ...(t.failing ? [`${t.failing} failing`] : []), ...(on.length < t.indexers.length ? [`${t.indexers.length - on.length} off`] : [])];
-  return parts.join(', ');
-}
 
 function Indexers({
   load, now, removed, removeError, onSwitch, onBackup, onTry, onEdit, onRemove, onUndo,
@@ -35,7 +28,7 @@ function Indexers({
   /** Why the last Remove didn't happen, in words. */
   removeError: string | null;
   onSwitch: (ix: IndexerRow, on: boolean) => Promise<string | null>;
-  onBackup: (ix: IndexerRow, on: boolean) => Promise<string | null>;
+  onBackup: (ix: IndexerRow, place: number) => Promise<string | null>;
   onTry: (ix: IndexerRow) => Promise<{ ok: boolean; message: string }>;
   onEdit: (ix: IndexerRow) => void;
   onRemove: (ix: IndexerRow) => void;
@@ -76,7 +69,8 @@ function Indexers({
               ix={ix}
               now={now}
               onSwitch={(on) => onSwitch(ix, on)}
-              onBackup={(on) => onBackup(ix, on)}
+              places={backupPlaces(table.indexers)}
+              onBackup={(place) => onBackup(ix, place)}
               onTry={() => onTry(ix)}
               onEdit={() => onEdit(ix)}
               onRemove={() => onRemove(ix)}
@@ -236,8 +230,8 @@ export function IndexersPage() {
     return null;
   };
 
-  const onBackup = async (ix: IndexerRow, on: boolean) => {
-    const r = await markBackup(ix.name, on);
+  const onBackup = async (ix: IndexerRow, place: number) => {
+    const r = await saveBackupPlace(ix.name, place);
     if (!r.ok) return r.message;
     await reload();
     return null;
@@ -292,7 +286,7 @@ export function IndexersPage() {
     <div className="flex flex-col gap-6">
       <PageHead
         title="Indexers"
-        sub={table ? summaryOf(table) : load.phase === 'loading' ? 'Checking each indexer…' : 'Where Codename: Kaiju searches for releases.'}
+        sub={table ? table.summary : load.phase === 'loading' ? 'Checking each indexer…' : 'Where Codename: Kaiju searches for releases.'}
       />
       {signedOut ? (
         <Block title="Sign in" note="The login made when Codename: Kaiju was set up" className="max-w-[640px]">
@@ -314,6 +308,7 @@ export function IndexersPage() {
           />
           <TitleLookups table={table} onOpen={setLookup} />
           <AddPanel onAdded={() => void reload()} />
+          {status === 'authenticated' && <SurveyBox />}
         </div>
       )}
       <EditDialog

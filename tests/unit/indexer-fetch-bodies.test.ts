@@ -61,7 +61,7 @@ for (const how of ['empty-gzip', 'empty-deflate']) {
     assert.deepEqual(await read(`/rss/${how}/200`), { status: 200, text: '' });
     assert.deepEqual(await read(`/rss/${how}/404`), { status: 404, text: '' });
     // The settings' test search then says what the indexer answered, not that it could not be reached.
-    const tested = await runTestSearch(fetchFromIndexer, `${base}/rss/${how}/401`, 'k', 'ua', true);
+    const tested = await runTestSearch(fetchFromIndexer, `${base}/rss/${how}/401`, 'k', 'ua', { local: true });
     assert.equal(tested.message, 'Test search failed: the indexer answered 401 Unauthorized.');
   });
 }
@@ -70,7 +70,7 @@ for (const how of ['raw-deflate', 'deflate']) {
   test(`an answer packed with deflate, ${how === 'deflate' ? 'with' : 'without'} its wrapper, is unpacked`, async () => {
     assert.deepEqual(await read(`/rss/${how}/200`), { status: 200, text: RSS });
     let nzb = '';
-    await captureLogs(async () => { nzb = await grabNzb(`${base}/nzb/${how}/200`, `Deflate ${how}`, undefined, '', 'FakeIndexer'); });
+    await captureLogs(async () => { nzb = await grabNzb(`${base}/nzb/${how}/200`, `Deflate ${how}`, { indexerName: 'FakeIndexer' }); });
     assert.equal(nzb, NZB);
   });
 
@@ -86,7 +86,7 @@ for (const status of [404, 429, 500]) {
     const path = `/nzb/trickle/${status}`;
     let err: Error | undefined;
     await captureLogs(async () => {
-      try { await grabNzb(base + path, `Refused ${status}`, undefined, '', 'FakeIndexer'); } catch (e) { err = e as Error; }
+      try { await grabNzb(base + path, `Refused ${status}`, { indexerName: 'FakeIndexer' }); } catch (e) { err = e as Error; }
     });
     assert.match(err?.message ?? '', new RegExp(`Failed to download NZB from FakeIndexer: ${status}`));
     await trickles.get(path)!.closed;
