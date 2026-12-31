@@ -235,8 +235,8 @@ export function indexerSearch(ctx: SearchContext, opts: IndexerSearchOptions): P
     opts.onAnswered?.({ allAnswered, othersAnswered, unasked: list.unasked });
     whole = { found: run.now(), othersAnswered, allAnswered: run.halves.length > 1 ? allAnswered : othersAnswered, unasked: list.unasked };
     // One miss forgets it: the remembered way was asked, answered, and found nothing. A search an indexer did not
-    // answer (a timeout, an error) is no miss.
-    if (ctx.remembered && memory.asked() && allAnswered && !results.some(r => (r.foundBy ?? []).some(isMemoryWay))) {
+    // answer (a timeout, an error) is no miss. Survey stops early before every indexer asks the remembered way, so it never forgets it.
+    if (!list.oneByOne && ctx.remembered && memory.asked() && allAnswered && !results.some(r => (r.foundBy ?? []).some(isMemoryWay))) {
       forgetSearchWay(ctx.remembered.show, 'it found nothing');
     }
     if (dev) {
@@ -317,9 +317,10 @@ class StepsAsk {
   }
 
   /** Every search that was sent is answered, and the rest only wait in an indexer's line: nobody waits there with them.
-   *  The list goes out with a sure Source it has, a kept answer's too, and else the next step is asked. */
+   *  The list goes out with a sure Source it has, a kept answer's too, and else the next step is asked. While Survey is
+   *  on, each indexer and search runs one at a time up to its line wait limit, never fanning out to later indexers. */
   private onlyLineLeft(): void {
-    if (this.list.over) return;
+    if (this.list.over || this.list.oneByOne) return;
     this.told(true);
     if (!this.needsNext()) return;
     console.log('🛟 The searches still out only wait for their turn: asking the next backup indexers now');

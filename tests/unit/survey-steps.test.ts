@@ -25,6 +25,9 @@ const { configData } = await import('../../src/config/index.ts');
 const { clearSearchCache, searchCacheCount, streamsFor } = await import('../../src/addon/index.ts');
 const { AskAgainLater } = await import('../../src/addon/addonRouter.ts');
 const { forgetIndexerState } = await import('../../src/indexers/state.ts');
+const { playedFrom, rememberedWay } = await import('../../src/play/searchMemory.ts');
+const { indexerSearch } = await import('../../src/addon/searchOrchestrator.ts');
+const { listRuleOf } = await import('./list-rule-of.ts');
 const { requestContext } = await import('../../src/requestContext.ts');
 
 const servers: http.Server[] = [];
@@ -210,4 +213,61 @@ test('Survey on: an indexer that could not be asked goes on to the next; 503 wit
   b.sureOn = new Set();
   const missing = newFilm();
   await assert.rejects(ask(missing.id), (e: unknown) => e instanceof AskAgainLater && typeof e.retryAfterS === 'number' && e.retryAfterS >= 60 && e.retryAfterS <= 120);
+});
+
+test('Survey on: waiting in a Rate-limit line stays on the current indexer instead of fanning out to later ones', async () => {
+  const [a, b] = await Promise.all([indexer('MainPaced'), indexer('MainSecond')]);
+  a.sureOn = new Set(['tmdb']); // 1st search (imdb) uses burst token & misses; 2nd search (tmdb) waits in line & finds sure
+  (a.entry as { rateLimits?: object }).rateLimits = { perMinute: 600 }; // burst=1, refill every 100 ms
+  configData.indexers = [a.entry, b.entry] as never;
+  configData.survey = true;
+
+  const f = newFilm();
+  assert.ok((await ask(f.id)).streams.length > 0);
+  assert.deepEqual(a.asked.map(r => r.kind), ['imdb', 'tmdb']);
+  assert.equal(a.mostOpen, 1);
+  assert.deepEqual(b.asked, [], 'MainSecond must stay unasked while MainPaced waits in its line');
+  forgetIndexerState('MainPaced');
+});
+
+test('Survey on: stopping early on a later indexer does not wipe Search memory for a show', async () => {
+  const showId = 'tt7654321';
+  playedFrom(
+    { show: showId, type: 'series', flow: { name: 'Main Show', year: '2020', type: 'series', otherNames: ['Alt Quokka'] } },
+    { title: 'Alt.Quokka.S02E04.1080p.WEB.H264-GRP', foundBy: ['name:tmdb:season "Alt Quokka"'] },
+  );
+  assert.equal(rememberedWay(showId)?.name, 'Alt Quokka');
+
+  const askedA: string[] = [];
+  const askedB: string[] = [];
+  const tvServer = (rec: string[], hitOnImdb: boolean) => http.createServer((req, res) => {
+    const q = new URL(req.url ?? '', 'http://x').searchParams;
+    const tag = q.get('imdbid') ? 'imdb' : `q:${q.get('q') ?? ''}`;
+    rec.push(tag);
+    const item = hitOnImdb && q.get('imdbid')
+      ? `<item><title>Main.Show.S02E05.1080p.WEB.H264-GRP</title><guid>tv-hit</guid><link>http://127.0.0.1/tv-hit.nzb</link>`
+        + `<pubDate>Mon, 01 Jan 2024 00:00:00 +0000</pubDate><newznab:attr name="size" value="2000000000"/></item>`
+      : '';
+    res.end(`<?xml version="1.0"?><rss version="2.0" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/"><channel><newznab:response offset="0" total="${item ? 1 : 0}"/>${item}</channel></rss>`);
+  });
+  const sA = tvServer(askedA, false);
+  const sB = tvServer(askedB, true);
+  servers.push(sA, sB);
+  await Promise.all([new Promise<void>(r => sA.listen(0, '127.0.0.1', r)), new Promise<void>(r => sB.listen(0, '127.0.0.1', r))]);
+  const tvCaps = { version: 2, movieSearchParams: ['q', 'imdbid'], tvSearchParams: ['q', 'imdbid', 'season', 'ep'] };
+  configData.indexers = [
+    { name: 'TvA', url: `http://127.0.0.1:${(sA.address() as { port: number }).port}/api`, apiKey: 'k', enabled: true, local: true, caps: tvCaps },
+    { name: 'TvB', url: `http://127.0.0.1:${(sB.address() as { port: number }).port}/api`, apiKey: 'k', enabled: true, local: true, caps: tvCaps },
+  ] as never;
+  configData.survey = true;
+
+  const ctx = {
+    type: 'series', imdbId: showId, title: 'Main Show', year: '2020', season: 2, episode: 5, isAnime: false,
+    remembered: { show: showId, way: rememberedWay(showId)! },
+  };
+  const found = await indexerSearch(ctx, listRuleOf(ctx));
+  assert.ok(found.length > 0);
+  assert.ok(askedA.some(t => t.includes('Alt Quokka')), 'TvA asked the remembered way');
+  assert.deepEqual(askedB, ['imdb'], 'TvB stopped on imdb before asking Search memory');
+  assert.equal(rememberedWay(showId)?.name, 'Alt Quokka', 'Search memory must survive early Survey stop');
 });
