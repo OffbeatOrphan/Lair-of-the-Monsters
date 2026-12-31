@@ -72,15 +72,25 @@ test('the limits are saved without a key or a request, and outlive a new key and
   } finally { await restored.stop(); }
 });
 
-test('settings saved with the old switch "Limit searches only" load with their numbers, and the next save of the limits drops it', { timeout: 60_000 }, async (t) => {
+test('settings saved with the old switch "Limit searches only" load with their numbers, and any next save drops it', { timeout: 60_000 }, async (t) => {
   const server = await start(t.signal, settings({ rateLimits: { perMinute: 7, maxConcurrent: 2, searchesOnly: true } }));
   try {
     const shown = async () => (await server.api('GET', '/api/indexers/table')).indexers[0].rateLimits;
     assert.deepEqual(await shown(), { perMinute: 7, maxConcurrent: 2 });
+    // Any unrelated save (not just saving that indexer's Rate limits) drops legacy searchesOnly.
+    await server.api('PUT', '/api/settings', { survey: false });
+    assert.deepEqual(server.saved().indexers[0].rateLimits, { perMinute: 7, maxConcurrent: 2 });
     // A page opened before the update still sends it.
     await server.api('POST', LIMITS, { rateLimits: { perMinute: 8, maxConcurrent: 2, searchesOnly: true } });
     assert.deepEqual([server.saved().indexers[0].rateLimits, await shown()], [{ perMinute: 8, maxConcurrent: 2 }, { perMinute: 8, maxConcurrent: 2 }]);
   } finally { await server.stop(); }
+
+  // When searchesOnly was the only key in rateLimits, saving removes rateLimits altogether.
+  const only = await start(t.signal, settings({ rateLimits: { searchesOnly: true } }));
+  try {
+    await only.api('PUT', '/api/settings', { survey: false });
+    assert.equal('rateLimits' in only.saved().indexers[0], false);
+  } finally { await only.stop(); }
 });
 
 test('a number that can\'t be used is refused in words, and nothing is saved', { timeout: 60_000 }, async (t) => {
