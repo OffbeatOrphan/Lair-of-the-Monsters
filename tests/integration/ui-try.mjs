@@ -305,6 +305,7 @@ try {
   });
 
   await check('axe is clean and nothing overflows on Poke the Beast and Install, light and dark, 1440 and 390', async () => {
+    await forgetAnswers(); // the backup's step offered no Source that plays
     for (const colorScheme of ['light', 'dark']) {
       for (const width of [1440, 390]) {
         const { ctx, page: p } = await open(width, colorScheme);

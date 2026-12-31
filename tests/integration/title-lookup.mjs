@@ -1054,11 +1054,13 @@ const scenarios = [
     // that nothing is found for. Attack on Titan S04E19 (77 + 1 counted straight through, episode 3 of "The Final Season
     // Part 2"), asked by name: in its season and counted straight through by its main name and 3 other names (8), by its
     // own cour's name (1), its season pack and the series pack from season 1 (2), then each other name again in its
-    // season with its 2 packs (9): 20 name queries, beside its ID searches.
-    name: 'an anime episode that finds nothing asks the name queries the allowance charges a title',
+    // season with its 2 packs (9): 20 name queries, beside its ID searches. The 3 other names in its season are the
+    // same searches as before, answered from the kept answers: 17 reach the indexer, none of them twice.
+    name: 'an anime episode that finds nothing asks the name queries the allowance charges a title, none of them twice',
     run: async w => {
       const seen = await searched(w, 'series', 'tt2560140:4:19');
-      assert.equal(seen.names.length, 20, `the name queries the allowance counts: ${JSON.stringify(seen.names)}`);
+      assert.equal(seen.names.length, 17, `the name queries the allowance counts, less the 3 asked before: ${JSON.stringify(seen.names)}`);
+      assert.equal(new Set(seen.names).size, 17, `none is sent twice: ${JSON.stringify(seen.names)}`);
       return seen;
     },
   },
