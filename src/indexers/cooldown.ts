@@ -11,12 +11,13 @@
  * out. The user's own daily
  * limits rest here too (`rest`): they are no refusal, and no answer ends them.
  */
+import { STREAM_LINK_TTL_SECONDS } from '../config/fixedValues.js';
 import { configData } from '../config/schema.js';
 import { formsOf } from '../utils/appLog.js';
 import type { RequestKind } from './door.js';
 import { rateLimitsOf } from './rateLimits.js';
 import { cleanIndexerWords, isSuccess, wordsOf, type IndexerReply } from './reply.js';
-import { statePart } from './state.js';
+import { memoryPart, statePart } from './state.js';
 
 /** `why`, in words, is the failure the caller gets when the request may not go. */
 export type MayAsk = { go: true } | { go: false; why: string };
@@ -178,8 +179,20 @@ const triedKey = (indexer: string, kind: RequestKind) => `${indexer}\u0000${kind
 /** Requests that wait for a turn, told when their indexer refuses. */
 const waiting = new Map<string, Set<() => void>>();
 
-/** The keys an indexer had before, since the start, and when the last was changed: a list made then holds links with it. */
-const oldKeys = new Map<string, { keys: Set<string>; at: number }>();
+/** The keys an indexer had before, while any list or link made with them can still be used, and when the last changed. */
+const OLD_KEY_TTL_MS = STREAM_LINK_TTL_SECONDS * SECOND;
+const oldKeys = memoryPart<{ keys: Map<string, number>; at: number }>('oldKeys');
+
+function liveOldKeys(indexer: string, now: number): { keys: Map<string, number>; at: number } | undefined {
+  const old = oldKeys.get(indexer);
+  if (!old) return undefined;
+  for (const [key, changedAt] of old.keys) if (now - changedAt > OLD_KEY_TTL_MS) old.keys.delete(key);
+  if (old.keys.size === 0 && now - old.at > OLD_KEY_TTL_MS) {
+    oldKeys.delete(indexer);
+    return undefined;
+  }
+  return old;
+}
 
 const cooldownMinutes = (indexer: string) => rateLimitsOf(configData.indexers.find(i => i.name === indexer)?.rateLimits).cooldownMinutes;
 
@@ -204,13 +217,14 @@ function rebased(indexer: string, now: number): Entry | undefined {
 }
 
 function refusedKey(indexer: string, reply: IndexerReply, sentAt: number, url: string | undefined, params: Record<string, unknown> | undefined): void {
-  const old = oldKeys.get(indexer);
-  if (old && (sentAt <= old.at || (url && [...old.keys].some(key => formsOf(key).some(form => url.includes(form)))))) return;
+  const now = Date.now();
+  const old = liveOldKeys(indexer, now);
+  if (old && ((sentAt <= old.at && now - old.at <= OLD_KEY_TTL_MS) || (url && [...old.keys.keys()].some(key => formsOf(key).some(form => url.includes(form)))))) return;
   const entry = state.get(indexer) ?? {};
   if (entry.keyRefused) return;
   console.warn(`🔑 ${indexer} refused the API key: not asked until a new key is saved or Retry is clicked`);
   const said = cleanIndexerWords(reply.error?.description ?? '', { url, params, maxChars: KEY_WORDS_MAX });
-  keep(indexer, { ...entry, keyRefused: Date.now(), keyWords: said || undefined });
+  keep(indexer, { ...entry, keyRefused: now, keyWords: said || undefined });
 }
 
 function refused(indexer: string, kind: RequestKind, said: Extract<Said, { what: 'rest' }>, sentAt: number): void {
@@ -331,11 +345,12 @@ export const cooldown = {
 
   /** Another key was saved. Refusals of the old one, also by a link in an older list, say nothing of the new one. */
   keyChanged(indexer: string, oldKey: string): void {
-    const now = configData.indexers.find(i => i.name === indexer)?.apiKey;
-    const keys = new Set(oldKeys.get(indexer)?.keys).add(oldKey);
-    if (now) keys.delete(now);
-    keys.delete('');
-    oldKeys.set(indexer, { keys, at: Date.now() });
+    const now = Date.now();
+    const current = configData.indexers.find(i => i.name === indexer)?.apiKey;
+    const keys = new Map(liveOldKeys(indexer, now)?.keys);
+    if (oldKey) keys.set(oldKey, now);
+    if (current) keys.delete(current);
+    oldKeys.set(indexer, { keys, at: now });
     const entry = state.get(indexer);
     if (entry?.keyRefused) keep(indexer, { ...entry, keyRefused: undefined, keyWords: undefined });
   },

@@ -6,9 +6,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import { grabNzb } from '../../src/backends/nzbGrab.ts';
-import { configData, updateIndexer } from '../../src/config/index.ts';
+import { addIndexer, configData, deleteIndexer, updateIndexer } from '../../src/config/index.ts';
+import { STREAM_LINK_TTL_SECONDS } from '../../src/config/fixedValues.ts';
 import { cooldown } from '../../src/indexers/cooldown.ts';
 import { fetchThroughDoor } from '../../src/indexers/door.ts';
+import { removeIndexer, restoreIndexer } from '../../src/indexers/indexerTable.ts';
 import { line } from '../../src/indexers/line.ts';
 import { forgetIndexerState, indexerStateFile, rereadIndexerState } from '../../src/indexers/state.ts';
 import { fetchIndexerCaps } from '../../src/parsers/newznabClient.ts';
@@ -230,6 +232,39 @@ test('a refusal of the old key, by a request on its way or a link in an older li
   assert.equal(cooldown.standing('Rests').is, 'open');
   await quietly(() => ask.grab(`${base}/getnzb/9?apikey=third-key-456`));
   assert.equal(cooldown.standing('Rests').is, 'key refused');
+});
+
+test('old keys follow a rename, survive Remove + Undo, drop on removal without Undo, and expire after link lifetime', async () => {
+  refuses = { grab: { status: 401 } };
+  // Rename keeps old keys under the new name.
+  updateIndexer('Rests', { apiKey: 'renamed-new-key' });
+  updateIndexer('Rests', { name: 'Renamed' });
+  pass(SECOND);
+  await quietly(() => grabNzb(`${base}/getnzb/r1?apikey=${KEY}`, 'Q', undefined, '', 'Renamed').catch(() => {}));
+  assert.equal(cooldown.standing('Renamed').is, 'open', 'old key refusal still ignored after rename');
+  await quietly(() => grabNzb(`${base}/getnzb/r2?apikey=renamed-new-key`, 'Q', undefined, '', 'Renamed').catch(() => {}));
+  assert.equal(cooldown.standing('Renamed').is, 'key refused');
+
+  // Remove + Undo keeps old keys.
+  updateIndexer('Renamed', { name: 'Rests', apiKey: 'undo-new-key' });
+  const { undo } = removeIndexer('Rests');
+  assert.equal(restoreIndexer(undo!).ok, true);
+  pass(SECOND);
+  await quietly(() => ask.grab(`${base}/getnzb/u1?apikey=renamed-new-key`));
+  assert.equal(cooldown.standing('Rests').is, 'open', 'old key refusal still ignored after Undo');
+
+  // Removal without Undo drops old keys.
+  deleteIndexer('Rests');
+  addIndexer({ name: 'Rests', url: `${base}/api`, apiKey: 'fresh-new-key', local: true });
+  pass(SECOND);
+  await quietly(() => ask.grab(`${base}/getnzb/d1?apikey=renamed-new-key`));
+  assert.equal(cooldown.standing('Rests').is, 'key refused', 'old key was dropped on removal without Undo');
+
+  // Expiry once no list or link made with the old key can still be used.
+  updateIndexer('Rests', { apiKey: 'final-key-999' });
+  pass(STREAM_LINK_TTL_SECONDS * SECOND + SECOND);
+  await quietly(() => ask.grab(`${base}/getnzb/e1?apikey=fresh-new-key`));
+  assert.equal(cooldown.standing('Rests').is, 'key refused', 'expired old key is no longer kept');
 });
 
 test('why it refused the key is kept in its own words, over a restart, without the key they repeat', async () => {
