@@ -337,22 +337,28 @@ try {
       await field('Searches per day').fill('');
     }
     // The dialog scrolls to the refused number: what it says, the refusal and the button are all in sight with it.
+    const inSight = async (what, seen) => assert.deepEqual(await seen.evaluate((e) => {
+      const { left, top, bottom } = e.getBoundingClientRect();
+      return [top + 1, bottom - 1].flatMap((y) => {
+        const at = document.elementFromPoint(left + 4, y);
+        return at && (e.contains(at) || at.contains(e)) ? [] : [`${Math.round(y)} of ${Math.round(top)} to ${Math.round(bottom)}: ${at?.outerHTML.slice(0, 80)}`];
+      });
+    }), [], what);
     for (const label of ['Burst', 'Requests per minute', 'Downloads before a press']) {
       const before = await field(label).inputValue();
       await field(label).fill('2.5');
       await save();
-      for (const seen of [field(label), limitsForm().getByText('Type a whole number of'), limitsForm().getByText('Not saved: see the number marked above.'), limitsForm().getByRole('button', { name: 'Save rate limits' })]) {
-        const hiddenBy = await seen.evaluate((e) => {
-          const { left, top, bottom } = e.getBoundingClientRect();
-          return [top + 1, bottom - 1].flatMap((y) => {
-            const at = document.elementFromPoint(left + 4, y);
-            return at && (e.contains(at) || at.contains(e)) ? [] : [`${Math.round(y)} of ${Math.round(top)} to ${Math.round(bottom)}: ${at?.outerHTML.slice(0, 80)}`];
-          });
-        });
-        assert.deepEqual(hiddenBy, [], `${label}: ${await seen.textContent()}`);
-      }
+      await inSight(label, field(label));
+      for (const said of ['Type a whole number of', 'Not saved: see the number marked above.']) await inSight(`${label}: ${said}`, limitsForm().getByText(said));
+      await inSight(`${label}: the button`, limitsForm().getByRole('button', { name: 'Save rate limits' }));
       await field(label).fill(before);
     }
+    await field('Burst').focus();
+    for (let i = 1; i <= 7; i++) {
+      await page.keyboard.press('Tab');
+      await inSight(`Tab ${i}`, page.locator(':focus'));
+    }
+    assert.equal(await field('Downloads before a press').evaluate((e) => e === document.activeElement), true, 'the last field');
     assert.equal(savedIndexer('Limits indexer').rateLimits, undefined, 'nothing was saved');
   });
 

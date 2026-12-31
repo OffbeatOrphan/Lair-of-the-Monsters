@@ -74,7 +74,7 @@ function NumberRow({ id, name, value, onChange, error }: { id: string; name: Rat
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-hint ${id}-error` : `${id}-hint`}
         className={cn(
-          'h-9 w-full min-w-0 scroll-mt-4 scroll-mb-28 rounded-sm border border-border-strong bg-surface px-3 text-[14px] text-text placeholder:text-text-muted',
+          'h-9 w-full min-w-0 rounded-sm border border-border-strong bg-surface px-3 text-[14px] text-text placeholder:text-text-muted',
           error && 'border-danger',
         )}
       />
@@ -86,6 +86,9 @@ function NumberRow({ id, name, value, onChange, error }: { id: string; name: Rat
     </div>
   );
 }
+
+/** Scrolls the field clear of the bar the form ends in: a browser takes one behind it for visible. */
+const reveal = (field: Element) => field.scrollIntoView({ block: 'nearest' });
 
 /** `startOpen`: the search box asked for this section. `triggerRef` is its heading, for the dialog to focus then. */
 export function RateLimitsSection({ ix, startOpen, triggerRef, onSaved }: {
@@ -115,7 +118,10 @@ export function RateLimitsSection({ ix, startOpen, triggerRef, onSaved }: {
     const first = RATE_LIMITS.find((k) => refused[k]);
     if (first) {
       setResult({ phase: 'done', ok: false, text: 'Not saved: see the number marked above.' });
-      return form.current?.querySelector<HTMLInputElement>(`[name="${first}"]`)?.focus();
+      const field = form.current?.querySelector<HTMLInputElement>(`[name="${first}"]`);
+      field?.focus({ preventScroll: true });
+      if (field) reveal(field);
+      return;
     }
     setResult({ phase: 'busy' });
     const r = await saveRateLimits(ix.name, limits);
@@ -140,8 +146,9 @@ export function RateLimitsSection({ ix, startOpen, triggerRef, onSaved }: {
         <ChevronRight aria-hidden size={18} className="shrink-0 transition-transform duration-200 ease-out group-data-[panel-open]:rotate-90" />
       </Collapsible.Trigger>
       <Collapsible.Panel className="border-t border-border px-6 pt-4">
-        {/* The bar it ends in stays in sight while the dialog scrolls; a refused field stops above it (scroll-mb). */}
-        <form ref={form} noValidate aria-label="Rate limits" className="flex flex-col gap-4 [&>:last-child]:sticky [&>:last-child]:bottom-0 [&>:last-child]:z-10 [&>:last-child]:-mx-6 [&>:last-child]:mb-0 [&>:last-child]:px-6" onSubmit={submit}>
+        {/* The bar it ends in stays in sight while the dialog scrolls; a field that is refused or reached with Tab stops
+            above it, with room for what is said of it (scroll-mb). */}
+        <form ref={form} noValidate aria-label="Rate limits" onKeyUp={(e) => e.key === 'Tab' && reveal(e.target as Element)} className="[&_:is(input,[role=switch])]:scroll-mt-4 [&_:is(input,[role=switch])]:scroll-mb-36 flex flex-col gap-4 [&>:last-child]:sticky [&>:last-child]:bottom-0 [&>:last-child]:z-10 [&>:last-child]:-mx-6 [&>:last-child]:mb-0 [&>:last-child]:px-6" onSubmit={submit}>
           <p className="m-0 text-[13px] text-text-muted">Fill in what you know of this indexer’s own limits. Saving needs no key.</p>
           {RATE_LIMITS.map((k) => (
             <div key={k} className="contents">
