@@ -118,7 +118,8 @@ function whatItSays(reply: IndexerReply): Said {
   const busy = status === 429 || status === 503, noEntry = status === 401 || status === 403;
   if (!error && !busy && !noEntry) return { what: 'other' };
   const words = wordsOf(reply);
-  const daily = error?.code === '500' || error?.code === '501' || DAILY.test(words) || allUsed(words) || /\brequest limit reached\b/i.test(words);
+  const keyCode = error?.code === '100' || error?.code === '101';
+  const daily = !keyCode && (error?.code === '500' || error?.code === '501' || DAILY.test(words) || allUsed(words) || /\brequest limit reached\b/i.test(words));
   const ms = busy || error ? timeNamed(reply, words) : undefined;
   // "Request limit reached, retry in 30 minutes" can be a minute's limit: only a day's or the downloads' own leaves the other kind going.
   if (ms) return { what: 'rest', cause: 'asked', ms, kindOnly: error?.code === '501' || DAILY.test(words) || allUsed(words) };
@@ -127,7 +128,7 @@ function whatItSays(reply: IndexerReply): Said {
   }
   if (daily) return { what: 'rest', cause: 'daily', kindOnly: true };
   if (busy) return { what: 'rest', cause: 'busy', kindOnly: false };
-  if (noEntry || error?.code === '100' || error?.code === '101') return { what: 'key' };
+  if (noEntry || keyCode) return { what: 'key' };
   return { what: 'other' };
 }
 

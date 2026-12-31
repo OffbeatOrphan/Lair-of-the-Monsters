@@ -521,6 +521,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
         console.log(`⏩ Late answer for ${type} ${imdbId}: ${late.indexer.length} indexer Release(s), the list had ${answer.indexer.length}`);
         return late.indexer;
       }).catch(err => {
+        cache.del(cacheKey); // what was saved of it misses an answer
         console.error('❌ Late indexer answer failed:', err);
         return undefined;
       }).finally(() => { if (pendingLate.get(cacheKey) === pending) pendingLate.delete(cacheKey); });

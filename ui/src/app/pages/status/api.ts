@@ -41,7 +41,7 @@ export interface StatusData {
     checkedAt: string;
     reactor: Connection;
     provider: Connection;
-    indexers: Connection & { list: { name: string; tone: 'ok' | 'danger'; message: string }[]; off: number };
+    indexers: Connection & { list: { name: string; tone: 'ok' | 'warn' | 'danger'; message: string }[]; off: number };
     lookups: Connection & { tmdb: Tone; tvdb: Tone };
   };
   plays: PlayRecord[];
