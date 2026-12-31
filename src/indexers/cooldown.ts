@@ -327,10 +327,13 @@ export const cooldown = {
     return () => { told.delete(tell); if (told.size === 0 && waiting.get(indexer) === told) waiting.delete(indexer); };
   },
 
-  /** The user's own daily limit is reached: that kind rests until `until` (ms). Calling it again replaces it. */
+  /** The user's own daily limit is reached: that kind rests until `until` (ms). Calling it again replaces it, and
+   *  changes nothing when it says the same. */
   rest(indexer: string, { kind, since, until, why }: { kind: RestKind } & OwnRest): void {
     const now = Date.now();
     const entry = rebased(indexer, now) ?? {};
+    const its = entry.own?.[kind];
+    if (its && its.until === until && its.why === why) return;
     keep(indexer, { ...entry, own: { ...entry.own, [kind]: clampSpan({ since: since ?? now, until, why }, now, LONGEST_MS) } });
   },
 
