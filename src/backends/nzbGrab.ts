@@ -83,6 +83,7 @@ export async function grabNzb(
   let nzbContent = await getCachedNzbContent(nzbUrl);
   let freshlyDownloaded = false;
   let downloadMs: number | undefined; // the indexer's download time, kept with the grab (the fastest indexer)
+  let finalUrl: string | undefined;
   if (nzbContent) {
     console.log(`${logPrefix}  \u{1F4BE} Using the kept NZB (${nzbContent.length} bytes)`);
   } else {
@@ -112,6 +113,7 @@ export async function grabNzb(
         local: await namedIndexerIsLocal(indexerName),
       });
       began = true;
+      finalUrl = nzbResponse.url;
       if (nzbResponse.ok) body = await nzbResponse.text();
       else status = { code: nzbResponse.status, text: `${nzbResponse.status} ${nzbResponse.statusText}`.trim() };
     } catch (err) {
@@ -150,7 +152,7 @@ export async function grabNzb(
     // privileges, 5xx request or download limit, ...) is the indexer refusing us, the Source kept.
     const errorTag = parseNewznabErrorTag(nzbContent);
     if (errorTag) {
-      const errorMsg = cleanIndexerWords(errorTag.description ?? '', { url: nzbUrl, names: [title], maxChars: 200 }) || 'Unknown indexer error';
+      const errorMsg = cleanIndexerWords(errorTag.description ?? '', { url: nzbUrl, finalUrl, names: [title], maxChars: 200 }) || 'Unknown indexer error';
       const code = errorTag.code;
       if (code === '300') throw new LinkGoneError(`Indexer says the NZB is gone (code 300): ${errorMsg}`);
       throw new Error(`Indexer ${indexerForLog} refused the grab: ${errorMsg} (code ${code ?? 'none'}; indexer unavailable, Source kept)`);

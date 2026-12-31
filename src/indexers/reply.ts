@@ -65,24 +65,25 @@ function nameFormsOf(value: string): string[] {
 /** The request's own secrets out of `text`, and its names as the log may show them. */
 function withoutWhatWasSent(
   text: string,
-  url: string,
+  urls: string[],
   params: Record<string, unknown>,
   names: string[],
   mask: string,
   cleanBraced: (s: string) => string,
 ): string {
-  const noFrag = url.split('#', 1)[0];
-  // Some indexers begin the query with `&`.
-  const at = noFrag.search(/[?&]/);
-  const address = at < 0 ? noFrag : noFrag.slice(0, at);
-  const query = at < 0 ? '' : noFrag.slice(at + 1);
-  const sent = [
-    ...new URLSearchParams(query),
-    ...rawQueryPairs(query),
-    ...Object.entries(params).map(([k, v]) => [k, String(v)]),
-  ];
-  const login = urlSecrets(address);
-  const secrets = [...login.secrets, ...login.usernames, ...pathKeysOf(address)];
+  const sent: [string, string][] = Object.entries(params).map(([k, v]) => [k, String(v)]);
+  const secrets: string[] = [];
+  for (const url of new Set(urls)) {
+    if (!url) continue;
+    const noFrag = url.split('#', 1)[0];
+    // Some indexers begin the query with `&`.
+    const at = noFrag.search(/[?&]/);
+    const address = at < 0 ? noFrag : noFrag.slice(0, at);
+    const query = at < 0 ? '' : noFrag.slice(at + 1);
+    sent.push(...new URLSearchParams(query), ...rawQueryPairs(query));
+    const login = urlSecrets(address);
+    secrets.push(...login.secrets, ...login.usernames, ...pathKeysOf(address));
+  }
   let out = text;
   const hideName = (value: string) => {
     const shown = named(value);
@@ -114,12 +115,13 @@ function stripEmbeddedUrls(text: string, mask: string): string {
 /** Cleans indexer-supplied words for display, storage or error messages: decoded, single-line, scrubbed and bounded. */
 export function cleanIndexerWords(
   raw: string,
-  opts: { url?: string; params?: Record<string, unknown>; names?: string[]; maxChars: number; mask?: string; unescape?: boolean },
+  opts: { url?: string; finalUrl?: string; params?: Record<string, unknown>; names?: string[]; maxChars: number; mask?: string; unescape?: boolean },
 ): string {
   const mask = opts.mask ?? '•••';
   const unescaped = opts.unescape === false ? raw : unescapeXml(raw);
   const noBraced = stripBracedPasswords(unescaped);
-  const noSent = withoutWhatWasSent(noBraced, opts.url ?? '', opts.params ?? {}, opts.names ?? [], mask, stripBracedPasswords);
+  const urls = [opts.url ?? '', ...(opts.finalUrl ? [opts.finalUrl] : [])];
+  const noSent = withoutWhatWasSent(noBraced, urls, opts.params ?? {}, opts.names ?? [], mask, stripBracedPasswords);
   const noUrls = stripEmbeddedUrls(noSent, mask);
   const oneLine = noUrls.replace(/[\s\p{Cc}]+/gu, ' ').trim();
   return withoutSavedSecrets(oneLine, opts.maxChars, mask);
@@ -145,15 +147,16 @@ export function wordsOf(reply: IndexerReply): string {
 }
 
 /** Logs an answer that is no success; a success leaves nothing. `indexer`: its name, none when it is not saved yet. */
-export function logRefusal(reply: IndexerReply, asked: { indexer?: string; kind: string; url: string; params?: Record<string, unknown>; names?: string[] }): void {
+export function logRefusal(reply: IndexerReply, asked: { indexer?: string; kind: string; url: string; finalUrl?: string; params?: Record<string, unknown>; names?: string[] }): void {
   if (isSuccess(reply.status) && !reply.error) return;
   const names = asked.names ?? [];
   for (const name of names) named(name);
+  const urls = [asked.url, ...(asked.finalUrl ? [asked.finalUrl] : [])];
   // Clean everything before cutting so no secret, password or title is split across the cut edge.
   const clean = (text: string, most: number) => {
     const unescaped = unescapeXml(text);
     const noBraced = withoutBracedPasswords(unescaped);
-    const noSent = withoutWhatWasSent(noBraced, asked.url, asked.params ?? {}, names, HIDDEN, withoutBracedPasswords);
+    const noSent = withoutWhatWasSent(noBraced, urls, asked.params ?? {}, names, HIDDEN, withoutBracedPasswords);
     const noSaved = withoutSavedSecrets(noSent, undefined, HIDDEN);
     const oneLine = noSaved.replace(/[\s\p{Cc}]+/gu, ' ').trim();
     return cleanLog(oneLine).replace(/[\s\p{Cc}]+/gu, ' ').trim().slice(0, most);

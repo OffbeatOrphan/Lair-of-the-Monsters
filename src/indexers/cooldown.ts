@@ -222,14 +222,14 @@ function rebased(indexer: string, now: number): Entry | undefined {
   return next;
 }
 
-function refusedKey(indexer: string, reply: IndexerReply, sentAt: number, url: string | undefined, params: Record<string, unknown> | undefined): void {
+function refusedKey(indexer: string, reply: IndexerReply, sentAt: number, url: string | undefined, params: Record<string, unknown> | undefined, finalUrl?: string): void {
   const now = Date.now();
   const old = liveOldKeys(indexer, now);
   if (old && ((sentAt <= old.at && now - old.at <= OLD_KEY_TTL_MS) || (url && [...old.keys.keys()].some(key => formsOf(key).some(form => url.includes(form)))))) return;
   const entry = state.get(indexer) ?? {};
   if (entry.keyRefused) return;
   console.warn(`🔑 ${indexer} refused the API key: not asked until a new key is saved or Retry is clicked`);
-  const said = cleanIndexerWords(reply.error?.description ?? '', { url, params, maxChars: KEY_WORDS_MAX });
+  const said = cleanIndexerWords(reply.error?.description ?? '', { url, finalUrl, params, maxChars: KEY_WORDS_MAX });
   keep(indexer, { ...entry, keyRefused: now, keyWords: said || undefined });
 }
 
@@ -306,12 +306,12 @@ export const cooldown = {
   },
 
   /** Every answer, good ones too. `sentAt`: when its request was sent (ms), as several can be under way at a refusal. */
-  answered(indexer: string, kind: RequestKind, reply: IndexerReply, sentAt: number, url?: string, params?: Record<string, unknown>): void {
+  answered(indexer: string, kind: RequestKind, reply: IndexerReply, sentAt: number, url?: string, params?: Record<string, unknown>, finalUrl?: string): void {
     const said = whatItSays(reply);
     if (said.what === 'good') {
       if (kind === 'test') cooldown.passedTest(indexer);
       else if (kind !== 'caps') answeredWell(indexer, kind, sentAt);
-    } else if (said.what === 'key') refusedKey(indexer, reply, sentAt, url, params);
+    } else if (said.what === 'key') refusedKey(indexer, reply, sentAt, url, params, finalUrl);
     else if (said.what === 'rest') refused(indexer, kind, said, sentAt);
     if (said.what === 'key' || said.what === 'rest') for (const tell of [...waiting.get(indexer) ?? []]) tell();
   },

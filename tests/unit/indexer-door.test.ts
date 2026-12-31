@@ -32,18 +32,20 @@ const sourceFiles = (dir: string): string[] => fs.readdirSync(dir, { withFileTyp
 const NZB = '<?xml version="1.0"?><nzb><file subject="x"><segments><segment bytes="1" number="1">a@b</segment></segments></file></nzb>';
 const RSS = '<?xml version="1.0"?><rss><channel><item><title>An &lt;error code="1"/&gt; <![CDATA[<error code="2" description="no"/>]]></title></item></channel></rss>';
 const KEY = 'unsaved-key-123';
-type Answer = { status?: number; headers?: Record<string, string>; body?: string; never?: boolean; trickle?: { everyMs: number; forMs: number; endBody: string }; hold?: () => void };
+type Answer = { status?: number; headers?: Record<string, string>; body?: string; never?: boolean; trickle?: { everyMs: number; forMs: number; endBody: string }; hold?: () => void; route?: (url: string) => Answer };
 let answer: Answer = {};
 let asked: string[] = [];
 let sawClosed = () => {};
 let releaseHeld: (() => void)[] = [];
 const indexer = http.createServer((req, res) => {
-  asked.push(req.url ?? '');
+  const reqUrl = req.url ?? '';
+  asked.push(reqUrl);
   res.once('close', () => sawClosed());
+  const current = answer.route ? answer.route(reqUrl) : answer;
   const reply = () => {
-    res.writeHead(answer.status ?? 200, answer.headers);
-    if (answer.trickle) {
-      const { everyMs, forMs, endBody } = answer.trickle;
+    res.writeHead(current.status ?? 200, current.headers);
+    if (current.trickle) {
+      const { everyMs, forMs, endBody } = current.trickle;
       const started = Date.now();
       res.write(' ');
       const iv = setInterval(() => {
@@ -52,10 +54,10 @@ const indexer = http.createServer((req, res) => {
         res.write(' ');
       }, everyMs);
       res.once('close', () => clearInterval(iv));
-    } else if (answer.never) res.write(answer.body ?? ' ');
-    else res.end(answer.body);
+    } else if (current.never) res.write(current.body ?? ' ');
+    else res.end(current.body);
   };
-  if (answer.hold) { releaseHeld.push(reply); answer.hold(); } else reply();
+  if (current.hold) { releaseHeld.push(reply); current.hold(); } else reply();
 });
 let base = '';
 before(async () => {
@@ -418,4 +420,61 @@ test('Newznab error replies scrub request queries, short titles, bare IDs and un
   });
   assert.ok(capsErr, 'caps should reject');
   assert.doesNotMatch(capsErr!.message, /UnsavedCapsApiKey|UnsavedCapsUrlSecret/);
+});
+
+test('redirected refusal words scrub final URL query tokens and long path keys', async () => {
+  const redirectTarget = '/dl/RedirectPathKey12345678?sig=RedirectToken987654';
+  answer = {
+    route: (reqUrl) => reqUrl.startsWith('/start')
+      ? { status: 302, headers: { Location: redirectTarget } }
+      : { status: 403, body: '<error code="100" description="Denied RedirectToken987654 at RedirectPathKey12345678"/>' },
+  };
+  const [grabLine] = await refusalLines(() =>
+    grabNzb(`${base}/start?id=1`, 'Film', { indexerName: 'Door' }).catch(() => {}));
+  assert.ok(grabLine, 'expected a refusal log line');
+  assert.doesNotMatch(grabLine, /RedirectToken987654|RedirectPathKey12345678/);
+  const grabStanding = cooldown.standing('Door');
+  assert.equal(grabStanding.is, 'key refused');
+  assert.doesNotMatch(grabStanding.words ?? '', /RedirectToken987654|RedirectPathKey12345678/);
+
+  forgetIndexerState('Door');
+  answer = {
+    route: (reqUrl) => reqUrl.startsWith('/start')
+      ? { status: 302, headers: { Location: redirectTarget } }
+      : { status: 200, body: '<error code="100" description="Denied RedirectToken987654 at RedirectPathKey12345678"/>' },
+  };
+  let grabErr: Error | undefined;
+  await captureLogs(async () => {
+    await grabNzb(`${base}/start?id=2`, 'Film', { indexerName: 'Door' }).catch(e => { grabErr = e; });
+  });
+  assert.ok(grabErr, 'grab should reject on HTTP 200 Newznab error');
+  assert.doesNotMatch(grabErr!.message, /RedirectToken987654|RedirectPathKey12345678/);
+
+  forgetIndexerState('Door');
+  const searchTarget = '/dl/SearchPathKey12345678?sig=SearchToken987654';
+  answer = {
+    route: (reqUrl) => reqUrl.startsWith('/api')
+      ? { status: 302, headers: { Location: searchTarget } }
+      : { status: 403, body: '<error code="100" description="Denied SearchToken987654 at SearchPathKey12345678"/>' },
+  };
+  const [searchLine] = await refusalLines(() => searcher().search('Redirected Search'));
+  assert.ok(searchLine, 'expected a refusal log line for redirected search');
+  assert.doesNotMatch(searchLine, /SearchToken987654|SearchPathKey12345678/);
+  const searchStanding = cooldown.standing('Door');
+  assert.equal(searchStanding.is, 'key refused');
+  assert.doesNotMatch(searchStanding.words ?? '', /SearchToken987654|SearchPathKey12345678/);
+
+  forgetIndexerState('Door');
+  const testTarget = '/dl/TestPathKey12345678?sig=TestToken987654';
+  answer = {
+    route: (reqUrl) => reqUrl.startsWith('/api')
+      ? { status: 302, headers: { Location: testTarget } }
+      : { status: 200, body: '<error code="100" description="Denied TestToken987654 at TestPathKey12345678"/>' },
+  };
+  let tested: Awaited<ReturnType<typeof runTestSearch>> | undefined;
+  await captureLogs(async () => {
+    tested = await runTestSearch(fetchThroughDoor, `${base}/api`, KEY, 'ua', { local: true });
+  });
+  assert.equal(tested?.ok, false);
+  assert.doesNotMatch(tested?.message ?? '', /TestToken987654|TestPathKey12345678/);
 });

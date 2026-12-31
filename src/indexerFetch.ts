@@ -37,6 +37,8 @@ export type IndexerAnswer = {
   ok: boolean;
   status: number;
   statusText: string;
+  /** The final URL reached after any redirects. */
+  url: string;
   text: () => Promise<string>;
   json: () => Promise<any>;
   headers: Map<string, string>;
@@ -128,7 +130,7 @@ export async function fetchFromIndexer(url: string, options: IndexerFetchOptions
     if (REDIRECT_STATUSES.has(res.status) && location) {
       res.data.destroy();
       if (redirects >= MAX_REDIRECTS) {
-        return { ok, status: res.status, statusText: res.statusText, text: async () => '', json: async () => ({}), headers: headersMap, start: async () => '', discard: () => {} };
+        return { ok, status: res.status, statusText: res.statusText, url: current.href, text: async () => '', json: async () => ({}), headers: headersMap, start: async () => '', discard: () => {} };
       }
       current = requireWebAddress(new URL(location, current).toString());
       console.log(`  ↪️  Redirect ${res.status} → ${current.origin}`);
@@ -140,7 +142,7 @@ export async function fetchFromIndexer(url: string, options: IndexerFetchOptions
     let body: Promise<string> | undefined;
     const read = () => (body ??= readTextUpTo(res.data, headersMap, packed, maxBytes, signal));
     return {
-      ok, status: res.status, statusText: res.statusText, headers: headersMap,
+      ok, status: res.status, statusText: res.statusText, url: current.href, headers: headersMap,
       text: read,
       json: async () => JSON.parse(await read()),
       start: (bytes, ms) => (body ??= readStart(res.data, bytes, ms)),

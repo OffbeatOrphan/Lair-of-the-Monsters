@@ -103,11 +103,14 @@ async function enter(asked: DoorRequest): Promise<{ sentAt: number; leave: () =>
   }
 }
 
-function heard(asked: DoorRequest & { names?: string[] }, sentAt: number, url: string, params: Record<string, unknown> | undefined, status: number, headers: Map<string, string>, body: string): void {
+function heard(asked: DoorRequest & { names?: string[] }, sentAt: number, url: string, params: Record<string, unknown> | undefined, status: number, headers: Map<string, string>, body: string, finalUrl?: string): void {
   const reply = replyOf(status, headers, body);
-  logRefusal(reply, { indexer: asked.indexer, kind: asked.kind, names: asked.names, url, params });
-  if (asked.indexer !== undefined && !asked.notAsSaved) cooldown.answered(asked.indexer, asked.kind, reply, sentAt, url, params);
+  logRefusal(reply, { indexer: asked.indexer, kind: asked.kind, names: asked.names, url, finalUrl, params });
+  if (asked.indexer !== undefined && !asked.notAsSaved) cooldown.answered(asked.indexer, asked.kind, reply, sentAt, url, params, finalUrl);
 }
+
+const finalUrlOf = (res: { request?: { res?: { responseUrl?: unknown } } } | undefined): string | undefined =>
+  typeof res?.request?.res?.responseUrl === 'string' ? res.request.res.responseUrl : undefined;
 
 /** A signal that aborts with the stop, and with a TimeoutError after `ms`, counted from now. */
 function cutAfter(ms: number | undefined, stop: AbortSignal | undefined) {
@@ -140,12 +143,12 @@ export async function askThroughDoor(url: string, asked: DoorRequest & { params:
       transformResponse: (body: unknown) => body, // as it was sent: axios would make an object of JSON
       ...indexerAxiosOptions(url, local),
     });
-    heard(asked, sentAt, url, params, response.status, headerMap(response.headers), response.data);
+    heard(asked, sentAt, url, params, response.status, headerMap(response.headers), response.data, finalUrlOf(response));
     return response.data;
   } catch (err) {
     if (cut.signal.aborted) throw cut.signal.reason;
     const refused = axios.isAxiosError(err) ? err.response : undefined;
-    if (refused) heard(asked, sentAt, url, params, refused.status, headerMap(refused.headers), typeof refused.data === 'string' ? refused.data : '');
+    if (refused) heard(asked, sentAt, url, params, refused.status, headerMap(refused.headers), typeof refused.data === 'string' ? refused.data : '', finalUrlOf(refused));
     throw err;
   } finally {
     cut.end();
@@ -167,6 +170,8 @@ export interface DoorAnswer {
   ok: boolean;
   status: number;
   statusText: string;
+  /** The final URL reached after any redirects. */
+  url?: string;
   /** The whole body of a good answer, still within the time limit; of any other, its start. */
   text: () => Promise<string>;
 }
@@ -186,15 +191,15 @@ export async function fetchThroughDoor(url: string, asked: DoorFetchOptions): Pr
   try {
     cut.signal.throwIfAborted();
     const answer = await fetchFromIndexer(url, { headers, maxBytes, local, firstHopLocal, signal: cut.signal });
-    const { ok, status, statusText } = answer;
-    const hear = (body: string) => heard(asked, sentAt, url, undefined, status, answer.headers, body);
+    const { ok, status, statusText, url: finalUrl } = answer;
+    const hear = (body: string) => heard(asked, sentAt, url, undefined, status, answer.headers, body, finalUrl);
     if (!ok) {
       const start = await answer.start(Math.min(REPLY_START, maxBytes), REFUSAL_WORDS_MS);
       try { hear(start); } finally { end(); }
-      return { ok, status, statusText, text: async () => start };
+      return { ok, status, statusText, url: finalUrl, text: async () => start };
     }
     return {
-      ok, status, statusText,
+      ok, status, statusText, url: finalUrl,
       text: async () => {
         try {
           const body = await answer.text();
