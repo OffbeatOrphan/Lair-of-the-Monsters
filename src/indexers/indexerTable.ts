@@ -16,6 +16,7 @@ import { config, getIndexers, addIndexer, deleteIndexer, reorderIndexers, update
 import { CHECK_TTL_MS, checkIndexer, checkLookups, heldBackState, noteIndexerChanged, type IndexerState, type Tone } from '../status/connections.js';
 import { idWaysOf, type SearchWay } from '../addon/kaijuSearch.js';
 import { shownAddress } from '../config/savedSecrets.js';
+import { backupPlace } from './backupLevel.js';
 import { cooldown, type RestKind, type Standing } from './cooldown.js';
 import { RATE_LIMITS, RATE_LIMIT_NAMES, SEARCHES_ONLY_NAME, checkRateLimits, rateLimitsOf } from './rateLimits.js';
 import { entriesOf, putBackEntries, type IndexerEntries } from './state.js';
@@ -31,8 +32,8 @@ export interface IndexerRow {
   enabled: boolean;
   /** "Asked by IMDb, TVDB, and by name". */
   askedBy: string;
-  /** A backup indexer: asked for a title only when the others found no sure Source. */
-  backup: boolean;
+  /** Its place among the backups (`backupPlace`): 0 is Main; Backup 1 and up are asked only when those before found no sure Source. */
+  backupPlace: number;
   /** Its Rate limits; one that is absent is not set. */
   rateLimits: RateLimits;
   /** ok: answering; warn: resting; danger: failing (message says why); off: switched off. */
@@ -118,7 +119,7 @@ export async function getIndexerTable({ fresh = false, withLookups = true } = {}
   const all = getIndexers();
   const looked = withLookups ? lookupsState(fresh) : Promise.resolve({ tmdb: 'off' as Tone, tvdb: 'off' as Tone });
   const rows = await Promise.all(all.map(async (ix): Promise<IndexerRow> => {
-    const base = { name: ix.name, url: shownAddress(ix.url), host: host(ix.url), enabled: ix.enabled !== false, askedBy: askedBy(ix), backup: ix.backup === true, rateLimits: rateLimitsOf(ix.rateLimits) };
+    const base = { name: ix.name, url: shownAddress(ix.url), host: host(ix.url), enabled: ix.enabled !== false, askedBy: askedBy(ix), backupPlace: backupPlace(ix), rateLimits: rateLimitsOf(ix.rateLimits) };
     if (ix.enabled === false) return { ...base, state: { tone: 'off', message: 'Off' } };
     const s = await liveStateOf(ix, fresh);
     const standing = cooldown.standing(ix.name);
@@ -150,10 +151,11 @@ export function switchIndexer(name: string, on: boolean): Reply {
   return { ok: true, message: 'Saved' };
 }
 
-/** Make an indexer a backup or not; it is saved at once. */
-export function markBackup(name: string, on: boolean): Reply {
+/** Give an indexer its place among the backups, 0 for Main; it is saved at once, in the form `backupPlace` reads. */
+export function saveBackupPlace(name: string, place: unknown): Reply {
   if (!find(name)) return notFound(name);
-  updateIndexer(name, { backup: on });
+  if (!Number.isSafeInteger(place) || (place as number) < 0) return { ok: false, status: 400, message: 'Choose Main or one of the Backup numbers.' };
+  updateIndexer(name, { backup: place !== 0, backupLevel: (place as number) >= 2 ? place as number : undefined });
   return { ok: true, message: 'Saved' };
 }
 

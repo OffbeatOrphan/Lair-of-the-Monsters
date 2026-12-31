@@ -15,7 +15,7 @@ import { REPO_ROOT } from './redirect-config.ts';
 /** Every kind of setting in use, each away from its default. */
 const USED = {
   detailedLog: true,
-  indexers: [{ name: 'Mine', url: 'http://127.0.0.1:9/api', apiKey: 'synthetic-indexer-key', enabled: true, local: true, pagination: true, maxPages: 3, backup: true,
+  indexers: [{ name: 'Mine', url: 'http://127.0.0.1:9/api', apiKey: 'synthetic-indexer-key', enabled: true, local: true, pagination: true, maxPages: 3, backup: true, backupLevel: 2,
     caps: { version: 2, movieSearchParams: ['q', 'imdbid'], tvSearchParams: ['q', 'imdbid'] } }],
   healthChecks: { providers: [{ id: 'p', name: 'P', enabled: true, type: 'pool', ...provider }], verifyTlsCertificates: false },
   searchConfig: { tmdbApiKey: 'synthetic-tmdb-key' },

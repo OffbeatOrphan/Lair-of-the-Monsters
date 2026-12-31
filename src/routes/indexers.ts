@@ -39,7 +39,7 @@ export function normalizeNewznabUrl(raw: string): string {
 
 /** An indexer as a page may see it: never its key, only whether it has one. */
 const view = (i: UsenetIndexer) => ({
-  name: i.name, url: shownAddress(i.url), hasKey: !!i.apiKey, enabled: i.enabled, backup: i.backup, caps: i.caps,
+  name: i.name, url: shownAddress(i.url), hasKey: !!i.apiKey, enabled: i.enabled, backup: i.backup, backupLevel: i.backupLevel, caps: i.caps,
   pagination: i.pagination, maxPages: i.maxPages,
 });
 

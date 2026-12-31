@@ -15,7 +15,7 @@ The owner's words: "NinjaCentral is so fast, and it gets like 90-95% of all my s
 - **A slower list on a miss.** A title the others miss waits for them, then for the backups. The `list` step line says whether the backups were asked and why (`backup` `asked` with `backup_why` `no sure Source`, `nothing found` or `no answer`, or `not needed`), and the check report says how many titles asked them.
 - **Found-by is unchanged.** Each find still names its indexer, so a check sees what a backup alone found.
 - **The brain tools budget a backup for the misses**, a part of the check's searches and downloads, the other indexers keeping the whole budget: the numbers are the rule [The allowance](../../tools/brain/docs/rules.md#the-allowance)'s. The test copies hold DrunkenSlug as the backup (the expected settings).
-- **Each indexer has its own switch** (ADR 0013: only the owner's own indexers). Several backups have no order among them: they are asked at once.
+- **Each indexer has its own switch** (ADR 0013: only the owner's own indexers). Several backups had no order among them and were asked at once, until the note on their order below.
 - **Dashes (spec #425, #428).** When #428 builds Kaiju Search's recipes in dashes (ADR 0012), a backup becomes one dash rule. Until then the two tiers here (the others, then the backups) are the only ones.
 
 ## Note, 2026-12-02: backups and pinches
@@ -35,3 +35,14 @@ With Rate limits an indexer's searches can wait for their turn, up to a search's
 An indexer in a Cooldown, or whose key was refused, is not asked (#1477). For the backups it counts as one that answered an error: they are asked when the others hold no sure Source the list keeps, and not because it rests. A list that misses an indexer which is no backup is shown, not saved.
 
 A backup that rests or does not answer counts by whether it was needed. When the backups were asked, as there was no sure Source, a list that misses one of them is shown, not saved, whatever else it holds: saved, it would keep a Biome without a playable Source for as long as the list is, though the backup is back. When they were not needed, a resting backup changes nothing and the list is saved. If a Biome then finds no sure Source of its own in that saved list, or every sure Source of a hunt failed, and a backup asked for it does not answer, the saved list stays as it was and the ask is not used up: the next list that needs the backups asks them again. The cost is one more ask of a backup that failed, at each opening that needs it; one that rests gets no request.
+
+## Note, 2026-12-31: the backups have an order
+
+The switch is now a choice for each indexer: Main, Backup 1, Backup 2 and so on, up to Backup n-1 for n indexers (#1494). Some backups are worth more than others and should be spared, and asked at once they all spend their allowance on the same miss. The main indexers are asked first. While no sure Source the list keeps is there, Backup 1 is asked, then Backup 2, and so on; everything this ADR says of "the backups" holds for each step in its turn, "the others" being those before it.
+
+- Several indexers can share a step and are then asked together. A number nobody has is passed over. With no main indexer the lowest step in use is asked first, so when all share one step they are asked at once, as before.
+- A step that rests, fails or refuses counts as bringing nothing: the next is asked, and the list is shown, not saved. One that only waits for its turn under its Rate limits is not waited for.
+- When every sure Source of a hunt failed, the hunt asks the next step not asked yet, and again after that while some are left. A Biome that keeps no sure Source of a saved list does the same; each step is asked once for every Biome.
+- Ranking is optional: `backup: true` in the settings is Backup 1, so what was a backup before stays one and is asked as before. Backup 2 and up add `backupLevel`; an older Version passes over it and still sees a backup.
+
+The cost is time: a title that only the last step has waits for each step before it, each bounded by its own timeout.

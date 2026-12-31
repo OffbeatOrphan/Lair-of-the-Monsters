@@ -45,7 +45,7 @@ const { requestContext } = await import('../../src/requestContext.ts');
 
 const servers: http.Server[] = [];
 /** An indexer that has every film by its name, in `sharpness`, unless it has `nothing`, is `broken` or `refuses` (429); `asked` holds each search's film. */
-async function indexer(name: string, { sharpness = '1080p', ...more }: { backup?: boolean; rateLimits?: object; sharpness?: string } = {}) {
+async function indexer(name: string, { sharpness = '1080p', ...more }: { backup?: boolean; backupLevel?: number; rateLimits?: object; sharpness?: string } = {}) {
   const size = 8e9 + servers.length * 3e8;
   const asked: string[] = [], waiting: (() => void)[] = [];
   const its = { name, asked, nothing: false, held: false, broken: false, refuses: false, release() { its.held = false; waiting.splice(0).forEach(go => go()); }, entry: {} as object };
@@ -102,9 +102,9 @@ const from = (streams: string, its: { name: string }) => streams.includes(`ðŸ—‚ï
 /** Lets everything that is ready run, the network too, so many times over. */
 const turns = async (n: number) => { for (let i = 0; i < n; i++) await new Promise(r => setImmediate(r)); };
 /** The list, opened again and again, holds the indexer's Source. */
-const untilListed = async (id: string, its: { name: string }) => {
+const untilListed = async (id: string, its: { name: string }, manifestKey = LAPTOP) => {
   let streams = '';
-  for (const end = Date.now() + 5_000; !from(streams, its); streams = await list(id)) {
+  for (const end = Date.now() + 5_000; !from(streams, its); streams = await list(id, manifestKey)) {
     assert.ok(Date.now() < end, `${its.name}'s Source joins the list: ${streams}`);
     await turns(1); // a kept list answers before the network gets its turn
   }
@@ -381,6 +381,112 @@ test('a Backup that rests and was not needed changes nothing: the list is kept',
   const before = main.asked.length;
   assert.ok(from(await list(film.id), main));
   assert.deepEqual([main.asked.length, spare.asked.length], [before, asked]);
+});
+
+/** A main indexer and one on each of Backup 1, 2 and 5 (nobody is on 3 or 4), that have every film in these sharpnesses. */
+const inSteps = async (n: number, [main, one, two, three]: string[], mainLimits = {}) => [
+  await indexer(`Main${n}`, { sharpness: main, ...mainLimits }), await indexer(`First${n}`, { sharpness: one, backup: true }),
+  await indexer(`Second${n}`, { sharpness: two, backup: true, backupLevel: 2 }), await indexer(`Third${n}`, { sharpness: three, backup: true, backupLevel: 5 }),
+];
+const askedOf = (its: { asked: string[] }[]) => its.map(i => i.asked.length > 0);
+
+test('the Backups are asked in their order: the first step with a sure Source leaves the ones after it unasked', async () => {
+  const its = await inSteps(20, ['1080p', '1080p', '720p', '720p']);
+  use(...its);
+  const film = newFilm();
+  assert.ok(from(await list(film.id, PHONE), its[2]));
+  assert.deepEqual(askedOf(its), [true, true, true, false]);
+});
+
+test('a gap in the numbers is no fault: the next Backup in use is asked', async () => {
+  const its = await inSteps(28, ['1080p', '1080p', '1080p', '720p']);
+  use(...its);
+  assert.ok(from(await list(newFilm().id, PHONE), its[3]));
+  assert.deepEqual(askedOf(its), [true, true, true, true]);
+});
+
+test('two indexers on the same Backup are asked together, and Backup 2 waits for both', async () => {
+  const main = await indexer('Main21'), one = await indexer('One21', { backup: true }), other = await indexer('Other21', { backup: true });
+  const second = await indexer('Second21', { backup: true, backupLevel: 2, sharpness: '720p' });
+  use(main, second, one, other);
+  one.held = other.held = true;
+  const film = newFilm(), streams = list(film.id, PHONE);
+  await until(() => one.asked.length > 0 && other.asked.length > 0, 'both are asked');
+  one.release();
+  await turns(20);
+  assert.deepEqual(second.asked, []);
+  other.release();
+  assert.ok(from(await streams, second));
+});
+
+test('with every indexer a Backup, the lowest one in use is asked first', async () => {
+  const [, , two, three] = await inSteps(22, ['1080p', '1080p', '1080p', '1080p']);
+  use(three, two);
+  assert.ok(from(await list(newFilm().id), two));
+  assert.deepEqual(askedOf([two, three]), [true, false]);
+});
+
+for (const how of ['refuses', 'broken'] as const) {
+  test(`Backup 1 ${how === 'refuses' ? 'refuses, then rests' : 'fails'}: Backup 2 is asked, and the list is not kept`, async () => {
+    const its = await inSteps(how === 'refuses' ? 23 : 24, ['1080p', '720p', '720p', '720p']);
+    use(...its);
+    its[1][how] = true;
+    const film = newFilm();
+    for (let i = 0; i < 2; i++) assert.ok(from(await list(film.id, PHONE), its[2]));
+    its[1].refuses = its[1].broken = false;
+    forgetIndexerState(its[1].name);
+    await untilListed(film.id, its[1], PHONE); // searched again, and Backup 1 is back
+    assert.deepEqual(its[3].asked, []);
+  });
+}
+
+test('Backup 1 only waits for its turn: Backup 2 is asked at once; one that was sent is waited for', async () => {
+  const main = await indexer('Main25', { sharpness: '1080p' }), one = await indexer('One25', { backup: true, sharpness: '720p', ...limited });
+  const two = await indexer('Two25', { backup: true, backupLevel: 2, sharpness: '720p' });
+  use(main, one, two);
+  const done = await fill(one), film = newFilm();
+  assert.ok(from(await list(film.id, PHONE), two));
+  assert.deepEqual(one.asked, []);
+  done();
+  await untilListed(film.id, one);
+  const asked = two.asked.length;
+  one.held = true;
+  const next = newFilm(), streams = list(next.id, PHONE);
+  await until(() => one.asked.includes(next.n), 'Backup 1 is asked');
+  await turns(20);
+  assert.equal(two.asked.length, asked);
+  one.release();
+  assert.ok(from(await streams, one));
+  assert.equal(two.asked.length, asked);
+});
+
+test('a Biome with no sure Source in a kept list asks the next Backups only as far as it needs, once for every Biome', async () => {
+  const its = await inSteps(26, ['1080p', '1080p', '720p', '720p']);
+  use(...its);
+  const film = newFilm();
+  await list(film.id);
+  assert.deepEqual(askedOf(its), [true, false, false, false], 'the laptop needs none');
+  const [phone, again] = await Promise.all([list(film.id, PHONE), list(film.id, PHONE)]);
+  assert.ok(from(phone, its[2]) && from(again, its[2]));
+  clearKeptSearches();
+  const asked = its.map(i => i.asked.length);
+  assert.ok(from(await list(film.id, PHONE), its[2]));
+  assert.ok(from(await list(film.id), its[1]), 'its answer is in the laptop\'s list too');
+  assert.deepEqual(its.map(i => i.asked.length), asked);
+  assert.deepEqual(asked.map((n, i) => n === (i === 3 ? 0 : asked[0])), [true, true, true, true], 'each one once');
+});
+
+test('a Biome that needs the Backups of a kept list, while Backup 1 only waits for its turn: Backup 2\'s Source is listed', async () => {
+  const main = await indexer('Main27'), one = await indexer('One27', { backup: true, sharpness: '720p', ...limited });
+  const two = await indexer('Two27', { backup: true, backupLevel: 2, sharpness: '720p' });
+  use(main, one, two);
+  const film = newFilm();
+  await list(film.id);
+  const done = await fill(one);
+  assert.ok(from(await list(film.id, PHONE), two));
+  assert.deepEqual(one.asked, []);
+  done();
+  await untilListed(film.id, one, PHONE);
 });
 
 test('a list that fails before its search was sent is no search under way: the next list stops nothing', async () => {

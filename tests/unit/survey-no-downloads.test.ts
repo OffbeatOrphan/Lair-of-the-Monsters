@@ -76,10 +76,10 @@ test('a download that waits in the line leaves it as the Survey goes on, not cou
 
 test('a hunt whose downloads are refused does not ask the backups for it', async () => {
   let backups = 0;
-  offerBackups('its-showing', async () => { backups++; return []; });
+  offerBackups('its-showing', async () => { backups++; return { candidates: [] }; });
   const ask = backupsOf('its-showing')!;
   configData.survey = true;
-  assert.deepEqual(await ask(), []);
+  assert.deepEqual(await ask(), { candidates: [] });
   assert.equal(backups, 0);
   configData.survey = false;
   await ask();

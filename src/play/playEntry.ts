@@ -561,8 +561,8 @@ export async function playEntryFromCandidates(
     // Search Flow: the sure Sources are tried first, then the maybe ones.
     const list = sureFirst(inHuntOrder(play, candidates));
     // The backups the list's search did not need: asked once no sure Source is left, by whichever hunt of the
-    // showing gets there first.
-    const backups = backupsOf(play.sessionKey);
+    // showing gets there first. After an answer, those still left.
+    let backups = backupsOf(play.sessionKey);
     if (list.length === 0 && !more && !backups) {
       console.log(`${tag} No eligible candidates`);
       return;
@@ -822,9 +822,9 @@ export async function playEntryFromCandidates(
         }
         case 'askBackups':
           console.log(`${tag} 🛟 No sure Source left: asking the backup indexers, the maybes held meanwhile`);
-          backups!().then(whole => takeLate(whole, 'the backup indexers'))
+          backups!().then(({ candidates, next }) => { backups = next; takeLate(candidates, 'the backup indexers'); })
             .catch(err => console.error(`${tag} The backup indexers' Sources not taken:`, err))
-            .finally(() => { if (!walk.done) post({ type: 'closed' }); });
+            .finally(() => { if (!walk.done) post({ type: 'closed', backups: backups !== undefined }); });
           return;
         case 'last': {
           const min = (s: number) => `${(s / 60).toFixed(1)} min`;
