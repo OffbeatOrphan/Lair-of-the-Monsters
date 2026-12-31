@@ -127,9 +127,9 @@ export async function askOnce<T>(
   return { answer: deserialize(answer) as T, from: other ? 'joined' : 'sent' };
 }
 
-/** How many answers are kept, and their size. */
-export function searchCacheHolds(): { answers: number; bytes: number } {
-  return { answers: kept.size, bytes: keptBytes };
+/** How many answers are kept, and their size in bytes. */
+export function searchCacheHolds(): { answers: number; size: number } {
+  return { answers: kept.size, size: keptBytes };
 }
 
 /** Forgets every kept answer, and says how many. A request under way still answers who waits for it, and is not kept. */

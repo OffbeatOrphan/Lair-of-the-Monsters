@@ -299,35 +299,35 @@ test('answers go after 30 minutes by themselves, and one is asked for again', as
   assert.equal((await page(one.entry)).from, 'kept');
   assert.equal(searchCacheHolds().answers, 1);
   mock.timers.tick(1);
-  assert.deepEqual(searchCacheHolds(), { answers: 0, bytes: 0 });
+  assert.deepEqual(searchCacheHolds(), { answers: 0, size: 0 });
   assert.equal((await page(one.entry)).from, 'sent');
 });
 
 test('the memory is bounded: the oldest go first, and one larger than all of it is not kept', async () => {
   one.says = p => ({ body: rss([p.get('q') === 'Huge' ? 'x'.repeat(200) : 'y']) });
   await page(one.entry, 'A');
-  const { bytes } = searchCacheHolds();
-  limits.searchCacheBytes = bytes * 2;
+  const { size } = searchCacheHolds();
+  limits.searchCacheBytes = size * 2;
   await page(one.entry, 'B');
   await page(one.entry, 'C');
-  assert.deepEqual(searchCacheHolds(), { answers: 2, bytes: bytes * 2 });
+  assert.deepEqual(searchCacheHolds(), { answers: 2, size: size * 2 });
   assert.deepEqual([(await page(one.entry, 'B')).from, (await page(one.entry, 'C')).from], ['kept', 'kept']);
   assert.equal((await page(one.entry, 'A')).from, 'sent');
 
-  limits.searchCacheBytes = bytes + 100;
+  limits.searchCacheBytes = size + 100;
   clearKeptSearches();
   await page(one.entry, 'A');
   await page(one.entry, 'Huge');
-  assert.deepEqual(searchCacheHolds(), { answers: 1, bytes });
+  assert.deepEqual(searchCacheHolds(), { answers: 1, size });
 });
 
 test('it says how many answers it holds and is cleared, by Clear cache too; what was under way is not kept', async () => {
   await page(one.entry, 'A');
   await page(one.entry, 'B');
   assert.equal(searchCacheHolds().answers, 2);
-  assert.ok(searchCacheHolds().bytes > 0);
+  assert.ok(searchCacheHolds().size > 0);
   assert.equal(clearKeptSearches(), 2);
-  assert.deepEqual(searchCacheHolds(), { answers: 0, bytes: 0 });
+  assert.deepEqual(searchCacheHolds(), { answers: 0, size: 0 });
 
   one.says = () => ({ body: rss(['Late']), hold: true });
   const late = page(one.entry, 'A');
