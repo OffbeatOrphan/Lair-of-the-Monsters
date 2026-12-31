@@ -130,7 +130,10 @@ test('the Cooldown is asked before each request and told each answer; one it hol
   answer = { status: 429, headers: { 'Retry-After': '5' }, body: 'Slow down' };
   await captureLogs(async () => { for (const ask of Object.values(KINDS)) await ask(); });
   assert.deepEqual(told.map(([name, kind]) => [name, kind]), Object.keys(KINDS).map(kind => ['Door', kind]));
-  for (const [, , reply] of told) assert.deepEqual([reply.status, reply.headers.get('retry-after'), reply.body], [429, '5', 'Slow down']);
+  for (const [, , reply] of told) {
+    assert.deepEqual([reply.status, reply.headers.get('retry-after')], [429, '5']);
+    assert.equal(reply.body, 'Slow down');
+  }
 
   asked = [];
   cooldown.mayAsk = () => ({ go: false, why: 'Door rests' });
