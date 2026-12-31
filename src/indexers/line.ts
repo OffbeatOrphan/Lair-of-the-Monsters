@@ -1,23 +1,154 @@
 /**
  * The line: a request to a saved indexer waits here for its turn, after the Cooldown let it by and before it is sent
- * (door.ts). It gives a turn at once for now.
+ * (door.ts). Each indexer has its own, for the whole app, and only its Rate limits make anyone wait: the burst and the
+ * requests per minute (a bucket that fills up again at an even pace), and how many are under way at once. They are read
+ * from the settings each time a turn is given, so a changed number holds for those that wait too.
+ *
+ * Who goes first is looked at again at every free turn: a press's downloads, other downloads, the newest list's searches
+ * (the capabilities and test searches beside them), older lists' searches; within each, first come first served. One
+ * that is stopped leaves the line unsent. One waits at most as long as it may take once sent, then it is given up
+ * unsent (NoTurnError): the indexer was not asked, so that says nothing of it.
  */
+import { getIndexers } from '../config/index.js';
+import type { RateLimits } from '../types.js';
 import type { RequestFor, RequestKind } from './door.js';
 
 export interface TurnAsked {
   indexer: string;
   kind: RequestKind;
   for: RequestFor;
-  /** How long the request may take once it is sent (ms). */
+  /** How long the request may take once it is sent (ms), and the longest it waits here. */
   timeoutMs: number;
   /** The caller no longer waits for the request. */
   stop?: AbortSignal;
 }
 
+/** No turn came in time: nothing was sent. The code is a time-out's, as the search code knows an indexer that gave no
+ *  answer by it. */
+export class NoTurnError extends Error {
+  readonly code = 'ECONNABORTED';
+  constructor(message: string) { super(message); this.name = 'NoTurnError'; }
+}
+
+const WORDS: Record<RequestKind, string> = { search: 'a search', grab: 'an NZB download', caps: 'a capabilities request', test: 'a test search' };
+const MINUTE_MS = 60_000;
+/** The settings are looked at again this often while a request waits. */
+const LOOK_AGAIN_MS = 1_000;
+
+const limitsOf = (indexer: string): RateLimits => getIndexers().find(i => i.name === indexer)?.rateLimits ?? {};
+/** Whether a request of this kind takes a turn at all. */
+const takesTurn = (limits: RateLimits, kind: RequestKind): boolean =>
+  (limits.perMinute !== undefined || limits.maxConcurrent !== undefined) && !(limits.searchesOnly && kind === 'grab');
+
+/** The newest list that asked anything. */
+let newest = 0;
+
+function placeOf({ kind, for: who }: TurnAsked): number {
+  if (kind === 'grab') return who.what === 'press' || (who.what === 'ambush' && who.pressed?.aborted) ? 0 : 1;
+  return who.what === 'list' && who.list < newest ? 3 : 2;
+}
+
+interface Waiting { asked: TurnAsked; go: () => void }
+
+class IndexerLine {
+  /** How much of the burst is used up: it goes down at the pace of the requests per minute. */
+  private used = 0;
+  private usedAt = 0;
+  private readonly underWay = new Set<{ kind: RequestKind }>();
+  private waiting: Waiting[] = [];
+  private timer?: ReturnType<typeof setTimeout>;
+
+  constructor(private readonly indexer: string) {}
+
+  waitForTurn(asked: TurnAsked): Promise<() => void> {
+    return new Promise((resolve, reject) => {
+      const since = Date.now();
+      const { stop, kind, for: who, timeoutMs } = asked;
+      let waited = false;
+      let limit: ReturnType<typeof setTimeout> | undefined;
+      const say = (what: string) => console.log(`⏳ ${this.indexer.replace(/\s+/g, ' ')}: ${WORDS[kind]} ${what}`);
+      const seconds = () => `${((Date.now() - since) / 1000).toFixed(1)} s`;
+      const leave = () => {
+        clearTimeout(limit);
+        stop?.removeEventListener('abort', onStop);
+        this.waiting = this.waiting.filter(w => w !== mine);
+        if (waited && who.what === 'list') who.inLine?.(false);
+      };
+      const onStop = () => {
+        leave();
+        say(`was not sent, as nobody waits for it any more (${seconds()} in line)`);
+        reject(stop!.reason);
+        this.serve();
+      };
+      const mine: Waiting = {
+        asked,
+        go: () => {
+          leave();
+          if (waited) say(`waited ${seconds()} for its turn`);
+          const turn = { kind };
+          this.underWay.add(turn);
+          resolve(() => { this.underWay.delete(turn); this.serve(); });
+        },
+      };
+      this.waiting.push(mine);
+      this.serve();
+      if (!this.waiting.includes(mine)) return;
+      waited = true;
+      if (who.what === 'list') who.inLine?.(true);
+      stop?.addEventListener('abort', onStop, { once: true });
+      limit = setTimeout(() => {
+        leave();
+        say(`was not sent, as no turn came in ${seconds()}`);
+        reject(new NoTurnError(`no turn in the line of ${this.indexer} in ${timeoutMs / 1000} s, so it was not asked`));
+        this.serve();
+      }, timeoutMs);
+    });
+  }
+
+  /** Gives every turn that is free now, and looks again when the next one may be. */
+  private serve(): void {
+    clearTimeout(this.timer);
+    const limits = limitsOf(this.indexer);
+    for (const w of this.waiting.filter(x => !takesTurn(limits, x.asked.kind))) w.go();
+    while (this.waiting.length > 0) {
+      const wait = this.untilFree(limits);
+      if (wait > 0) {
+        this.timer = setTimeout(() => this.serve(), Math.min(wait, LOOK_AGAIN_MS));
+        return;
+      }
+      if (limits.perMinute !== undefined) this.used++;
+      this.waiting.reduce((first, w) => (placeOf(w.asked) < placeOf(first.asked) ? w : first)).go();
+    }
+  }
+
+  /** How long until a turn is free (ms): 0 now, Infinity when an answer must be read first. */
+  private untilFree({ burst = 1, perMinute, maxConcurrent, searchesOnly }: RateLimits): number {
+    const now = Date.now();
+    this.used = perMinute === undefined ? 0 : Math.max(0, this.used - Math.max(0, now - this.usedAt) * perMinute / MINUTE_MS);
+    this.usedAt = now;
+    const underWay = [...this.underWay].filter(t => !(searchesOnly && t.kind === 'grab')).length;
+    if (maxConcurrent !== undefined && underWay >= maxConcurrent) return Infinity;
+    const over = perMinute === undefined ? 0 : this.used + 1 - burst;
+    return over <= 1e-9 ? 0 : Math.ceil(over * MINUTE_MS / perMinute!);
+  }
+}
+
+const lines = new Map<string, IndexerLine>();
+function lineOf(indexer: string): IndexerLine {
+  let its = lines.get(indexer);
+  if (!its) lines.set(indexer, its = new IndexerLine(indexer));
+  return its;
+}
+
 /** In an object, so that a test can put another in its place. */
 export const line = {
-  /** Resolves when the request may be sent, with the `done` the door calls once when its answer was read or it failed. */
-  async waitForTurn(_asked: TurnAsked): Promise<() => void> {
-    return () => {};
+  /** Resolves when the request may be sent, with the `done` the door calls once when its answer was read or it failed.
+   *  Rejects with the stop's reason, or with a NoTurnError when it waited too long. */
+  async waitForTurn(asked: TurnAsked): Promise<() => void> {
+    asked.stop?.throwIfAborted();
+    if (asked.for.what === 'list') newest = Math.max(newest, asked.for.list);
+    return lineOf(asked.indexer).waitForTurn(asked);
   },
+  /** Whether a search of this indexer may have to wait for its turn, by its Rate limits now. */
+  mayWait: (indexer: string): boolean => takesTurn(limitsOf(indexer), 'search'),
 };
