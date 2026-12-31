@@ -9,8 +9,10 @@ import { test, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import axios, { type InternalAxiosRequestConfig } from 'axios';
+import express from 'express';
 import { redirectConfigDir } from './redirect-config.ts';
 import { until } from './stand-in-reactor.ts';
 
@@ -23,7 +25,7 @@ fs.writeFileSync(path.join(redirected.tmpDir, 'users.json'), JSON.stringify({
 
 const { configData } = await import('../../src/config/index.ts');
 const { clearSearchCache, searchCacheCount, streamsFor } = await import('../../src/addon/index.ts');
-const { AskAgainLater } = await import('../../src/addon/addonRouter.ts');
+const { AskAgainLater, addonRouter } = await import('../../src/addon/addonRouter.ts');
 const { forgetIndexerState } = await import('../../src/indexers/state.ts');
 const { cooldown } = await import('../../src/indexers/cooldown.ts');
 const { playedFrom, rememberedWay } = await import('../../src/play/searchMemory.ts');
@@ -218,6 +220,35 @@ test('Survey on: an indexer that could not be asked goes on to the next; 503 wit
   // Even when a longer user-set download limit rests alongside the search rest, Survey's Retry-After still reports the search wait.
   cooldown.rest('MainA', { kind: 'grab', until: Date.now() + 20 * 3600_000, why: 'Your limit of 10 downloads a day is reached' });
   await assert.rejects(ask(newFilm().id), (e: unknown) => e instanceof AskAgainLater && typeof e.retryAfterS === 'number' && e.retryAfterS >= 60 && e.retryAfterS <= 120);
+
+  // Reach the HTTP caller through addonRouter: 503 with Retry-After and JSON error body.
+  const app = express();
+  app.use(`/${LAPTOP}`, addonRouter({
+    manifest: () => ({ id: 'test' }),
+    streams: (type, id) => requestContext.run({ baseUrl: 'http://127.0.0.1:7000', pathPrefix: '', manifestKey: LAPTOP }, () => streamsFor(type, id)),
+  }));
+  const routerServer = http.createServer(app);
+  await new Promise<void>(r => routerServer.listen(0, '127.0.0.1', () => r()));
+  try {
+    const port = (routerServer.address() as AddressInfo).port;
+    const withRetry = await fetch(`http://127.0.0.1:${port}/${LAPTOP}/stream/movie/${newFilm().id}.json`);
+    assert.equal(withRetry.status, 503);
+    const retryAfter = Number(withRetry.headers.get('retry-after'));
+    assert.ok(retryAfter >= 60 && retryAfter <= 120, `expected Retry-After in 60..120, got ${retryAfter}`);
+    assert.deepEqual(await withRetry.json(), { err: 'Survey: an indexer could not be asked' });
+
+    // Key refused has no Retry-After header, still answers 503.
+    forgetIndexerState('MainA');
+    a.status = 401;
+    a.retryAfter = '';
+    const withoutRetry = await fetch(`http://127.0.0.1:${port}/${LAPTOP}/stream/movie/${newFilm().id}.json`);
+    assert.equal(withoutRetry.status, 503);
+    assert.equal(withoutRetry.headers.get('retry-after'), null);
+    assert.deepEqual(await withoutRetry.json(), { err: 'Survey: an indexer could not be asked' });
+  } finally {
+    routerServer.closeAllConnections();
+    await new Promise<void>(r => routerServer.close(() => r()));
+  }
 });
 
 test('Survey on: waiting in a Rate-limit line stays on the current indexer instead of fanning out to later ones', async () => {

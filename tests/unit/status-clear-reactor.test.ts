@@ -23,6 +23,9 @@ const { cacheNzbContent, hasCachedNzb, clearNzbCache } = await import('../../src
 const { remember, recall, clearReadyCache, forgetDeadSources } = await import('../../src/play/sourceMemory.ts');
 const { pressOf, recentPlays, todayOf } = await import('../../src/status/plays.ts');
 const { verdictOf } = await import('../../src/status/verdict.ts');
+const { cooldown } = await import('../../src/indexers/cooldown.ts');
+const { replyOf } = await import('../../src/indexers/reply.ts');
+const { forgetIndexerState } = await import('../../src/indexers/state.ts');
 const { configData } = await import('../../src/config/index.ts');
 
 const test = (name: string, fn: (t: TestContext) => Promise<void> | void) =>
@@ -334,4 +337,86 @@ test('GET /api/status and verdict use Yamata Reactor label and StatusPage.tsx ex
   assert.match(page('StatusPage.tsx'), /Four short steps: create a login, connect, set up your Biome, then install\./);
   // The search box finds the check by its name.
   assert.match(page('status.search.ts'), /words: '[^']*\byamata reactor\b/);
+});
+
+test('verdict handles resting indexers directly and through GET /api/status', async () => {
+  const baseConnections = {
+    checkedAt: new Date().toISOString(),
+    reactor: { tone: 'ok' as const, state: 'Connected', label: 'Yamata Reactor' },
+    provider: { tone: 'ok' as const, state: 'Connected' },
+    lookups: { tone: 'ok' as const, state: 'TMDB connected', tmdb: 'ok' as const, tvdb: 'off' as const },
+  };
+  const ix = (name: string, tone: 'ok' | 'warn' | 'danger', message: string) => ({
+    name, tone, message, checkedAt: baseConnections.checkedAt, is: tone === 'warn' ? 'resting' as const : 'open' as const,
+  });
+
+  // 1) Single indexer resting.
+  const oneResting = verdictOf({
+    ...baseConnections,
+    indexers: { tone: 'warn', state: '0 answering, 1 resting', detail: 'IxA: Busy', list: [ix('IxA', 'warn', 'Busy')], off: 0 },
+  });
+  assert.deepEqual([oneResting.level, oneResting.text], ['warn', 'New titles can\'t be searched now: your indexer is resting.']);
+
+  // 2) Multiple indexers, all resting.
+  const allResting = verdictOf({
+    ...baseConnections,
+    indexers: { tone: 'warn', state: '0 answering, 2 resting', detail: 'IxA: Busy; IxB: Busy', list: [ix('IxA', 'warn', 'Busy'), ix('IxB', 'warn', 'Busy')], off: 0 },
+  });
+  assert.deepEqual([allResting.level, allResting.text], ['warn', 'New titles can\'t be searched now: every indexer is resting.']);
+
+  // 3) Resting + failing with none answering.
+  const restAndFail = verdictOf({
+    ...baseConnections,
+    indexers: { tone: 'warn', state: '0 answering, 1 resting, 1 failing', detail: 'IxB: Key; IxA: Busy', list: [ix('IxA', 'warn', 'Busy'), ix('IxB', 'danger', 'Key')], off: 0 },
+  });
+  assert.deepEqual([restAndFail.level, restAndFail.text], ['warn', 'New titles can\'t be searched now: no indexer is answering.']);
+
+  // 4) Resting alongside an answering indexer.
+  const mixed = verdictOf({
+    ...baseConnections,
+    indexers: { tone: 'ok', state: '1 answering, 1 resting', detail: 'IxA: Busy', list: [ix('IxA', 'warn', 'Busy'), ix('IxB', 'ok', 'Answering')], off: 0 },
+  });
+  assert.deepEqual([mixed.level, mixed.text, mixed.reason], ['ok', 'Everything plays.', 'Resting: IxA (Busy).']);
+
+  // Reach GET /api/status?fresh=1 with a real local indexer resting via Cooldown.
+  const prevIndexers = configData.indexers;
+  const prevSearchConfig = configData.searchConfig;
+  const capsServer = http.createServer((_req, res) => {
+    res.writeHead(200, { 'Content-Type': 'application/xml' });
+    res.end('<caps><searching><search available="yes"/></searching></caps>');
+  });
+  await new Promise<void>(r => capsServer.listen(0, '127.0.0.1', () => r()));
+  const capsUrl = `http://127.0.0.1:${(capsServer.address() as AddressInfo).port}/api`;
+  const origFetch = globalThis.fetch;
+  try {
+    configData.searchConfig = { tmdbApiKey: 'test-tmdb-key' };
+    configData.healthChecks = {
+      providers: [{ id: 'p1', name: 'Usenet', host: 'news.example', port: 563, useTLS: true, username: 'u', password: 'p', enabled: true, type: 'pool', connections: 20 }],
+      verifyTlsCertificates: true,
+    };
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).startsWith('https://api.themoviedb.org/')) return new Response('{}', { status: 200 });
+      return origFetch(input, init);
+    }) as typeof fetch;
+
+    configData.indexers = [{ name: 'RestIx', url: capsUrl, apiKey: 'k', enabled: true, local: true }];
+    cooldown.answered('RestIx', 'search', replyOf(429, new Map([['retry-after', '120']]), 'Slow down'), Date.now());
+    const r1 = await (await origFetch(`${baseUrl}/api/status?fresh=1`)).json() as { verdict: { level: string; text: string; reason?: string } };
+    assert.deepEqual([r1.verdict.level, r1.verdict.text], ['warn', 'New titles can\'t be searched now: your indexer is resting.']);
+
+    configData.indexers = [
+      { name: 'RestIx', url: capsUrl, apiKey: 'k', enabled: true, local: true },
+      { name: 'OkIx', url: capsUrl, apiKey: 'k', enabled: true, local: true },
+    ];
+    const r2 = await (await origFetch(`${baseUrl}/api/status?fresh=1`)).json() as { verdict: { level: string; text: string; reason?: string } };
+    assert.deepEqual([r2.verdict.level, r2.verdict.text], ['ok', 'Everything plays.']);
+    assert.match(r2.verdict.reason ?? '', /^Resting: RestIx \(/);
+  } finally {
+    globalThis.fetch = origFetch;
+    forgetIndexerState('RestIx');
+    configData.indexers = prevIndexers;
+    configData.searchConfig = prevSearchConfig;
+    capsServer.closeAllConnections();
+    await new Promise<void>(r => capsServer.close(() => r()));
+  }
 });

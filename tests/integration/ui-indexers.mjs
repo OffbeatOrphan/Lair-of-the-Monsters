@@ -544,6 +544,20 @@ try {
     await page.keyboard.press('Escape');
   });
 
+  await check('Survey: off by default, saves at once on the Indexers page, survives a reload, and switches back off', async () => {
+    const sw = page.getByRole('switch', { name: 'Survey' });
+    await sw.waitFor();
+    assert.equal(await sw.getAttribute('aria-checked'), 'false');
+    for (const on of [true, false]) {
+      await sw.click();
+      await page.locator('[data-search-target="survey"]').getByRole('status').filter({ hasText: /^Saved$/ }).waitFor();
+      assert.equal(savedConfig().survey, on);
+      await page.reload();
+      await sw.waitFor();
+      assert.equal(await sw.getAttribute('aria-checked'), String(on));
+    }
+  });
+
   await check('Undo of an unknown removal, and a switch of an unknown indexer, say why in words', async () => {
     const post = (path, json) => api(path, { method: 'POST', body: JSON.stringify(json) });
     const undo = await post('/api/indexers/restore', { undo: 'nothing' });
