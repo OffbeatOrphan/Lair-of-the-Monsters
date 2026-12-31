@@ -51,6 +51,8 @@ const stopServer = async () => {
 };
 const SECRET = 'synthetic-secret';
 const user = { id: 'u1', username: 'synthetic', passwordHash: 'x', manifests: [{ id: 'synthetic-manifest', name: 'Main', createdAt: '2026-11-30T00:00:00Z' }], createdAt: '2026-11-30T00:00:00Z' };
+// Another user: shares no saved list with the first, only the indexers' kept answers.
+const other = { ...user, id: 'u2', username: 'synthetic-two', manifests: [{ ...user.manifests[0], id: 'synthetic-manifest-two' }] };
 // An old config: the User-Agent page's four values, and the search cache switched off.
 const OLD_USER_AGENTS = { indexerSearch: 'Custom-Search/1.0', nzbDownload: 'Custom-Nzb/1.0', webdavOperations: 'Custom-Dav/1.0', general: 'Custom/1.0' };
 const writeConfig = indexerPort => fs.writeFileSync(configFile, JSON.stringify({ cacheEnabled: false, cacheTTL: 0,
@@ -62,7 +64,7 @@ try {
     res.writeHead(200, { 'Content-Type': 'text/xml;charset=UTF-8' });
     res.end(new URL(req.url, 'http://x').searchParams.get('t') === 'caps' ? CAPS : '<rss><channel></channel></rss>');
   });
-  fs.writeFileSync(root + '/config/users.json', JSON.stringify({ jwtSecret: SECRET, users: [user] }, null, 2));
+  fs.writeFileSync(root + '/config/users.json', JSON.stringify({ jwtSecret: SECRET, users: [user, other] }, null, 2));
   const searches = () => asked.filter(a => a.t === 'movie');
 
   // An old config's pre-0.2.0 User-Agents and cache settings are ignored; the indexer gets Codename: Kaiju's own.
@@ -70,7 +72,7 @@ try {
   let port = await freePort();
   startServer(port);
   await until('the server to listen', () => /is running/.test(out));
-  const list = id => fetch(`http://127.0.0.1:${port}/stremio/synthetic-manifest/stream/movie/${id}.json`, { signal: AbortSignal.timeout(60_000) })
+  const list = (id, manifest = 'synthetic-manifest') => fetch(`http://127.0.0.1:${port}/stremio/${manifest}/stream/movie/${id}.json`, { signal: AbortSignal.timeout(60_000) })
     .then(async r => { await r.arrayBuffer(); return r.status; });
   assert.equal(await list('tt0133093'), 200);
   assert.ok(searches().length > 0, 'the list asked the indexer');
@@ -81,6 +83,9 @@ try {
   const before = searches().length;
   assert.equal(await list('tt0133093'), 200);
   assert.equal(searches().length, before, 'the second list of the title is served from the cache');
+  assert.equal(await list('tt0133093', 'synthetic-manifest-two'), 200);
+  assert.equal(searches().length, before, 'another user\'s list of the title is made from the indexer\'s kept answers');
+  report.results.push({ id: 'the same search is sent once, for another user too', status: 'pass' });
   const token = jwt.sign({ userId: user.id, username: user.username }, SECRET, { expiresIn: '1h' });
   const clear = await fetch(`http://127.0.0.1:${port}/api/status/clear-cache`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
   const cleared = await clear.json();
