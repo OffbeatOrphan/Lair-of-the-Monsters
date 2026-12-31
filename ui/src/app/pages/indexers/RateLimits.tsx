@@ -2,6 +2,7 @@
 // the indexer's key or a test search. Folded, it says in short what is set. The server's own check says what can't be
 // used (src/indexers/rateLimits.ts), beside its field and before anything is sent.
 import { useRef, useState, type FormEvent, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { Collapsible } from '@base-ui/react/collapsible';
 import { ChevronRight } from 'lucide-react';
 import { Button, FormFooter, Toggle, type SaveResult } from '@/components/form';
@@ -114,10 +115,13 @@ export function RateLimitsSection({ ix, startOpen, triggerRef, onSaved }: {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const { limits, wrong: refused } = checkRateLimits({ ...givenOf(typed), searchesOnly });
-    setWrong(refused);
     const first = RATE_LIMITS.find((k) => refused[k]);
+    // Drawn at once: what is said under the last field makes the room it scrolls into.
+    flushSync(() => {
+      setWrong(refused);
+      if (first) setResult({ phase: 'done', ok: false, text: 'Not saved: see the number marked above.' });
+    });
     if (first) {
-      setResult({ phase: 'done', ok: false, text: 'Not saved: see the number marked above.' });
       const field = form.current?.querySelector<HTMLInputElement>(`[name="${first}"]`);
       field?.focus({ preventScroll: true });
       if (field) reveal(field);
