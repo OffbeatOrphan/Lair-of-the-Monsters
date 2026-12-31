@@ -225,6 +225,22 @@ test('a list from the shared cache offers the backups to its hunt: a second Devi
   assert.equal(backup.asked, asks);
 });
 
+test('a hunt whose every sure Source failed asks a backup that does not answer: another Device profile asks it again', async () => {
+  const { id, r } = film('Silver Causeway');
+  const bad = r('AAAA'), good = r('BBBB');
+  reactorSays.set(bad, DEAD);
+  const main = await makeIndexer('Main', [{ title: bad, size: 20 }]);
+  const backup = await makeIndexer('Backup', [{ title: good, size: 12 }], { backup: true });
+  const entries = await search(id, [main, backup]);
+  await backup.down();
+  assert.equal(await plays(entries[0].url), undefined, 'the failure video');
+  const asked = main.asked;
+  await backup.up();
+  forgetDeadSources();
+  assert.equal(await plays((await listOf(id, TV))[0].url), good);
+  assert.equal(main.asked, asked, 'the list came from the cache');
+});
+
 test('a clicked entry of a list from the shared cache asks the backups too', async () => {
   const { id, r } = film('Amber Crossing');
   const bad = r('AAAA'), good = r('BBBB');

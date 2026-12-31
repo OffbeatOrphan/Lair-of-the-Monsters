@@ -263,7 +263,8 @@ export type OnAnswer = (sources: any[], waitingFor: string[], now: () => any[]) 
  *  the backups were not needed: asks them, for the hunt whose every sure Source failed, and answers every
  *  indexer's Releases, the backups' among them. Each call asks again: its one caller, the showing's offer
  *  (`offerBackups`), calls it once. `allAnswered`: every indexer asked answered every request; `othersAnswered`: every one
- *  but the backups did, without which the list is not saved; nor is it when a search was never sent (`unasked`, ListSearch). */
+ *  but the backups did. The list is not saved without the first when the backups were asked, else without the second, nor
+ *  when a search was never sent (`unasked`, ListSearch). */
 export interface KaijuAnswer extends Answered { indexer: any[]; backup?: BackupAsked; askBackups?: () => Promise<KaijuAnswer> }
 
 /** Kaiju Search's answer for the list. `late`: every indexer's answer, when the list goes out before every search is

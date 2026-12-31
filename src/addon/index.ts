@@ -402,10 +402,11 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
         const titleRule = ruleFor(cached.facts);
         // The saved search went out without the backups, but this profile keeps no sure Source of it: the backups
         // alone are asked now (the other indexers' answer stays as saved), and their answer is saved for every profile.
-        let found = cached.found;
+        let found = cached.found, askedNow = false;
         const backups = backupAsks.get(cacheKey);
         if (backups && !titleRule.rule.holdsSure(found)) {
           console.log(`🛟 ${type} ${imdbId} from the cache holds no sure Source for this profile: asking the backup indexers`);
+          askedNow = true;
           found = await backups().catch(err => {
             console.warn(`⚠️ The backup indexers' answer for ${type} ${imdbId} failed: ${(err as Error).message}`);
             return cached.found;
@@ -413,9 +414,10 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
         }
         await titleRule.rule.lookUp(found);
         const { streams, regenerationCandidates, regenerationGroupId } = listFrom(found, titleRule);
-        // Still not asked: this list's hunt asks them once every sure Source of it failed, as the first list's does.
+        // Still not asked: this list's hunt asks them once every sure Source of it failed, as the first list's does. One
+        // that did not answer just now is asked again by the next list.
         const backupsLeft = backupAsks.get(cacheKey);
-        if (backupsLeft) offerLater(backupsLeft, titleRule, regenerationGroupId);
+        if (backupsLeft && !askedNow) offerLater(backupsLeft, titleRule, regenerationGroupId);
 
         // The cache holds only the fast indexer's answer while a slower one is still out: its Sources join this
         // list's Regeneration group and its Walk when they come.
@@ -473,12 +475,13 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
       console.log(`⏱️  Title lookup: a late answer came for ${type} ${id}; its list is searched again when asked`);
     });
     // Save what Kaiju Search found with the title's facts (a hit runs the list's whole order again). A list that misses an
-    // indexer which is no backup (it failed, or rests), or one whose search was never sent, is not saved: the next request
-    // searches again, and finds that indexer's Sources once it is back. Nor is an empty one that misses a backup. One that
-    // goes out while a search is still out is saved until the whole answer says which it is.
-    const cacheList = (found: Releases, { allAnswered, othersAnswered, unasked, late }: Pick<KaijuListAnswer, 'allAnswered' | 'othersAnswered' | 'unasked' | 'late'>) => {
+    // indexer (it failed, or rests), or one whose search was never sent, is not saved: the next request searches again, and
+    // finds that indexer's Sources once it is back. A backup is missed only when it was asked, as no sure Source was there.
+    // One that goes out while a search is still out is saved until the whole answer says which it is.
+    const cacheList = (found: Releases, { allAnswered, othersAnswered, unasked, late, backup }: Pick<KaijuListAnswer, 'allAnswered' | 'othersAnswered' | 'unasked' | 'late' | 'backup'>) => {
       if (lateFactsIn) return;
-      if (!unasked && (found.length > 0 ? late || othersAnswered : allAnswered)) {
+      const missesNone = backup?.backup === 'asked' ? allAnswered : othersAnswered;
+      if (!unasked && (found.length > 0 ? late || missesNone : allAnswered)) {
         cache.set<SavedSearch>(cacheKey, { found, facts }, keepS);
       } else {
         cache.del(cacheKey);
@@ -507,16 +510,24 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
 
     // The backups were not needed: a hunt of this showing whose every sure Source failed asks them then, once.
     // Their answer is every indexer's, kept for the title's next list request and joined to the list's Regeneration group.
-    // A list from the cache on a profile that keeps no sure Source of it asks them too (backupAsks): either way once.
+    // A list from the cache on a profile that keeps no sure Source of it asks them too (backupAsks): either way once, but
+    // when one of them did not answer. The saved list stays as it was then, and the next list that needs them asks again.
     backupAsks.delete(cacheKey);
     const askBackups = answer.askBackups;
     if (askBackups) {
       let asking: Promise<Releases> | undefined;
+      const over = () => { if (backupAsks.get(cacheKey) === backupsOnce) backupAsks.delete(cacheKey); };
       const backupsOnce = () => asking ??= askBackups().then(whole => {
-        cacheList(whole.indexer, whole);
+        if (whole.allAnswered && !whole.unasked) {
+          cacheList(whole.indexer, whole);
+          over();
+        } else {
+          asking = undefined;
+          console.log(`⏭️  The backup indexers' answer for ${type} ${imdbId} is not saved: not every indexer answered`);
+        }
         console.log(`🛟 Backup indexers' answer for ${type} ${imdbId}: ${whole.indexer.length} indexer Release(s), the list had ${answer.indexer.length}`);
         return whole.indexer;
-      }).finally(() => { if (backupAsks.get(cacheKey) === backupsOnce) backupAsks.delete(cacheKey); });
+      }, err => { over(); throw err; });
       backupAsks.set(cacheKey, backupsOnce);
       offerLater(backupsOnce, titleRule, regenerationGroupId);
     }
