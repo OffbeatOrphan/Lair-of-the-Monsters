@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use reactor::check_ahead::AT_ONCE;
+use reactor::types::Timings;
 use serde_json::{Value, json};
 use stream_world::{Fault, World, read_some, until, video};
 use tokio::io::AsyncReadExt as _;
@@ -103,7 +104,7 @@ fn posted_sized(world: &World, name: &str, pieces: usize, piece: usize) -> Value
            "nzb": base64::engine::general_purpose::STANDARD.encode(nzb)})
 }
 
-/// A film's NZB, posted, as a Prepare asks for it. Includes a Matroska duration header so Prepare reads only the start.
+/// A film's NZB, posted with `PIECE`-byte segments.
 fn posted(world: &World, name: &str, pieces: usize) -> Value {
     posted_sized(world, name, pieces, PIECE)
 }
@@ -250,117 +251,102 @@ async fn done_it_gives_its_connections_back_by_itself() {
     until("12 are left", || world.provider.open() == SPARE).await;
 }
 
-/// Network-phase timings of a Prepare from `/v1/prepare`'s own response (excluding local NZB parse and catalog write).
-struct PrepareTiming {
-    gate_ms: u64,
-    archive_ms: u64,
-}
-
 /// Runs a Prepare in `lane` beside a running check, or without one, on a plan of `plan` connections.
-async fn prepare_beside(plan: usize, pieces: usize, check: bool, lane: &str) -> PrepareTiming {
-    // 64 KiB segments mean HEAD (256 KiB) takes 4 sequential BODY trips rather than 32, so the Gate and HEAD share
-    // the critical path instead of accumulating 32 trips of OS scheduling jitter.
-    const PREPARE_PIECE: usize = 64 * 1024;
+async fn prepare_beside(
+    plan: usize,
+    pieces: usize,
+    piece: usize,
+    check: bool,
+    lane: &str,
+) -> Timings {
     let world = world(plan).await;
     world.provider.far_away(Duration::from_millis(20));
     film(&world, "f", 30_000, Fault::None);
-    let mut asked = posted_sized(&world, "one", pieces, PREPARE_PIECE);
+    let mut asked = posted_sized(&world, "one", pieces, piece);
     asked["lane"] = lane.into();
-    // As many connections are open in both cases: only the check itself differs.
+    // As many connections are open and logged in for both cases: only the check itself differs.
     let health = world.ask("GET", "/v1/health", "", "").await.json();
     let open =
         usize::try_from(health["pool"]["playback"].as_u64().expect("playback")).expect("a count");
     if check {
         begin(&world, "f").await;
-        until("check running on all its connections", || {
-            world.provider.open() >= open && world.provider.asks("STAT", "f-") >= open * 10
+        until("check logged in on all its connections", || {
+            world.provider.alive() >= open
+        })
+        .await;
+        let warmed = world.provider.asks("STAT", "f-");
+        until("one full wave of questions after login", || {
+            world.provider.asks("STAT", "f-") >= warmed + open * 10
         })
         .await;
     } else {
         world.app.usenet.client().prewarm(open).await;
-        until("prewarmed connections open", || {
-            world.provider.open() >= open
+        until("prewarmed connections logged in", || {
+            world.provider.alive() >= open
         })
         .await;
     }
-    let before = world.provider.asks("STAT", "f-");
     let said = world.post("/v1/prepare", &asked).await;
     assert_eq!(said.status, 200, "{}", said.json());
     let body = said.json();
-    let gate_ms = body["timings"]["gateMs"].as_u64().expect("gateMs");
-    let archive_ms = body["timings"]["archiveMs"].as_u64().expect("archiveMs");
+    let timings: Timings =
+        serde_json::from_value(body["timings"].clone()).expect("prepare timings");
     let after = world.provider.asks("STAT", "f-");
     if check {
-        assert!(before > 0);
-        // Once the first BODY has completed a full round trip, any Forewatch question already on the wire before the
-        // Prepare began has finished; no further Forewatch questions may arrive while the Prepare runs.
-        let log = world.provider.asked();
+        // Check wire arrival order (`came`, before per-connection reply delays): once the second BODY arrives
+        // (one full round trip into Prepare), any Forewatch question sent before Prepare began has already arrived,
+        // and no further Forewatch questions may arrive while the Prepare runs.
+        let log = world.provider.came();
         let second_body = log
             .iter()
-            .position(|a| a == "BODY one1@x")
+            .position(|a| a == "BODY <one1@x>")
             .expect("second BODY of Prepare");
         let last_one = log
             .iter()
-            .rposition(|a| a.starts_with("BODY one") || a.starts_with("STAT one"))
+            .rposition(|a| a.starts_with("BODY <one") || a.starts_with("STAT <one"))
             .expect("last request of Prepare");
         assert!(second_body < last_one, "Prepare still running past BODY 1");
         let during_prepare = log[second_body..last_one]
             .iter()
-            .filter(|a| a.starts_with("STAT f-"))
+            .filter(|a| a.starts_with("STAT <f-"))
             .count();
         assert_eq!(
             during_prepare, 0,
             "plan {plan} ({lane}): {during_prepare} Forewatch questions arrived while Prepare was under way"
         );
-        if lane == "blocking" {
-            // A pressed Prepare's requests never queue behind more than the single already-sent wave on a connection.
-            let stood = world.provider.stood_behind("one", "f-");
-            let max_stood = stood.iter().copied().max().unwrap_or(0);
-            assert!(
-                max_stood <= 10,
-                "plan {plan}: pressed Prepare stood behind {max_stood} Forewatch questions"
-            );
-        }
         until("it goes on", || {
             world.provider.asks("STAT", "f-") > after + 50
         })
         .await;
         let _ = end(&world, "f").await;
     }
-    PrepareTiming {
-        gate_ms,
-        archive_ms,
-    }
+    timings
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_prepare_in_the_middle_is_no_later() {
-    // At 40 ms round-trip, a pressed Prepare's Gate finishes within 3 round trips (120 ms) of running alone, and
-    // archive header reads within 200 ms (allowing one extra spare-connection login of 3 round trips plus jitter).
-    const GATE_SLACK_MS: u64 = 120;
-    const ARCHIVE_SLACK_MS: u64 = 200;
+    // Matches #1431's 0.1 s bound on how long a Prepare takes to be ready (excluding local NZB XML parsing).
+    const NO_LATER_MS: u64 = 100;
+    // 64 KiB segments for pressed timings mean HEAD (256 KiB) takes 4 sequential BODY trips rather than 32, so the
+    // Gate and HEAD share the critical path instead of accumulating 32 trips of OS scheduling jitter.
+    const PREPARE_PIECE: usize = 64 * 1024;
     let _alone = TIMED.write().await;
-    // A Head start's Prepare stops new questions without letting go of those already sent.
-    let _ = prepare_beside(100, 300, true, "background").await;
-    // A pressed Prepare lets go of every check's questions and finishes no later across plan sizes.
+    // A Head start's Prepare stops new questions over a long (~1.3 s) 32-piece read without letting go of sent ones.
+    let _ = prepare_beside(100, 600, PIECE, true, "background").await;
+    // A pressed Prepare finishes no later across plan sizes (letting go of sent questions is proved by
+    // `a_press_of_another_copy_lets_go_of_the_questions_under_way`).
     for (plan, pieces) in [(100, 300), (20, 120), (12, 120), (10, 120), (4, 120)] {
-        let alone = prepare_beside(plan, pieces, false, "blocking").await;
-        let beside = prepare_beside(plan, pieces, true, "blocking").await;
+        let alone = prepare_beside(plan, pieces, PREPARE_PIECE, false, "blocking").await;
+        let beside = prepare_beside(plan, pieces, PREPARE_PIECE, true, "blocking").await;
+        let alone_ready = alone.total_ms.saturating_sub(alone.parse_ms);
+        let beside_ready = beside.total_ms.saturating_sub(beside.parse_ms);
         println!(
-            "plan {plan}: gate alone {}ms beside {}ms, archive alone {}ms beside {}ms",
+            "plan {plan}: ready alone {alone_ready}ms beside {beside_ready}ms (gate {}ms/{}ms, archive {}ms/{}ms)",
             alone.gate_ms, beside.gate_ms, alone.archive_ms, beside.archive_ms
         );
         assert!(
-            beside.gate_ms <= alone.gate_ms + GATE_SLACK_MS,
-            "plan {plan} gate: {}ms and {}ms",
-            alone.gate_ms,
-            beside.gate_ms
-        );
-        assert!(
-            beside.archive_ms <= alone.archive_ms + ARCHIVE_SLACK_MS,
-            "plan {plan} archive: {}ms and {}ms",
-            alone.archive_ms,
-            beside.archive_ms
+            beside_ready <= alone_ready + NO_LATER_MS,
+            "plan {plan}: {alone_ready}ms and {beside_ready}ms"
         );
     }
 }

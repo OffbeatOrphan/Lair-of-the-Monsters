@@ -350,6 +350,15 @@ impl Provider {
         }
     }
 
+    /// Every `BODY` and `STAT` request received so far, in wire arrival order (before the per-connection `far_away`
+    /// reply delay). Only a provider that is [`Provider::far_away`] records them.
+    pub fn came(&self) -> Vec<String> {
+        lock(&self.came)
+            .iter()
+            .map(|(line, _)| line.clone())
+            .collect()
+    }
+
     /// Of each request whose article's name starts with `name`: how many for an article of `other` waited before it on
     /// its connection when it came. Only a provider that is [`Provider::far_away`] counts them.
     pub fn stood_behind(&self, name: &str, other: &str) -> Vec<usize> {
