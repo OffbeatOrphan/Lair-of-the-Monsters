@@ -9,7 +9,9 @@ import http from 'node:http';
 import { configData } from '../../src/config/index.ts';
 import { lineTimes } from '../../src/indexers/lineDown.ts';
 import { indexerDns } from '../../src/localAddress.ts';
-import { grabRelease, ReleaseGrabError } from '../../src/play/releaseGrab.ts';
+import { grabIsFree, grabRelease, heldBack, ReleaseGrabError } from '../../src/play/releaseGrab.ts';
+import { WalkLimits } from '../../src/play/walk.ts';
+import { cacheNzbContent } from '../../src/health/nzbContentCache.ts';
 import { recall } from '../../src/play/sourceMemory.ts';
 import { isSourceFailure } from '../../src/backends/types.ts';
 import { captureLogs } from './capture-logs.ts';
@@ -47,9 +49,9 @@ function release(first: string, second: string) {
   return { ...sources[0], sources };
 }
 
-async function grab(rel: ReturnType<typeof release>) {
+async function grab(rel: ReturnType<typeof release>, beforePress?: WalkLimits) {
   let out: Awaited<ReturnType<typeof grabRelease>> | undefined, err: unknown;
-  await captureLogs(async () => { try { out = await grabRelease(rel); } catch (e) { err = e; } });
+  await captureLogs(async () => { try { out = await grabRelease(rel, { beforePress }); } catch (e) { err = e; } });
   return { out, err };
 }
 
@@ -113,4 +115,60 @@ test('the internet line stays down: a Release\'s Sources there are waited for on
     configData.indexers = configData.indexers.filter(i => !net.includes(i.name));
     Object.assign(lineTimes, usual);
   }
+});
+
+/** An Ambush's limits: at most `most` downloads from each indexer, those named `full` at it already. */
+const ambush = (most: number, ...full: string[]) => {
+  const limits = new WalkLimits();
+  limits.hold(() => most);
+  for (const indexer of full) for (let i = 0; i < most; i++) limits.downloads(indexer);
+  return limits;
+};
+const noneRefused = () => false;
+
+test('before a press: an indexer at its number is passed by, the next one\'s NZB is fetched and counted, a failed one too', async () => {
+  const rel = release('/404', '/ok');
+  const limits = ambush(1);
+  const { out } = await grab(rel, limits);
+  assert.equal(out?.source.indexerName, `B${run}-${n}`);
+  assert.deepEqual([limits.isFull(`A${run}-${n}`), limits.isFull(`B${run}-${n}`)], [true, true]);
+
+  const other = release('/ok', '/ok');
+  const { out: taken } = await grab(other, ambush(1, `A${run}-${n}`));
+  assert.equal(taken?.source.indexerName, `B${run}-${n}`);
+  assert.deepEqual(taken?.refused, [], 'an indexer at its number has not refused');
+});
+
+test('before a press: every indexer at its number, none is asked, and the Release is held, not bad', async () => {
+  const rel = release('/ok', '/ok');
+  const limits = ambush(1, `A${run}-${n}`, `B${run}-${n}`);
+  assert.equal(heldBack(rel, undefined, noneRefused, limits), true);
+  const { err } = await grab(rel, limits);
+  assert.ok(err instanceof ReleaseGrabError, String(err));
+  assert.deepEqual([err.held, isSourceFailure(err), err.refused], [true, false, []]);
+  assert.equal(asked.some(p => p.includes(`n=${n}&`)), false);
+  limits.lift();
+  assert.equal(heldBack(rel, undefined, noneRefused, limits), false);
+  assert.equal((await grab(rel, limits)).err, undefined);
+});
+
+test('before a press: one link gone and the other indexer at its number leaves the Release alive, still to be tried', async () => {
+  const rel = release('/404', '/ok');
+  const limits = ambush(1, `B${run}-${n}`);
+  const { err } = await grab(rel, limits);
+  assert.ok(err instanceof ReleaseGrabError, String(err));
+  assert.deepEqual([err.held, isSourceFailure(err)], [false, false], 'a download was made, so it counts');
+  assert.equal(recall(rel).dead, undefined);
+  assert.equal(heldBack(rel, undefined, noneRefused, limits), true, 'the gone Source is out, the other waits');
+  assert.equal(heldBack(rel, undefined, indexer => indexer === `B${run}-${n}`, limits), false, 'refused is not held');
+});
+
+test('before a press: an NZB that is here is taken though its indexer is at its number', async () => {
+  const rel = release('/ok', '/ok');
+  const limits = ambush(1, `A${run}-${n}`, `B${run}-${n}`);
+  cacheNzbContent(rel.sources[1].nzbUrl, VALID_NZB);
+  assert.equal(heldBack(rel, undefined, noneRefused, limits), false);
+  assert.equal(grabIsFree(rel, undefined, noneRefused, limits), true);
+  assert.equal((await grab(rel, limits)).out?.source.indexerName, `B${run}-${n}`);
+  assert.equal(asked.some(p => p.includes(`n=${n}&`)), false);
 });
