@@ -448,6 +448,56 @@ class PreflightTest(unittest.TestCase):
     def test_port_in_use_stops(self):
         self.assert_stops(self.world(free=False), 'port 1340', 'in use')
 
+    def _set_pace_and_limits(self, slug, pace_s=None, rate_limits=None, enabled=True):
+        kp = os.path.join(self.td, 'indexers.json')
+        with open(kp) as f:
+            keys = json.load(f)
+        entry = keys['indexers'][slug]
+        entry['enabled'] = enabled
+        if pace_s is None:
+            entry.pop('pace_s', None)
+        else:
+            entry['pace_s'] = pace_s
+        with open(kp, 'w') as f:
+            json.dump(keys, f)
+        os.chmod(kp, 0o600)
+        kf_path = os.path.join(self.td, 'config', 'config.json')
+        with open(kf_path) as f:
+            kf = json.load(f)
+        for ix in kf['indexers']:
+            if ix['url'].endswith('/%s/api' % slug):
+                ix['enabled'] = enabled
+                if rate_limits is None:
+                    ix.pop('rateLimits', None)
+                else:
+                    ix['rateLimits'] = rate_limits
+        with open(kf_path, 'w') as f:
+            json.dump(kf, f)
+
+    def test_standin_pace_and_app_pacing_limits_together_stop_a_check(self):
+        for limits, label in (({'burst': 5}, 'burst 5'),
+                              ({'perMinute': 20}, 'requests per minute 20'),
+                              ({'maxConcurrent': 2}, 'most at once 2'),
+                              ({'burst': 5, 'perMinute': 20, 'maxConcurrent': 2}, 'burst 5, requests per minute 20, most at once 2')):
+            with self.subTest(limits):
+                self._set_pace_and_limits('drunkenslug', pace_s=4, rate_limits=limits)
+                self.assert_stops(self.world(), 'drunkenslug', '4 s', label,
+                                  'python3 -I tools/brain/testbed.py indexer pace drunkenslug 0', "Indexers page")
+
+    def test_standin_pace_with_only_non_pacing_limits_or_disabled_indexer_passes(self):
+        self._set_pace_and_limits('drunkenslug', pace_s=4,
+                                  rate_limits={'cooldownMinutes': 30, 'searchesPerDay': 1000, 'grabsPerDay': 100, 'ambushGrabs': 3})
+        code, text = run_command(self.cfg, self.world())
+        self.assertEqual(code, 0, text)
+
+        self._set_pace_and_limits('drunkenslug', pace_s=None, rate_limits={'burst': 5, 'perMinute': 20, 'maxConcurrent': 2})
+        code, text = run_command(self.cfg, self.world())
+        self.assertEqual(code, 0, text)
+
+        self._set_pace_and_limits('drunkenslug', pace_s=4, rate_limits={'perMinute': 20}, enabled=False)
+        code, text = run_command(self.cfg, self.world())
+        self.assertEqual(code, 0, text)
+
     def test_problems_come_back_as_a_list(self):
         self.assertEqual(brainrun.preflight(self.cfg, self.world()), [])
         self.assertEqual(len(brainrun.preflight(self.cfg, self.world(free=False))), 1)
