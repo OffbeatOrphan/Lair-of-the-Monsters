@@ -108,7 +108,7 @@ impl Default for Settings {
             piece_inflight: 4,
             stat_inflight: 10,
             check_ahead_inflight: 500,
-            gate_threshold: 750,
+            gate_threshold: 300,
             slow_copy_sec: 4.5,
             gate_wait_sec: 2.0,
             retry_late_sec: 0.5,

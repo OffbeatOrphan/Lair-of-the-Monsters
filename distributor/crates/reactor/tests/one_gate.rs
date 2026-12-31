@@ -14,15 +14,15 @@ use stream_world::{Answer, Fault, World, until, video};
 /// Not smaller, for a Prepare reads the first 256 KB one piece after the other.
 const PIECE: usize = 8 * 1024;
 /// The gate's number, as it is when nobody changed it.
-const GATE: usize = 750;
+const GATE: usize = 300;
 /// The pieces that hold a film's first 256 KB.
 const START: usize = 32;
 /// The pieces of a film that is little more than its start, and one of them that the start does not need.
 const SMALL: usize = 40;
 const AFTER_START: &str = "film36@x";
-/// Two pieces the film's start does not need. The first was among the 300 that were asked for first, once; the other was not.
-const EARLY: &str = "film376@x";
-const LATER: &str = "film375@x";
+/// Two pieces the film's start does not need, both within the default gate.
+const EARLY: &str = "film150@x";
+const LATER: &str = "film151@x";
 
 async fn world(slow_copy_sec: f64) -> World {
     let settings = json!({"check_ahead": false, "slow_copy_sec": slow_copy_sec});
@@ -257,9 +257,10 @@ fn posted_parts(world: &World, parts: usize, pieces: usize, lane: &str) -> Value
 /// of fighting them in the same blocking FIFO queue.
 #[tokio::test(flavor = "multi_thread")]
 async fn archive_downloads_go_ahead_of_pressed_gate_questions() {
+    const FULL_GATE: usize = 750;
     let settings = json!({
         "check_ahead": false,
-        "gate_threshold": GATE,
+        "gate_threshold": FULL_GATE,
         "slow_copy_sec": 10.0,
         "retry_late_sec": 10.0,
     });
@@ -267,7 +268,7 @@ async fn archive_downloads_go_ahead_of_pressed_gate_questions() {
     world.provider.far_away(Duration::from_millis(20));
     world.app.usenet.client().prewarm(4).await;
     // 40 parts -> 40 parallel BODYs in open_all alongside 750 Gate STATs.
-    let asked = posted_parts(&world, 40, GATE, "blocking");
+    let asked = posted_parts(&world, 40, FULL_GATE, "blocking");
     let said = tokio::time::timeout(Duration::from_secs(20), world.post("/v1/prepare", &asked))
         .await
         .expect("an answer");
@@ -289,7 +290,7 @@ async fn archive_downloads_go_ahead_of_pressed_gate_questions() {
     assert_eq!(body_count, 40, "all 40 part BODYs were fetched");
     let timings = &said.json()["timings"];
     println!(
-        "40-part archive beside {GATE} STATs: stats_before_40th_body={stats_before_40th_body}, archiveMs={}, gateMs={}",
+        "40-part archive beside {FULL_GATE} STATs: stats_before_40th_body={stats_before_40th_body}, archiveMs={}, gateMs={}",
         timings["archiveMs"], timings["gateMs"]
     );
     // With BODY strictly ahead of Gate STAT and Gate leaving headroom while located runs, the 40 archive BODYs take over

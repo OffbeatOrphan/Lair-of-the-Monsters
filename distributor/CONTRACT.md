@@ -25,7 +25,7 @@ HTTP/1.1 and JSON on a Unix socket only Codename: Kaiju can open. The Rust types
 `POST /v1/config` (the whole of it each time):
 
 - `providers` (required, may be empty): `[{id, host, port, tls = true, verifyTls = true, username, password, connections, priority?, backbone?, accountType = "unlimited" | "block"}]`. Lower `priority` is asked first; left out it is 0, or 1 for a block account. A blank `backbone` is none.
-- `settings`: `piece_inflight` 4, `stat_inflight` 10, `check_ahead_inflight` 500, `gate_threshold` 750, `slow_copy_sec` 4.5, `gate_wait_sec` 2, `retry_late_sec` 0.5, `silent_provider_sec` 2, `check_ahead` true, `big_hole_pieces` 5. Any other key is ignored, a retired one too (`send_threshold`, until 0.9.6).
+- `settings`: `piece_inflight` 4, `stat_inflight` 10, `check_ahead_inflight` 500, `gate_threshold` 300, `slow_copy_sec` 4.5, `gate_wait_sec` 2, `retry_late_sec` 0.5, `silent_provider_sec` 2, `check_ahead` true, `big_hole_pieces` 5. Any other key is ignored, a retired one too (`send_threshold`, until 0.9.6).
 - `cache`: `memoryBytes` (128 MB), `diskBytes` (3 GB; 0 is off). `limits`: `maxPrepares` (16 when left out; null is none), `maxStreams`, `maxStreamsPerBiome`; null is none. Over one of them: 503 `busy` at once (`ApiError::busy`), never a wait and never a bad Source. A library hit and a `HEAD` do not count; a stream without `biome` counts toward `maxStreams` only.
 - A change never goes over a provider's plan: requests under way end on their connections, and new ones wait until those are closed.
 - `gate_wait_sec` and `silent_provider_sec` are checked and not used: prepare answers once its gate is open, and a silent provider is given up after a fixed 10 s.

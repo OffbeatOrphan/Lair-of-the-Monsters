@@ -85,7 +85,7 @@ test('GET returns the exact defaults', async () => {
       piece_inflight: 4,
       stat_inflight: 10,
       check_ahead_inflight: 500,
-      gate_threshold: 750,
+      gate_threshold: 300,
       slow_copy_sec: 4.5,
       gate_wait_sec: 2,
       retry_late_sec: 0.5,
@@ -290,7 +290,10 @@ test('going back to 0.9.5: it takes the settings this Version saved, with its ow
       assert.equal((await call('PUT', '', { ...chosen, check_ahead_inflight: 40 })).status, 200);
       const disk = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')).distributor.settings;
       const { effective } = v095.parseDistributorSettings({}, disk);
-      assert.deepEqual(effective, { ...v095.DISTRIBUTOR_SETTINGS_DEFAULTS, ...chosen });
+      const savedOverrides = Object.fromEntries(
+        Object.entries(chosen).filter(([k, v]) => v !== DISTRIBUTOR_SETTINGS_DEFAULTS[k as keyof typeof DISTRIBUTOR_SETTINGS_DEFAULTS]),
+      );
+      assert.deepEqual(effective, { ...v095.DISTRIBUTOR_SETTINGS_DEFAULTS, ...savedOverrides });
       assert.equal(effective.send_threshold, 300);
     }
   });

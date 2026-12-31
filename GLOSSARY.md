@@ -205,7 +205,7 @@ The code's name for the Yamata Reactor, Codename: Kaiju's own Rust program and i
 _Avoid_: proxy, relay, middleman
 
 **Gate**:
-The Distributor's check of one copy inside **Prepare**: it asks whether 750 of its pieces are there (as set; that many for each episode a whole-season set holds): the first 100, the very end, at least one of every archive part, and the rest spread evenly. It asks for them all in one run, so that one late answer holds back no other. Only when every one is there does it open and may the film play; one missing piece refuses the copy. A copy that is too slow to answer, wherever in the Gate, is left for another and not marked dead. For a **Head start** that time stands still while a pressed copy or a playing film goes before it; a press gives what is left of the Gate its whole time again. Before 0.9.6 it had two steps, 300 pieces and then the rest. In the app: Egress.
+The Distributor's check of one copy inside **Prepare**: it asks whether 300 of its pieces are there (as set; that many for each episode a whole-season set holds): the first 100, the very end, at least one of every archive part, and the rest spread evenly. It asks for them all in one run, so that one late answer holds back no other. Only when every one is there does it open and may the film play; one missing piece refuses the copy. A copy that is too slow to answer, wherever in the Gate, is left for another and not marked dead. For a **Head start** that time stands still while a pressed copy or a playing film goes before it; a press gives what is left of the Gate its whole time again. Before 0.9.6 it had two steps, 300 pieces and then the rest of 750. In the app: Egress.
 _Avoid_: filter, lock, threshold (the number, not the gate)
 
 **Door**:

@@ -271,7 +271,7 @@ try {
     const bigHole = form.getByLabel('Big hole threshold (pieces)');
     const checkAhead = form.getByRole('switch', { name: 'Forewatch' });
     assert.equal(await pieces.inputValue(), '4');
-    assert.equal(await form.getByLabel('Pieces to check before letting it out').inputValue(), '750');
+    assert.equal(await form.getByLabel('Pieces to check before letting it out').inputValue(), '300');
     await page.getByRole('heading', { name: 'Egress', exact: true }).waitFor();
     assert.equal(await bigHole.inputValue(), '5');
     assert.equal(await checkAhead.getAttribute('aria-checked'), 'true');
