@@ -158,7 +158,7 @@ function PlaceChoice({ ix, places, onBackup }: { ix: IndexerRow; places: number[
     <div className="mt-1 flex flex-col gap-0.5">
       <span className="flex flex-wrap items-center gap-2 text-[13px] font-medium text-text-muted">
         <label htmlFor={id}>
-          Use as<span className="sr-only">, {ix.name}</span>
+          Use as<span className="sr-only"> ({ix.name})</span>
         </label>
         <span className="relative inline-flex">
           <select
@@ -199,7 +199,8 @@ function PlaceChoice({ ix, places, onBackup }: { ix: IndexerRow; places: number[
       </span>
       {ix.backupPlace > 0 && (
         <span id={`${id}-note`} className={muted}>
-          Asked only when the indexers before it find nothing sure
+          {/* Named by number, not "before it": the table lists failing ones first. */}
+          Asked only when your main indexers{ix.backupPlace > 1 && ' and lower backups'} find nothing sure
         </span>
       )}
     </div>

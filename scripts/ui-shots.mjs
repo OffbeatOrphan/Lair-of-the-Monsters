@@ -470,6 +470,15 @@ try {
         await page.reload();
         await page.getByText('Resting', { exact: true }).waitFor();
       },
+      // The same three in an order: one Main, two backups, the last just chosen.
+      backups: async (page) => {
+        const long = 'Digital Carnage Usenet Indexer Community Edition';
+        await call('/api/indexers/Quiet%20Harbour/backup', { place: 1 });
+        await call(`/api/indexers/${encodeURIComponent(long)}/backup`, { place: 0 });
+        await page.reload();
+        await page.getByLabel(`Use as (${long})`).selectOption('Backup 2');
+        await page.getByText('Saved', { exact: true }).waitFor();
+      },
       edit: async (page) => {
         await page.getByRole('button', { name: /Update API key/ }).click();
         await page.getByRole('dialog').waitFor();
