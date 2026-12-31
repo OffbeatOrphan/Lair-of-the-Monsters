@@ -8,8 +8,12 @@
  * (the capabilities and test searches beside them), older lists' searches; within each, first come first served. One
  * that is stopped leaves the line unsent. One waits at most as long as it may take once sent, then it is given up
  * unsent (NoTurnError): the indexer was not asked, so that says nothing of it.
+ *
+ * Every request counts for the day as it gets its turn, limits or not (dayCounts.ts). Once the user's own limit for the day
+ * is reached, the others of that kind leave the line unsent.
  */
 import { getIndexers } from '../config/index.js';
+import { dayCounts } from './dayCounts.js';
 import { IndexerNotAskedError, type RequestFor, type RequestKind } from './door.js';
 import { rateLimitsOf, type RateLimits } from './rateLimits.js';
 
@@ -48,7 +52,7 @@ function placeOf({ kind, for: who }: TurnAsked): number {
   return who.what === 'list' && who.list < newest ? 3 : 2;
 }
 
-interface Waiting { asked: TurnAsked; go: () => void }
+interface Waiting { asked: TurnAsked; go: () => void; drop: (why: string) => void }
 
 class IndexerLine {
   /** How much of the burst is used up: it goes down at the pace of the requests per minute. */
@@ -90,7 +94,14 @@ class IndexerLine {
           if (waited) say(`waited ${seconds()} for its turn`);
           const turn = { kind };
           this.underWay.add(turn);
+          dayCounts.count(this.indexer, kind);
           resolve(() => { this.underWay.delete(turn); this.serve(); });
+          this.dropFull();
+        },
+        drop: why => {
+          leave();
+          if (waited) say(`left the line after ${seconds()}: ${why}`);
+          reject(new IndexerNotAskedError(`${this.indexer} was not asked: ${why[0].toLowerCase()}${why.slice(1)}`));
         },
       };
       this.waiting.push(mine);
@@ -111,8 +122,10 @@ class IndexerLine {
   /** Gives every turn that is free now, and looks again when the next one may be. */
   private serve(): void {
     clearTimeout(this.timer);
+    this.dropFull();
     const limits = limitsOf(this.indexer);
-    for (const w of this.waiting.filter(x => !takesTurn(limits, x.asked.kind))) w.go();
+    // One that goes can be the last of the day, and then the others have left.
+    for (const w of this.waiting.filter(x => !takesTurn(limits, x.asked.kind))) if (this.waiting.includes(w)) w.go();
     while (this.waiting.length > 0) {
       const wait = this.untilFree(limits);
       if (wait > 0) {
@@ -122,6 +135,14 @@ class IndexerLine {
       if (limits.perMinute !== undefined) this.used++;
       for (const { asked: { for: who } } of this.waiting) if (who.what === 'list') newest = Math.max(newest, who.list);
       this.waiting.reduce((first, w) => (placeOf(w.asked) < placeOf(first.asked) ? w : first)).go();
+    }
+  }
+
+  /** Those of a kind whose day is used up, by the user's own limit, leave unsent. */
+  private dropFull(): void {
+    for (const w of this.waiting) {
+      const why = dayCounts.full(this.indexer, w.asked.kind);
+      if (why) w.drop(why);
     }
   }
 

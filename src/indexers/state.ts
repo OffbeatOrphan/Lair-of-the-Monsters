@@ -1,7 +1,7 @@
 /**
  * What the app knows of each indexer over a restart, `indexer-state.json` in the settings folder: one object with a part
  * for each user, and in a part one entry for each indexer, by its name in the settings. `cooldowns` is cooldown.ts's, `days`
- * the day counts'. No key goes in it.
+ * dayCounts.ts's. No key goes in it.
  *
  * It is read once, at the start, and only for the indexers the settings have then. A file that is missing or damaged, or
  * an entry its part can't read, counts as nothing known; a save that fails leaves the old file and what is in memory. An
@@ -22,6 +22,8 @@ export interface StatePart<T> {
   get(indexer: string): T | undefined;
   /** Keeps the entry and saves the file; undefined forgets it. Nothing is kept for an indexer the settings don't have. */
   set(indexer: string, entry: T | undefined): void;
+  /** The same for an entry that changes often: the file is saved within SOON_MS, so a crash loses no more than that. */
+  setSoon(indexer: string, entry: T): void;
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -45,6 +47,9 @@ function readFile(): Record<string, unknown> {
 const parts = new Map<PartName, { entries: Map<string, unknown>; read: (entry: unknown) => unknown }>();
 let onDisk = readFile();
 let saveFailed = false;
+const SOON_MS = 1_000;
+/** Runs while something in memory is not in the file yet. */
+let soon: ReturnType<typeof setTimeout> | undefined;
 
 function fill(part: PartName): void {
   const { entries, read } = parts.get(part)!;
@@ -58,6 +63,8 @@ function fill(part: PartName): void {
 }
 
 function save(): void {
+  clearTimeout(soon);
+  soon = undefined;
   // A part nobody has asked for yet stays as it was read.
   const whole = { ...onDisk, ...Object.fromEntries([...parts].map(([name, part]) => [name, Object.fromEntries(part.entries)])) };
   try {
@@ -81,7 +88,17 @@ export function statePart<T>(part: PartName, read: (entry: unknown) => T | undef
       if (entry !== undefined) entries.set(indexer, entry);
       save();
     },
+    setSoon(indexer, entry) {
+      if (!isSaved(indexer)) return;
+      entries.set(indexer, entry);
+      soon ??= setTimeout(save, SOON_MS).unref();
+    },
   };
+}
+
+/** Saves what still waits to be saved, as the app stops. */
+export function flushIndexerState(): void {
+  if (soon) save();
 }
 
 export function renameIndexerState(from: string, to: string): void {
@@ -102,8 +119,10 @@ export function forgetIndexerState(indexer: string): void {
   if (changed) save();
 }
 
-/** Reads the file again, as a restart does. For tests. */
+/** Reads the file again, as a restart after a crash does: what was not saved yet is lost. For tests. */
 export function rereadIndexerState(): void {
+  clearTimeout(soon);
+  soon = undefined;
   onDisk = readFile();
   for (const part of parts.keys()) fill(part);
 }

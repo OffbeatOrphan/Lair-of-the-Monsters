@@ -8,6 +8,7 @@
 import type { UsenetIndexer } from '../types.js';
 import { changeConfig, configData, saveConfigFile } from './schema.js';
 import { cooldown } from '../indexers/cooldown.js';
+import { dayCounts } from '../indexers/dayCounts.js';
 import { forgetIndexerState, renameIndexerState } from '../indexers/state.js';
 
 export function getIndexers(): UsenetIndexer[] {
@@ -58,6 +59,7 @@ export function updateIndexer(name: string, updates: Partial<UsenetIndexer>): Us
   });
   if (updated.name !== name) renameIndexerState(name, updated.name);
   if (before && updated.apiKey !== before.apiKey) cooldown.keyChanged(updated.name, before.apiKey);
+  dayCounts.followLimits(updated.name);
   return updated;
 }
 
