@@ -12,6 +12,7 @@ import { clearNzbCache } from '../../src/health/nzbContentCache.ts';
 import { cooldown } from '../../src/indexers/cooldown.ts';
 import { fetchThroughDoor } from '../../src/indexers/door.ts';
 import { line, type TurnAsked } from '../../src/indexers/line.ts';
+import { clearKeptSearches } from '../../src/indexers/searchCache.ts';
 import type { IndexerReply } from '../../src/indexers/reply.ts';
 import { fetchIndexerCaps } from '../../src/parsers/newznabClient.ts';
 import { runTestSearch } from '../../src/parsers/indexerTestSearch.ts';
@@ -51,6 +52,7 @@ afterEach(() => {
   Object.assign(cooldown, kept.cooldown); Object.assign(line, kept.line);
   bindDetailedLog(() => true);
   answer = {}; asked = [];
+  clearKeptSearches(); // the tests ask the same search again
 });
 
 const searcher = () => new UsenetSearcher({ name: 'Door', url: `${base}/api`, apiKey: KEY, enabled: true, local: true });
