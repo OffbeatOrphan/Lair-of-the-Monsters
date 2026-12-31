@@ -4,6 +4,7 @@
 // content (an invalid body) or a link the indexer says is gone (404, or an
 // error payload with Newznab code 300, no such item) is a Source failure.
 // Run: npm run test:unit
+import './own-config.ts';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -94,7 +95,7 @@ test('walkGrab handles a non-string indexer name without throwing', async () => 
     await captureLogs(async () => {
       await walkGrab(url, `Odd Name Test ${n}`, '', 123 as unknown as string);
     });
-    assert.equal(getCachedNzbContent(url), VALID_NZB);
+    assert.equal(await getCachedNzbContent(url), VALID_NZB);
   } finally {
     configData.indexers = prev;
   }

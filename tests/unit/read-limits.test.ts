@@ -1,6 +1,7 @@
 // A largest size for NZBs and for indexer answers: a large but honest one is read whole, one past the limit
 // stops being read at the limit and the viewer goes on to the next Source.
 // Run: npm run test:unit
+import './own-config.ts';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';

@@ -32,7 +32,7 @@ const { handleStream } = await import('../../src/play/streamHandler.ts');
 const { createPlayStreamRoutes } = await import('../../src/routes/play.ts');
 const { clearRegenerationGroups, getRegenerationGroup } = await import('../../src/play/regeneration.ts');
 const { forgetDeadSources } = await import('../../src/play/sourceMemory.ts');
-const { cacheNzbContent } = await import('../../src/health/nzbContentCache.ts');
+const { clearNzbCache } = await import('../../src/health/nzbContentCache.ts');
 const { decodeTileEnvelope } = await import('../../src/play/redirectHelpers.ts');
 const { grabTimes } = await import('../../src/backends/nzbGrab.ts');
 const { getSessionPromise } = await import('../../src/play/playEntry.ts');
@@ -651,12 +651,12 @@ test('over a self-redirect on a maybe that came back, a sure Release below it th
   assert.deepEqual(checks(from, [sure, unjudged]), [1, 1]);
 });
 
-// The NZB kept for the check can be gone from memory when the prepare asks for it. The indexer is asked again, and its
+// The NZB kept for the check can be gone when the prepare asks for it. The indexer is asked again, and its
 // link may be gone by then: that is its own link's fault, as at the first grab.
 for (const clicked of [false, true]) {
   const who = clicked ? 'a clicked entry\'s hunt' : 'Pulse Hunt';
   const start = (entries: Entry[], title: string) => plays((clicked ? entryOf(entries, title) : entries[0]).url);
-  /** An indexer hands over the NZB once, then its link is gone; the check is held until the kept NZB has left memory.
+  /** An indexer hands over the NZB once, then its link is gone; the check is held until the kept NZB is gone.
    *  Names of their own: an indexer other tests have timed would be asked first. */
   const goneAtPrepare = async (title: string) => {
     let pass!: (a: PrepareAnswer) => void;
@@ -666,7 +666,7 @@ for (const clicked of [false, true]) {
     const from = reactor.prepares.length;
     const forgetNzb = async () => {
       await until(() => triedSince(from).includes(title), 'the check is under way');
-      for (let i = 0; i < 50; i++) cacheNzbContent(`http://other.invalid/${title}/${i}`, 'x'); // the most NZBs kept
+      await clearNzbCache();
       pass({});
       reactorSays.delete(title);
     };
@@ -948,7 +948,7 @@ test('leaving the player while a copy is being prepared: it finishes, and is rea
   const player = new AbortController();
   const pressed = fetch(entries[0].url, { redirect: 'manual', signal: player.signal }).catch(() => undefined);
   await until(() => triedSince(from).includes(one), 'the first is checked');
-  for (let i = 0; i < 50; i++) cacheNzbContent(`http://other.invalid/exit/${i}`, 'x'); // the most NZBs kept
+  await clearNzbCache();
   held.push(one);
   pass({});
   await until(() => main.grabbed.length === 2, 'the copy is being prepared');

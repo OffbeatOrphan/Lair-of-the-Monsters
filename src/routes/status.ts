@@ -39,22 +39,26 @@ export function createStatusRoutes(deps: StatusDeps): Router {
 
   router.post('/clear-cache', async (_req, res) => {
     try {
-      const { searches, sources, freedBytes } = await deps.clearCache();
+      const { searches, sources, nzbs = 0, freedBytes } = await deps.clearCache();
       const s = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-      const freed = typeof freedBytes === 'number' && freedBytes > 0 ? formatBytes(freedBytes) : '';
+      const freed = [
+        ...(nzbs > 0 ? [s(nzbs, 'downloaded NZB', 'downloaded NZBs')] : []),
+        ...(typeof freedBytes === 'number' && freedBytes > 0 ? [`${formatBytes(freedBytes)} of cached video`] : []),
+      ].join(' and ');
       let message: string;
       if (searches + sources === 0 && !freed) {
         message = 'The cache was already empty. Settings stay.';
       } else if (freed && searches + sources === 0) {
-        message = `Cleared ${freed} of cached video. Settings stay.`;
+        message = `Cleared ${freed}. Settings stay.`;
       } else if (freed) {
-        message = `Cleared ${s(searches, 'saved search', 'saved searches')}, what it remembered of ${s(sources, 'Source', 'Sources')}, and ${freed} of cached video. Settings stay.`;
+        message = `Cleared ${s(searches, 'saved search', 'saved searches')}, what it remembered of ${s(sources, 'Source', 'Sources')}, and ${freed}. Settings stay.`;
       } else {
         message = `Cleared ${s(searches, 'saved search', 'saved searches')} and what it remembered of ${s(sources, 'Source', 'Sources')}. Settings stay.`;
       }
       res.json({
         searches,
         sources,
+        nzbs,
         ...(freedBytes !== undefined ? { freedBytes } : {}),
         message,
       });

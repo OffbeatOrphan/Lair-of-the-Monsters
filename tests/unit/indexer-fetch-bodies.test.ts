@@ -2,6 +2,7 @@
 // without its wrapper), and that an answer nobody reads is let go of: an NZB grab that is refused stops reading at once
 // and gives its connection back.
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/indexer-fetch-bodies.test.ts
+import './own-config.ts';
 import { test, after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';

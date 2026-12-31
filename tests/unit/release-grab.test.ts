@@ -2,6 +2,7 @@
 // A link the indexer took down (a 404, or an error payload with code 300) is that indexer's Source alone: the
 // Release's Source on the next indexer is fetched. A refusal (429) names the indexer, and the Source stays alive.
 // Run: npm run test:unit
+import './own-config.ts';
 import { test, after, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import type dns from 'node:dns';

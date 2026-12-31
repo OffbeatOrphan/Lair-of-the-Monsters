@@ -193,6 +193,12 @@ try {
         assert.deepEqual(marksIn(fs.readFileSync(full, 'utf8'), SECRETS), [], `no saved key or password is in config/${file}`);
       }
     }
+    const nzbs = fs.readdirSync(`${root}/config/nzb-cache`);
+    assert.ok(nzbs.length > 0, 'NZBs were kept');
+    for (const file of nzbs) {
+      assert.match(file, /^[0-9a-f]{64}\.nzb(\.\d+\.tmp)?$/);
+      assert.deepEqual(marksIn(fs.readFileSync(`${root}/config/nzb-cache/${file}`, 'utf8'), SECRETS), [], 'no saved key or password is in a kept NZB');
+    }
   };
   const noName = (log) => { for (const n of NAMES) assert.deepEqual(linesWith(log, n).slice(0, 12), [], `"${n}" is not in the log`); };
 
