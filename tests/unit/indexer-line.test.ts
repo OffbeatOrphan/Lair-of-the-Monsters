@@ -85,16 +85,17 @@ test('never more at once than "most at once": a turn is free again only once the
   assert.deepEqual(q.names(), ['0', '1', '2']);
 });
 
-test('the order: a press, other downloads, the newest list, older lists; first come first served within each', async () => {
+test('the order: a press, other downloads, the newest list, older lists, a Survey; first come first served within each', async () => {
   limit({ maxConcurrent: 1 });
   const q = queue();
   const older = listNo(), old = listNo(), newest = listNo();
   q.ask('first', 'search', newest);
+  q.ask('survey', 'search', { what: 'survey' });
   q.ask('older 1', 'search', older); q.ask('old 1', 'search', old); q.ask('older 2', 'search', older);
   q.ask('newest 1', 'search', newest); q.ask('caps', 'caps'); q.ask('newest 2', 'search', newest);
   q.ask('ambush', 'grab', AMBUSH); q.ask('press', 'grab', PRESS); q.ask('ambush 2', 'grab', AMBUSH);
-  for (let i = 0; i < 10; i++) { await settle(); q.sent[i]?.done(); }
-  assert.deepEqual(q.names(), ['first', 'press', 'ambush', 'ambush 2', 'newest 1', 'caps', 'newest 2', 'older 1', 'old 1', 'older 2']);
+  for (let i = 0; i < 11; i++) { await settle(); q.sent[i]?.done(); }
+  assert.deepEqual(q.names(), ['first', 'press', 'ambush', 'ambush 2', 'newest 1', 'caps', 'newest 2', 'older 1', 'old 1', 'older 2', 'survey']);
 });
 
 test('a press that comes while others wait gets the next free turn, and so does an Ambush once it is pressed', async () => {

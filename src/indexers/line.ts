@@ -5,7 +5,7 @@
  * from the settings each time a turn is given, so a changed number holds for those that wait too.
  *
  * Who goes first is looked at again at every free turn: a press's downloads, other downloads, the newest list's searches
- * (the capabilities and test searches beside them), older lists' searches; within each, first come first served. One
+ * (the capabilities and test searches beside them), older lists' searches, a Survey's; within each, first come first served. One
  * that is stopped leaves the line unsent. One waits at most as long as it may take once sent, then it is given up
  * unsent (NoTurnError): the indexer was not asked, so that says nothing of it.
  *
@@ -50,6 +50,7 @@ let newest = 0;
 
 function placeOf({ kind, for: who }: TurnAsked): number {
   if (kind === 'grab') return who.what === 'press' || (who.what === 'ambush' && who.pressed?.aborted) ? 0 : 1;
+  if (who.what === 'survey') return 4;
   return who.what === 'list' && who.list < newest ? 3 : 2;
 }
 
@@ -81,7 +82,7 @@ class IndexerLine {
         clearTimeout(limit);
         stop?.removeEventListener('abort', onStop);
         this.waiting = this.waiting.filter(w => w !== mine);
-        if (waited && who.what === 'list') who.inLine?.(false);
+        if (waited && 'inLine' in who) who.inLine?.(false);
       };
       const onStop = () => {
         leave();
@@ -111,7 +112,7 @@ class IndexerLine {
       this.serve();
       if (!this.waiting.includes(mine)) return;
       waited = true;
-      if (who.what === 'list') who.inLine?.(true);
+      if ('inLine' in who) who.inLine?.(true);
       stop?.addEventListener('abort', onStop, { once: true });
       limit = setTimeout(() => {
         leave();

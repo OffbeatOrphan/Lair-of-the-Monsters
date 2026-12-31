@@ -14,7 +14,7 @@ import { indexerLimitWords } from '../indexerFetch.js';
 import { IndexerNotAskedError } from '../indexers/door.js';
 import { cleanIndexerWords } from '../indexers/reply.js';
 import { NoTurnError } from '../indexers/line.js';
-import { StillOut, type InLine, type ListSearch } from '../indexers/listSearch.js';
+import { StillOut, type Asker, type InLine } from '../indexers/listSearch.js';
 import { askSearchPage } from '../indexers/searchPage.js';
 import { NewznabErrorReply } from './newznabClient.js';
 import { stripDiacritics, tagSeasonPack, normalizeTitle, extractTitleFromRelease, buildSeriesPackPaginationMaxPages, buildSeasonPackPaginationMaxPages, extractSeasonTokens } from './titleMatching.js';
@@ -45,7 +45,7 @@ function failureWords(error: any): string {
  * several episodes that hold the asked one (`S04E28E29E30` for S04E29), which no episode's search finds. Such a file is
  * no season pack, and its size per episode is its share of its own episodes, not of the season's.
  */
-function keptFromSeasonSearch(fits: NZBSearchResult[], season: number, episode: number, episodesInSeason: number | undefined): NZBSearchResult[] {
+export function keptFromSeasonSearch(fits: NZBSearchResult[], season: number, episode: number, episodesInSeason: number | undefined): NZBSearchResult[] {
   const runs = fits.flatMap(r => {
     const episodes = episodesInRun(r.title, season, episode);
     return episodes ? [{ ...r, estimatedEpisodeSize: Math.round(r.size / episodes) }] : [];
@@ -73,7 +73,7 @@ export class UsenetSearcher {
 
   /** `list`: the list its requests are for; without one they are a settings page's. `half`: the searches still out of the
    *  indexers it is asked beside. */
-  constructor(private indexer: UsenetIndexer, private list?: ListSearch, private half = new StillOut()) {}
+  constructor(private indexer: UsenetIndexer, private list?: Asker, private half = new StillOut()) {}
 
   /** A request of this search got no answer (Search memory's miss): how, in words, when the indexer did not fail: it
    *  timed out, or the request was never sent. It is not asked again in this search then (`timedOut`). */
@@ -614,6 +614,30 @@ export class UsenetSearcher {
       }
       return [];
     }
+  }
+
+  /**
+   * A whole season in one request, for a Survey: by an ID (no episode is named), or by the show's name (`Show S04`, the
+   * season pack's search, so a list's answer to it serves here too). By name, what the name filters keep; which episodes
+   * a release holds is for the caller to say (`keptFromSeasonSearch` for the packs).
+   */
+  async searchTVSeason(season: number, by: { id: { idParam: string; idValue: string } } | { title: string; year?: string; country?: string; otherNames?: string[]; titleYear?: string }): Promise<NZBSearchResult[]> {
+    return withSearchIndexer(this.indexer.name, async () => {
+      if ('title' in by) {
+        const query = stripDiacritics(`${by.title} S${season.toString().padStart(2, '0')}`);
+        const found = await this.search(query, '5000', buildSeasonPackPaginationMaxPages(SEARCH_SWITCHES));
+        return found.filter(r => nameKeeps(by.title, r.title, by.year, by.country, by.otherNames, by.titleYear));
+      }
+      try {
+        slog(`🔍 Season search for ${by.id.idParam}: ${named(by.id.idValue)} S${season} at ${this.indexer.name} ${this.timeoutLabel()}`);
+        return await this.askPages({ t: 'tvsearch', apikey: this.indexer.apiKey, season, extended: 1, [by.id.idParam]: by.id.idValue }, false);
+      } catch (error: any) {
+        const missed = this.missedAnswer(error);
+        if (missed) slog(`⏱️  ${this.indexer.name} ${missed}`);
+        else if (!this.noteFailure(error)) console.error(`❌ Season search error for ${this.indexer.name}: ${failureWords(error)}`);
+        return [];
+      }
+    });
   }
 
   /**

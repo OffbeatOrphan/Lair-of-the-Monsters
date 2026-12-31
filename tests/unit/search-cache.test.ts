@@ -359,6 +359,25 @@ test('a newer list that joins a request in the line gives it its number', async 
   assert.equal(one.asked.length, 1);
 });
 
+test("a list that joins a Survey's request in the line makes it the list's, and is told that it waits", async () => {
+  let turn = () => {};
+  let waits: RequestFor | undefined;
+  line.waitForTurn = asked => {
+    waits = asked.for;
+    if ('inLine' in asked.for) asked.for.inLine?.(true);
+    return new Promise(go => { turn = () => go(() => {}); });
+  };
+  const told: boolean[] = [];
+  const a = page(one.entry, 'Quokka', {}, { for: { what: 'survey' } });
+  await until(() => waits !== undefined, 'the line');
+  const b = page(one.entry, 'Quokka', {}, { for: { what: 'list', list: 9, inLine: w => told.push(w) } });
+  assert.deepEqual([waits!.what, (waits as { list?: number }).list], ['list', 9]);
+  assert.deepEqual(told, [true]);
+  turn();
+  await Promise.all([a, b]);
+  assert.equal(one.asked.length, 1);
+});
+
 test('everyone who shares a request is told while it waits in the line, who joins later too', async () => {
   let its: Extract<RequestFor, { what: 'list' }> | undefined, turn = () => {};
   line.waitForTurn = asked => { its = asked.for as typeof its; its!.inLine?.(true); return new Promise(go => { turn = () => { its!.inLine?.(false); go(() => {}); }; }); };
@@ -376,4 +395,33 @@ test('a test search asks the indexer each time', async () => {
   await page(one.entry, 'test');
   for (let i = 0; i < 2; i++) assert.equal((await quiet(() => runTestSearch(fetchThroughDoor, one.entry.url, 'key-one', 'ua', true, 'One'))).ok, true);
   assert.equal(one.asked.length, 3);
+});
+
+test("a Survey's season search by ID names no episode, reads one page, and is asked once; by name it is the season pack's", async () => {
+  const { SurveySearch } = await import('../../src/indexers/listSearch.ts');
+  one.says = () => ({ body: rss(['Quokka.S02E01.1080p.WEB.x264-GRP', 'Quokka.S02E02.1080p.WEB.x264-GRP'], { total: 300 }) });
+  const byId = { id: { idParam: 'imdbid', idValue: '1234567' } };
+  for (const episode of [1, 2]) {
+    const searcher = new UsenetSearcher(one.entry, new SurveySearch());
+    assert.equal((await searcher.searchTVSeason(2, byId)).length, 2, `episode ${episode}`);
+    assert.ok(searcher.allAnswered());
+  }
+  assert.equal(one.asked.length, 1);
+  assert.deepEqual(['t', 'season', 'ep', 'imdbid', 'offset'].map(k => one.asked[0].get(k)), ['tvsearch', '2', null, '1234567', null]);
+  one.says = () => ({ body: rss(['Quokka.S02.1080p.WEB.x264-GRP', 'Another.Show.S02.1080p.WEB.x264-GRP']) });
+  const found = await new UsenetSearcher(one.entry, new SurveySearch()).searchTVSeason(2, { title: 'Quokka' });
+  assert.deepEqual(found.map(r => r.title), ['Quokka.S02.1080p.WEB.x264-GRP']);
+  assert.equal(one.asked[1].get('q'), 'Quokka S02');
+});
+
+test("a Survey's search whose asker has gone is cut off", async () => {
+  const { SurveySearch } = await import('../../src/indexers/listSearch.ts');
+  one.says = () => ({ never: true });
+  const gone = new AbortController();
+  const searcher = new UsenetSearcher(one.entry, new SurveySearch(gone.signal));
+  const found = searcher.searchTVSeason(2, { id: { idParam: 'imdbid', idValue: '1' } });
+  await until(() => one.asked.length === 1, 'the request');
+  gone.abort(new Error('nobody waits'));
+  assert.deepEqual(await found, []);
+  assert.equal(searcher.allAnswered(), false);
 });

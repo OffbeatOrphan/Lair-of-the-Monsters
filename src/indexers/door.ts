@@ -16,12 +16,14 @@ export type RequestKind = 'search' | 'grab' | 'caps' | 'test';
 
 /** What a request is for: a press; an Ambush, until its `pressed` aborts, as a press then waits on it; a list, the
  *  newest with the highest number, told when its request begins to wait in the indexer's line and when it no longer does
- *  (`inLine`, never called for one that gets its turn at once); a page of the settings, or the app's own upkeep. */
+ *  (`inLine`, never called for one that gets its turn at once); a page of the settings, or the app's own upkeep; a
+ *  Survey, which nobody is about to watch from. */
 export type RequestFor =
   | { what: 'press' }
   | { what: 'ambush'; pressed?: AbortSignal }
   | { what: 'list'; list: number; inLine?: (waits: boolean) => void }
-  | { what: 'page' };
+  | { what: 'page' }
+  | { what: 'survey'; inLine?: (waits: boolean) => void };
 
 export interface DoorRequest {
   indexer?: string;
