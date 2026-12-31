@@ -1,10 +1,12 @@
 // The line (src/indexers/line.ts): burst, requests per minute and "most at once" of one indexer, who goes first, and
 // what becomes of a request that is stopped or waits too long. On a clock the test moves.
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/indexer-line.test.ts
+import './own-config.ts';
 import { test, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { configData } from '../../src/config/schema.ts';
+import { addIndexer, configData, deleteIndexer, updateIndexer } from '../../src/config/index.ts';
 import type { RequestFor, RequestKind } from '../../src/indexers/door.ts';
+import { removeIndexer, restoreIndexer } from '../../src/indexers/indexerTable.ts';
 import { line, NoTurnError } from '../../src/indexers/line.ts';
 import type { RateLimits } from '../../src/indexers/rateLimits.ts';
 import { captureLogs } from './capture-logs.ts';
@@ -185,4 +187,39 @@ test('the log says how long a request waited, that it gave up, and nothing of on
   assert.deepEqual(log.split('\n').filter(l => l.startsWith('⏳')), [
     `⏳ ${name}: an NZB download was not sent, as no turn came in 2.0 s`,
     `⏳ ${name}: a search waited 3.0 s for its turn`]);
+});
+
+test('renaming an indexer carries its line along, while removing it keeps its bucket for Undo or re-adding', async () => {
+  const renamed = `${name} Renamed`;
+  limit({ perMinute: 1 });
+  const q = queue();
+  q.ask('first');
+  await settle();
+  assert.deepEqual(q.names(), ['first']);
+  q.sent[0].done();
+
+  updateIndexer(name, { name: renamed });
+  q.ask('after rename', 'search', { what: 'page' }, { indexer: renamed });
+  await settle();
+  assert.deepEqual(q.names(), ['first'], 'renamed indexer keeps its used bucket and waits');
+
+  // Adding a fresh indexer under the old name starts clean.
+  addIndexer({ name, url: 'http://i/api', apiKey: 'k', rateLimits: { perMinute: 1 } });
+  q.ask('fresh old name', 'search', { what: 'page' }, { indexer: name });
+  await settle();
+  assert.deepEqual(q.names(), ['first', 'fresh old name']);
+  q.sent[1].done();
+
+  // Removing and Undo keeps the bucket full; deleting and re-adding the same name does too.
+  const { undo } = removeIndexer(name);
+  assert.equal(restoreIndexer(undo!).ok, true);
+  q.ask('after undo', 'search', { what: 'page' }, { indexer: name });
+  await settle();
+  assert.deepEqual(q.names(), ['first', 'fresh old name'], 'Undo does not empty the bucket');
+
+  deleteIndexer(name);
+  addIndexer({ name, url: 'http://i/api', apiKey: 'k', rateLimits: { perMinute: 1 } });
+  q.ask('after re-add', 'search', { what: 'page' }, { indexer: name });
+  await settle();
+  assert.deepEqual(q.names(), ['first', 'fresh old name'], 're-adding the same name does not empty the bucket');
 });

@@ -16,6 +16,7 @@ import { getIndexers } from '../config/index.js';
 import { dayCounts } from './dayCounts.js';
 import { IndexerNotAskedError, type RequestFor, type RequestKind } from './door.js';
 import { rateLimitsOf, type RateLimits } from './rateLimits.js';
+import { onIndexerRename } from './state.js';
 
 export interface TurnAsked {
   indexer: string;
@@ -62,7 +63,9 @@ class IndexerLine {
   private waiting: Waiting[] = [];
   private timer?: ReturnType<typeof setTimeout>;
 
-  constructor(private readonly indexer: string) {}
+  constructor(private indexer: string) {}
+
+  rename(to: string): void { this.indexer = to; }
 
   get waits(): number { return this.waiting.length; }
 
@@ -159,6 +162,13 @@ class IndexerLine {
 }
 
 const lines = new Map<string, IndexerLine>();
+onIndexerRename((from, to) => {
+  const its = lines.get(from);
+  if (!its) return;
+  lines.delete(from);
+  its.rename(to);
+  lines.set(to, its);
+});
 function lineOf(indexer: string): IndexerLine {
   let its = lines.get(indexer);
   if (!its) lines.set(indexer, its = new IndexerLine(indexer));

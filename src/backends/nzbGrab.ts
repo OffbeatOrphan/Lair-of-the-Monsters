@@ -7,6 +7,7 @@
 
 import { userAgent } from '../userAgent.js';
 import { fetchThroughDoor, IndexerNotAskedError, type RequestFor } from '../indexers/door.js';
+import { cleanIndexerWords } from '../indexers/reply.js';
 import { NoTurnError } from '../indexers/line.js';
 import { namedIndexerIsLocal } from '../indexers/indexerPlace.js';
 import { reachIndexer } from '../indexers/lineDown.js';
@@ -144,7 +145,7 @@ export async function grabNzb(
     // privileges, 5xx request or download limit, ...) is the indexer refusing us, the Source kept.
     const errorTag = parseNewznabErrorTag(nzbContent);
     if (errorTag) {
-      const errorMsg = errorTag.description || 'Unknown indexer error';
+      const errorMsg = cleanIndexerWords(errorTag.description ?? '', { url: nzbUrl, names: [title], maxChars: 200 }) || 'Unknown indexer error';
       const code = errorTag.code;
       if (code === '300') throw new LinkGoneError(`Indexer says the NZB is gone (code 300): ${errorMsg}`);
       throw new Error(`Indexer ${indexerForLog} refused the grab: ${errorMsg} (code ${code ?? 'none'}; indexer unavailable, Source kept)`);

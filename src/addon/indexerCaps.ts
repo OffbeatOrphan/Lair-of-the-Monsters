@@ -53,7 +53,7 @@ const defaults: CapsKeeperDeps = {
 
 /** True when the fetch got no answer from the indexer at all: no connection, or none before the timeout. */
 function noAnswer(error: unknown): boolean {
-  return axios.isAxiosError(error) && !error.response;
+  return (axios.isAxiosError(error) && !error.response) || (error as Error | undefined)?.name === 'TimeoutError';
 }
 
 function createCapsKeeper(deps: Partial<CapsKeeperDeps>) {

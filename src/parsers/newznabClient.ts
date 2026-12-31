@@ -9,6 +9,7 @@ import { parseStringPromise } from 'xml2js';
 import { NZBSearchResult, IndexerCaps } from '../types.js';
 import { userAgent } from '../userAgent.js';
 import { askThroughDoor } from '../indexers/door.js';
+import { cleanIndexerWords } from '../indexers/reply.js';
 import { CAPS_VERSION } from '../config/capsMigration.js';
 import { capReleaseName } from './metadataParsers.js';
 import { MAX_INDEXER_LANGUAGES, mergeLanguageLists, splitIndexerLanguages } from '../utils/languageCodes.js';
@@ -46,9 +47,15 @@ function apiLimitsOf(channel: any): ApiLimits | undefined {
  * for a wrong or reset key, a reached limit and the like, so it is a failed request, never "no results".
  */
 export class NewznabErrorReply extends Error {
-  constructor(readonly code: string, readonly description: string) {
-    super(`the indexer answered error ${code}: ${description}`);
+  readonly code: string;
+  readonly description: string;
+  constructor(code: string, description: string) {
+    const cleanCode = String(code ?? '').replace(/[\s\p{Cc}]+/gu, ' ').trim().slice(0, 32);
+    const cleanDescription = cleanIndexerWords(String(description ?? ''), { maxChars: 200, unescape: false });
+    super(`the indexer answered error ${cleanCode}: ${cleanDescription}`);
     this.name = 'NewznabErrorReply';
+    this.code = cleanCode;
+    this.description = cleanDescription;
   }
 }
 

@@ -12,6 +12,7 @@ import { config } from '../config/index.js';
 import { SEARCH_SWITCHES } from '../config/searchSwitches.js';
 import { indexerLimitWords } from '../indexerFetch.js';
 import { IndexerNotAskedError } from '../indexers/door.js';
+import { cleanIndexerWords } from '../indexers/reply.js';
 import { NoTurnError } from '../indexers/line.js';
 import { StillOut, type InLine, type ListSearch } from '../indexers/listSearch.js';
 import { askSearchPage } from '../indexers/searchPage.js';
@@ -32,8 +33,11 @@ function failureWords(error: any): string {
   const limit = indexerLimitWords(error);
   if (limit) return limit;
   const r = error?.response;
-  if (r?.status) return `the indexer answered ${r.status}${r.statusText ? ` ${r.statusText}` : ''}`;
-  return error?.code ? `couldn't reach the indexer (${error.code})` : error?.message || 'the request failed';
+  if (r?.status) {
+    const statusText = typeof r.statusText === 'string' ? cleanIndexerWords(r.statusText, { maxChars: 80, unescape: false }) : '';
+    return `the indexer answered ${r.status}${statusText ? ` ${statusText}` : ''}`;
+  }
+  return error?.code ? `couldn't reach the indexer (${error.code})` : cleanIndexerWords(String(error?.message ?? ''), { maxChars: 200, unescape: false }) || 'the request failed';
 }
 
 /**
@@ -73,10 +77,10 @@ export class UsenetSearcher {
 
   /** A request of this search got no answer (Search memory's miss): how, in words, when the indexer did not fail: it
    *  timed out, or the request was never sent. It is not asked again in this search then (`timedOut`). */
-  private missedAnswer(error: { code?: string }): string | undefined {
+  private missedAnswer(error: { code?: string; name?: string }): string | undefined {
     this.unanswered = true;
     const dropped = this.list?.droppedBy(error);
-    if (!dropped && error?.code !== 'ECONNABORTED') return undefined;
+    if (!dropped && error?.code !== 'ECONNABORTED' && error?.name !== 'TimeoutError') return undefined;
     this.timedOut = true;
     if (dropped) {
       this.unsent = true;
@@ -238,7 +242,10 @@ export class UsenetSearcher {
         console.error(`❌ Search error for ${this.indexer.name}:`);
         if (error.response) {
           console.error(`   Status: ${error.response.status}`);
-          console.error(`   Data: ${named(error.response.data?.substring?.(0, 200))}`);
+          const snippet = typeof error.response.data === 'string'
+            ? cleanIndexerWords(error.response.data, { url: this.indexer.url, params: { apikey: this.indexer.apiKey, q: query }, names: [query], maxChars: 200 })
+            : '';
+          console.error(`   Data: ${named(snippet)}`);
         } else {
           console.error(`   ${error.message}`);
         }

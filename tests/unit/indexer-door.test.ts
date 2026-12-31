@@ -8,9 +8,11 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { grabNzb } from '../../src/backends/nzbGrab.ts';
+import { configData } from '../../src/config/index.ts';
 import { clearNzbCache } from '../../src/health/nzbContentCache.ts';
 import { cooldown } from '../../src/indexers/cooldown.ts';
-import { fetchThroughDoor } from '../../src/indexers/door.ts';
+import { dayCounts } from '../../src/indexers/dayCounts.ts';
+import { askThroughDoor, fetchThroughDoor } from '../../src/indexers/door.ts';
 import { line, type TurnAsked } from '../../src/indexers/line.ts';
 import { forgetIndexerState } from '../../src/indexers/state.ts';
 import { clearKeptSearches } from '../../src/indexers/searchCache.ts';
@@ -30,15 +32,30 @@ const sourceFiles = (dir: string): string[] => fs.readdirSync(dir, { withFileTyp
 const NZB = '<?xml version="1.0"?><nzb><file subject="x"><segments><segment bytes="1" number="1">a@b</segment></segments></file></nzb>';
 const RSS = '<?xml version="1.0"?><rss><channel><item><title>An &lt;error code="1"/&gt; <![CDATA[<error code="2" description="no"/>]]></title></item></channel></rss>';
 const KEY = 'unsaved-key-123';
-type Answer = { status?: number; headers?: Record<string, string>; body?: string; never?: boolean };
+type Answer = { status?: number; headers?: Record<string, string>; body?: string; never?: boolean; trickle?: { everyMs: number; forMs: number; endBody: string }; hold?: () => void };
 let answer: Answer = {};
 let asked: string[] = [];
 let sawClosed = () => {};
+let releaseHeld: (() => void)[] = [];
 const indexer = http.createServer((req, res) => {
   asked.push(req.url ?? '');
   res.once('close', () => sawClosed());
-  res.writeHead(answer.status ?? 200, answer.headers);
-  if (answer.never) res.write(answer.body ?? ' '); else res.end(answer.body);
+  const reply = () => {
+    res.writeHead(answer.status ?? 200, answer.headers);
+    if (answer.trickle) {
+      const { everyMs, forMs, endBody } = answer.trickle;
+      const started = Date.now();
+      res.write(' ');
+      const iv = setInterval(() => {
+        if (res.destroyed || res.writableEnded) { clearInterval(iv); return; }
+        if (Date.now() - started >= forMs) { clearInterval(iv); res.end(endBody); return; }
+        res.write(' ');
+      }, everyMs);
+      res.once('close', () => clearInterval(iv));
+    } else if (answer.never) res.write(answer.body ?? ' ');
+    else res.end(answer.body);
+  };
+  if (answer.hold) { releaseHeld.push(reply); answer.hold(); } else reply();
 });
 let base = '';
 before(async () => {
@@ -53,7 +70,7 @@ afterEach(() => {
   Object.assign(cooldown, kept.cooldown); Object.assign(line, kept.line);
   forgetIndexerState('Door');
   bindDetailedLog(() => true);
-  answer = {}; asked = [];
+  answer = {}; asked = []; releaseHeld = [];
   clearKeptSearches(); // the tests ask the same search again
 });
 
@@ -194,4 +211,157 @@ test('a caller\'s stop ends a request that is waiting in the line or was sent', 
   sent.abort(new Error('changed'));
   await body;
   assert.equal(given, 2);
+});
+
+test('a search and a door request have one time limit for the whole answer, also when bytes trickle slowly', { timeout: 10_000 }, async () => {
+  const prevTimeout = process.env.SEARCH_TIMEOUT;
+  process.env.SEARCH_TIMEOUT = '1';
+  let given = 0;
+  line.waitForTurn = async () => () => { given++; };
+  try {
+    answer = { trickle: { everyMs: 100, forMs: 1_500, endBody: RSS } };
+    const s = searcher();
+    await captureLogs(() => s.search('Trickling Film'));
+    assert.deepEqual([s.timedOut, s.failure(), given], [true, undefined, 1]);
+
+    answer = { trickle: { everyMs: 30, forMs: 500, endBody: '<caps/>' } };
+    await assert.rejects(
+      askThroughDoor(`${base}/api`, { indexer: 'Door', kind: 'caps', for: { what: 'page' }, local: true, timeoutMs: 200, params: { t: 'caps' } }),
+      (err: Error) => err.name === 'TimeoutError',
+    );
+    assert.equal(given, 2);
+  } finally {
+    if (prevTimeout === undefined) delete process.env.SEARCH_TIMEOUT;
+    else process.env.SEARCH_TIMEOUT = prevTimeout;
+  }
+});
+
+test('a stop that happens right as a request gets its turn or is sent cancels it before the request goes out', async () => {
+  let given = 0;
+  line.waitForTurn = async () => () => { given++; };
+  answer = { body: NZB };
+  const stopFetch = new AbortController();
+  await assert.rejects(
+    fetchThroughDoor(`${base}/1.nzb`, {
+      indexer: 'Door', kind: 'grab', for: { what: 'press' }, local: true, timeoutMs: 10_000,
+      stop: stopFetch.signal, onSent: () => stopFetch.abort(new Error('stopped on send')),
+    }),
+    /stopped on send/,
+  );
+  assert.deepEqual([asked.length, given], [0, 1]);
+
+  const stopAsk = new AbortController();
+  cooldown.mayAsk = (_ix, _kind, _req, hasTurn) => {
+    if (hasTurn) stopAsk.abort(new Error('stopped after turn'));
+    return { go: true };
+  };
+  await assert.rejects(
+    askThroughDoor(`${base}/api`, { indexer: 'Door', kind: 'search', for: { what: 'page' }, local: true, timeoutMs: 10_000, stop: stopAsk.signal, params: { t: 'search' } }),
+    /stopped after turn/,
+  );
+  assert.deepEqual([asked.length, given], [0, 2]);
+});
+
+test('a non-2xx refusal on a download reaches the Cooldown before its turn is given back, so a waiter is not counted', async () => {
+  const prevIndexers = configData.indexers;
+  configData.indexers = [{ name: 'Door', url: `${base}/api`, apiKey: KEY, enabled: true, local: true, rateLimits: { maxConcurrent: 1, searchesPerDay: 1 } }];
+  try {
+    let sawGrab = () => {};
+    const grabArrived = new Promise<void>(r => { sawGrab = r; });
+    answer = { status: 429, headers: { 'Retry-After': '60' }, body: 'Slow down', hold: sawGrab };
+    await captureLogs(async () => {
+      const grabbing = grabNzb(`${base}/held.nzb`, 'Held', undefined, '', 'Door').catch(() => {});
+      await grabArrived;
+      const s = new UsenetSearcher(configData.indexers[0]);
+      const searching = s.search('Waits In Line');
+      while (line.waitingFor('Door') === 0) await new Promise(r => setImmediate(r));
+      releaseHeld.shift()!();
+      await Promise.all([grabbing, searching]);
+    });
+    assert.equal(asked.length, 1, 'only the grab went out');
+    assert.equal(dayCounts.full('Door', 'search'), undefined, 'the unsent search was not counted for the day');
+  } finally {
+    configData.indexers = prevIndexers;
+  }
+});
+
+test('a refusal line cleans titles, braced passwords, case-folded and entity-encoded keys, fragments, encoded paths and saved secrets before cutting', async () => {
+  const prevIndexers = configData.indexers;
+  const mixedKey = 'AbCdEf1234567890';
+  const savedOtherKey = 'SavedOtherKey987654';
+  configData.indexers = [
+    { name: 'Door', url: `${base}/api`, apiKey: mixedKey, enabled: true, local: true },
+    { name: 'Other', url: `${base}/other`, apiKey: savedOtherKey, enabled: true, local: true },
+  ];
+  try {
+    bindDetailedLog(() => false);
+    const longTitle = 'The Lord of the Rings The Fellowship of the Ring';
+    answer = {
+      status: 500,
+      headers: { 'Retry-After': `${'x'.repeat(55)}${savedOtherKey}` },
+      body: `${'A'.repeat(175)}${longTitle}`,
+    };
+    const [grabTitleLine] = await refusalLines(() =>
+      grabNzb(`${base}/get?r=nzbToken987654321#frag`, longTitle, undefined, '', 'Door').catch(() => {}));
+    assert.doesNotMatch(grabTitleLine, /Lord of the Rings|SavedOtherKey|987654/i);
+
+    bindDetailedLog(() => true);
+    answer = { status: 500, body: `${'B'.repeat(188)}{{SuperSecretPass}}` };
+    const [bracedLine] = await refusalLines(() =>
+      grabNzb(`${base}/get?id=1&name=Show{{SuperSecretPass}}`, 'Show{{SuperSecretPass}}', undefined, '', 'Door').catch(() => {}));
+    assert.doesNotMatch(bracedLine, /SuperSecre/);
+
+    answer = {
+      status: 403,
+      body: `<error code="100" description="bad abcdef1234567890 &#x41;bCdEf1234567890 &#65;bCdEf1234567890 nzbToken987654321 Secret+PathKey123456"/>`,
+    };
+    const [encodedLine] = await refusalLines(() =>
+      grabNzb(`${base}/get/Secret%2BPathKey123456?apikey=${mixedKey}&r=nzbToken987654321#frag`, 'Film', undefined, '', 'Door').catch(() => {}));
+    assert.doesNotMatch(encodedLine, /abcdef1234567890|AbCdEf1234567890|nzbToken987654321|Secret\+PathKey123456|&#x41;|&#65;/i);
+
+    forgetIndexerState('Door');
+    bindDetailedLog(() => false);
+    answer = { status: 200, body: '<error code="900" description="No match for The%20Matrix%201999 or The+Matrix+1999"/>' };
+    const [searchLine] = await refusalLines(() =>
+      new UsenetSearcher(configData.indexers[0]).search('The Matrix 1999'));
+    assert.ok(searchLine, 'expected a refusal log line');
+    assert.doesNotMatch(searchLine, /Matrix/i);
+  } finally {
+    configData.indexers = prevIndexers;
+  }
+});
+
+test('error descriptions from search, grab and test search are single-line, bounded, entity-decoded and clean', async () => {
+  bindDetailedLog(() => false);
+  const longDesc = `Line one\nLine two ${'z'.repeat(400)}`;
+  answer = { status: 200, body: `<?xml version="1.0"?><error code="500" description="${longDesc}"/>` };
+  const s = searcher();
+  await captureLogs(() => s.search('Bounded Search'));
+  const failMsg = s.failure() ?? '';
+  assert.ok(!failMsg.includes('\n'), `search failure must be one line: ${failMsg}`);
+  assert.ok(failMsg.length <= 260, `search failure must be bounded: ${failMsg.length}`);
+
+  const grabDesc = `Denied\nfor nzbToken555666777 Show{{GrabSecretPw}} &#x41;ccount&#39;s Quokkazilla Film ${'q'.repeat(400)}`;
+  answer = { status: 200, body: `<?xml version="1.0"?><error code="900" description="${grabDesc}"/>` };
+  let grabErr: Error | undefined;
+  await captureLogs(async () => {
+    await grabNzb(`${base}/get?r=nzbToken555666777`, 'Quokkazilla Film', undefined, '', 'Door').catch(e => { grabErr = e; });
+  });
+  assert.ok(grabErr, 'grab should reject');
+  assert.ok(!grabErr!.message.includes('\n'), `grab error must be one line: ${grabErr!.message}`);
+  assert.ok(grabErr!.message.length <= 320, `grab error must be bounded: ${grabErr!.message.length}`);
+  assert.doesNotMatch(grabErr!.message, /nzbToken555666777|GrabSecretPw|Quokkazilla/);
+  assert.match(grabErr!.message, /Account's/);
+
+  answer = { status: 200, body: `<?xml version="1.0"?><error code="100" description="Account&#39;s\nlimit for unsavedQuerySecret ${'w'.repeat(400)}"/>` };
+  let tested: Awaited<ReturnType<typeof runTestSearch>> | undefined;
+  const testLines = await refusalLines(async () => {
+    tested = await runTestSearch(fetchThroughDoor, `${base}/api?key=unsavedQuerySecret`, 'typedKey99887766', 'ua', true);
+  });
+  assert.equal(tested?.ok, false);
+  assert.match(tested?.message ?? '', /Account's limit/);
+  assert.ok(!(tested?.message ?? '').includes('\n'));
+  assert.ok((tested?.message ?? '').length <= 280);
+  assert.doesNotMatch(tested?.message ?? '', /unsavedQuerySecret/);
+  assert.doesNotMatch(testLines.join('\n'), /unsavedQuerySecret/);
 });

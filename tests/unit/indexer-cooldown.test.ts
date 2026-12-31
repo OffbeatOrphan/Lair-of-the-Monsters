@@ -7,9 +7,11 @@ import fs from 'node:fs';
 import http from 'node:http';
 import { indexerSearch } from '../../src/addon/searchOrchestrator.ts';
 import { grabNzb } from '../../src/backends/nzbGrab.ts';
-import { configData, updateIndexer } from '../../src/config/index.ts';
+import { addIndexer, configData, deleteIndexer, updateIndexer } from '../../src/config/index.ts';
+import { STREAM_LINK_TTL_SECONDS } from '../../src/config/fixedValues.ts';
 import { cooldown } from '../../src/indexers/cooldown.ts';
 import { fetchThroughDoor } from '../../src/indexers/door.ts';
+import { removeIndexer, restoreIndexer } from '../../src/indexers/indexerTable.ts';
 import { line } from '../../src/indexers/line.ts';
 import { forgetIndexerState, indexerStateFile, rereadIndexerState } from '../../src/indexers/state.ts';
 import { fetchIndexerCaps } from '../../src/parsers/newznabClient.ts';
@@ -84,7 +86,8 @@ const WHOLE: [string, Answer, number][] = [
   ['any other 429', { status: 429, body: 'Too many requests' }, MINUTE],
   ['any other 503', { status: 503, body: 'Busy' }, MINUTE],
   ['a Retry-After of 0', { status: 429, headers: { 'Retry-After': '0' } }, MINUTE],
-  ['a time beyond reason', { status: 429, headers: { 'Retry-After': '99999999999999' } }, 31 * 24 * HOUR],
+  ['a time beyond reason', { status: 429, headers: { 'Retry-After': '99999999999999' } }, 2 * 24 * HOUR],
+  ['"retry in" beyond reason', error('500', 'Request limit reached. Retry in 999999 hours'), 2 * 24 * HOUR],
 ];
 for (const [name, answer, ms] of WHOLE) {
   test(`${name}: nothing is asked for that long, then everything`, async () => {
@@ -235,6 +238,39 @@ test('a refusal of the old key, by a request on its way or a link in an older li
   assert.equal(cooldown.standing('Rests').is, 'key refused');
 });
 
+test('old keys follow a rename, survive Remove + Undo, drop on removal without Undo, and expire after link lifetime', async () => {
+  refuses = { grab: { status: 401 } };
+  // Rename keeps old keys under the new name.
+  updateIndexer('Rests', { apiKey: 'renamed-new-key' });
+  updateIndexer('Rests', { name: 'Renamed' });
+  pass(SECOND);
+  await quietly(() => grabNzb(`${base}/getnzb/ren-1?apikey=${KEY}`, 'Q', undefined, '', 'Renamed').catch(() => {}));
+  assert.equal(cooldown.standing('Renamed').is, 'open', 'old key refusal still ignored after rename');
+  await quietly(() => grabNzb(`${base}/getnzb/ren-2?apikey=renamed-new-key`, 'Q', undefined, '', 'Renamed').catch(() => {}));
+  assert.equal(cooldown.standing('Renamed').is, 'key refused');
+
+  // Remove + Undo keeps old keys.
+  updateIndexer('Renamed', { name: 'Rests', apiKey: 'undo-new-key' });
+  const { undo } = removeIndexer('Rests');
+  assert.equal(restoreIndexer(undo!).ok, true);
+  pass(SECOND);
+  await quietly(() => ask.grab(`${base}/getnzb/u1?apikey=renamed-new-key`));
+  assert.equal(cooldown.standing('Rests').is, 'open', 'old key refusal still ignored after Undo');
+
+  // Removal without Undo drops old keys.
+  deleteIndexer('Rests');
+  addIndexer({ name: 'Rests', url: `${base}/api`, apiKey: 'fresh-new-key', local: true });
+  pass(SECOND);
+  await quietly(() => ask.grab(`${base}/getnzb/d1?apikey=renamed-new-key`));
+  assert.equal(cooldown.standing('Rests').is, 'key refused', 'old key was dropped on removal without Undo');
+
+  // Expiry once no list or link made with the old key can still be used.
+  updateIndexer('Rests', { apiKey: 'final-key-999' });
+  pass(STREAM_LINK_TTL_SECONDS * SECOND + SECOND);
+  await quietly(() => ask.grab(`${base}/getnzb/e1?apikey=fresh-new-key`));
+  assert.equal(cooldown.standing('Rests').is, 'key refused', 'expired old key is no longer kept');
+});
+
 test('why it refused the key is kept in its own words, over a restart, without the key they repeat', async () => {
   pass(1000 * HOUR); // past the key changes of the tests before
   refuses = { search: error('101', `Account of ${KEY} suspended &amp; closed`) };
@@ -243,6 +279,31 @@ test('why it refused the key is kept in its own words, over a restart, without t
   rereadIndexerState();
   const state = await checkIndexer(configData.indexers[0]);
   assert.deepEqual([state.tone, state.message], ['danger', 'It refused the API key: Account of ••• suspended & closed']);
+});
+
+test('a refused key keeps no link tokens, braced passwords, URL logins, path keys, or case/entity-encoded keys on disk or in status', async () => {
+  pass(1000 * HOUR);
+  const mixedKey = 'AbCdEf1234567890';
+  const port = (server.address() as { port: number }).port;
+  configData.indexers = [{
+    name: 'Rests',
+    url: `http://myurluser:myurlpass@127.0.0.1:${port}/SecretPathKey123456/api`,
+    apiKey: mixedKey,
+    enabled: true,
+    local: true,
+  }];
+  refuses = {
+    grab: error(
+      '100',
+      'Denied https://ix.example/get?r=nzbToken987654321 Show{{SuperSecretPass}} user=myurluser path=SecretPathKey123456 key=abcdef1234567890 enc=&#x41;bCdEf1234567890',
+    ),
+  };
+  await quietly(() => ask.grab(`http://127.0.0.1:${port}/getnzb/SecretPathKey123456?r=nzbToken987654321`));
+  const onDisk = fs.readFileSync(indexerStateFile.path, 'utf8');
+  const state = await checkIndexer(configData.indexers[0]);
+  for (const text of [onDisk, state.message]) {
+    assert.doesNotMatch(text, /nzbToken987654321|SuperSecretPass|myurluser|myurlpass|SecretPathKey123456|abcdef1234567890|AbCdEf1234567890/i);
+  }
 });
 
 test('a test search with another key neither asks nor tells the Cooldown', async () => {
@@ -323,18 +384,95 @@ test('a restart keeps a rest and its step, and the file holds no key and no word
   assert.equal(restMs(), 15 * MINUTE);
 });
 
-test('a rest begun by a clock that is set back since does not last until that clock\'s time', async () => {
+test('a clock set back a little keeps a rest going, and one set back far caps it to its own length from now', async () => {
+  // Small backward step on a whole-indexer rest: does not end it.
+  refuses = { search: { status: 429, headers: { 'Retry-After': '1800' } } };
+  await quietly(ask.search);
+  pass(SECOND);
+  mock.timers.setTime(Date.now() - 2 * SECOND);
+  assert.equal(cooldown.standing('Rests').is, 'resting');
+  assert.equal(restMs(), 30 * MINUTE);
+  assert.deepEqual(await askedIn(everything), []);
+  refuses = {};
+  pass(30 * MINUTE);
+  assert.deepEqual(await askedIn(ask.search), ['search']);
+
+  // Small backward step on a daily limit: does not let a probe go early.
+  refuses = { search: DAILY[0][1] };
+  await quietly(ask.search);
+  pass(SECOND);
+  mock.timers.setTime(Date.now() - 2 * SECOND);
+  assert.equal(restMs(), HOUR);
+  assert.deepEqual(await askedIn(ask.search), []);
+  refuses = {};
+  pass(HOUR);
+  assert.deepEqual(await askedIn(ask.search), ['search']);
+
+  // Large backward step on a 1-minute rest: lasts at most 1 minute from now, not years.
   pass(1000 * 24 * HOUR);
   refuses = { search: { status: 429 } };
   await quietly(ask.search);
-  mock.timers.reset();
-  mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-31T12:00:00Z') });
-  assert.equal(cooldown.standing('Rests').is, 'open');
+  mock.timers.setTime(Date.parse('2026-12-31T12:00:00Z'));
+  assert.equal(cooldown.standing('Rests').is, 'resting');
+  assert.equal(restMs(), MINUTE);
+  assert.deepEqual(await askedIn(ask.search), []);
+  pass(MINUTE);
   assert.deepEqual(await askedIn(ask.search), ['search']);
   assert.equal(restMs(), 5 * MINUTE);
   refuses = {};
   pass(5 * MINUTE);
   assert.deepEqual(await askedIn(ask.search), ['search']);
+
+  // Large backward step on the user's own rest: lasts at most its own length from now, not years.
+  pass(1000 * 24 * HOUR);
+  cooldown.rest('Rests', { kind: 'grab', until: Date.now() + 3 * HOUR, why: 'Your limit of 10 downloads a day is reached' });
+  mock.timers.setTime(Date.parse('2026-12-31T12:00:00Z'));
+  assert.equal(cooldown.standing('Rests').is, 'resting');
+  assert.equal(restMs(), 3 * HOUR);
+  assert.deepEqual(await askedIn(ask.grab), []);
+  pass(3 * HOUR);
+  assert.deepEqual(await askedIn(ask.grab), ['grab']);
+});
+
+test('a rest loaded from disk is held to the bound of its cause, and an older own-rest entry without since still loads', async () => {
+  const now = Date.now();
+  for (const [cause, bound] of [['asked', 2 * 24 * HOUR], ['protection', 10 * SECOND], ['daily', HOUR], ['busy', 31 * 24 * HOUR]] as const) {
+    fs.writeFileSync(indexerStateFile.path, JSON.stringify({
+      cooldowns: {
+        Rests: {
+          all: { since: now, until: now + 500 * 24 * HOUR, cause },
+        },
+      },
+    }));
+    rereadIndexerState();
+    assert.equal(restMs(), bound, `loaded ${cause} rest bound`);
+  }
+
+  // Older settings folder: own rest has only until + why (no since).
+  fs.writeFileSync(indexerStateFile.path, JSON.stringify({
+    cooldowns: {
+      Rests: {
+        own: { grab: { until: now + 2 * HOUR, why: 'Your own limit of 5 downloads per day is reached' } },
+      },
+    },
+  }));
+  rereadIndexerState();
+  assert.deepEqual(cooldown.standing('Rests'), {
+    is: 'resting', only: 'grab', own: true,
+    why: 'Your own limit of 5 downloads per day is reached',
+    until: now + 2 * HOUR,
+  });
+
+  // Own rest from disk far in the future is also held to 31 days.
+  fs.writeFileSync(indexerStateFile.path, JSON.stringify({
+    cooldowns: {
+      Rests: {
+        own: { grab: { until: now + 500 * 24 * HOUR, why: 'Your own limit of 5 downloads per day is reached' } },
+      },
+    },
+  }));
+  rereadIndexerState();
+  assert.equal(restMs(), 31 * 24 * HOUR);
 });
 
 for (const [what, answers, ms] of [

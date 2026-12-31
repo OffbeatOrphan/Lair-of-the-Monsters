@@ -36,11 +36,13 @@ const restarted = async (): Promise<Cache> => {
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 const NZB = '<?xml version="1.0"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">é</nzb>';
 const grabs: string[] = [];
-const indexer = http.createServer((req, res) => {
+const server = (req: http.IncomingMessage, res: http.ServerResponse) => {
   grabs.push(req.url ?? '');
   res.writeHead(200, { 'Content-Type': 'application/x-nzb', Connection: 'close' });
+  if (req.url?.includes('large')) return res.end(`<?xml version="1.0"?><nzb>${'a'.repeat(1500)}</nzb>`);
   res.end(req.url?.includes('html') ? '<html>login</html>' : NZB);
-});
+};
+const indexer = http.createServer(server);
 await new Promise<void>(r => indexer.listen(0, '127.0.0.1', () => r()));
 const base = `http://127.0.0.1:${(indexer.address() as AddressInfo).port}`;
 after(() => { indexer.close(); redirected.restore(); });
@@ -241,4 +243,57 @@ test('node ends by itself with the cache loaded', () => {
   const run = spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', `await import(${JSON.stringify(file)}); console.log('loaded');`],
     { encoding: 'utf8', timeout: 60_000 });
   assert.deepEqual([run.stdout.trim(), run.signal, run.status], ['loaded', null, 0], run.stderr);
+});
+
+test('when the disk cannot be written, an NZB larger than the memory limit is dropped instead of held', async () => {
+  const again = await restarted();
+  limits.nzbCacheBytes = 4000;
+  limits.nzbHeldBytes = 1000;
+  const full = mock.method(fs.promises, 'writeFile', async () => { throw Object.assign(new Error('no space'), { code: 'ENOSPC' }); });
+  try {
+    await captureLogs(async () => {
+      const largeBody = `<?xml version="1.0"?><nzb>${'a'.repeat(1500)}</nzb>`;
+      again.cacheNzbContent(url('small-disk-full'), NZB);
+      again.cacheNzbContent(url('large-disk-full'), largeBody);
+      await again.nzbCacheSettled();
+    });
+    assert.equal(again.hasCachedNzb(url('large-disk-full')), false, 'oversized NZB is dropped when disk write fails');
+    assert.equal(again.nzbCacheStats().files, 0);
+  } finally {
+    full.mock.restore();
+    await again.clearNzbCache();
+  }
+});
+
+test('a cached NZB swapped on disk for a symlink, a non-regular file or an oversized file is not read and is dropped', async () => {
+  const link = `${base}/swapped.nzb`;
+  await captureLogs(() => grabNzb(link, 'Swapped', undefined, '', 'FakeIndexer'));
+  await cache.nzbCacheSettled();
+  const [cachedName] = files();
+  const cachedPath = path.join(FOLDER, cachedName);
+  const rawValid = fs.readFileSync(cachedPath);
+
+  // Swapped for a symlink pointing to an outside file with valid cache format.
+  const outside = path.join(redirected.tmpDir, 'outside-valid.nzb');
+  fs.writeFileSync(outside, rawValid);
+  fs.unlinkSync(cachedPath);
+  fs.symlinkSync(outside, cachedPath);
+  assert.equal(await cache.getCachedNzbContent(link), undefined, 'symlink is not followed on read');
+  assert.equal(cache.hasCachedNzb(link), false);
+  await cache.nzbCacheSettled();
+  assert.equal(fs.existsSync(outside), true, 'outside target is untouched');
+
+  // Swapped for a file larger than the read limit.
+  limits.nzbBytes = 500;
+  limits.nzbCacheBytes = 500;
+  const linkBig = `${base}/swapped-big.nzb`;
+  await captureLogs(() => grabNzb(linkBig, 'SwappedBig', undefined, '', 'FakeIndexer'));
+  await cache.nzbCacheSettled();
+  const [bigName] = files();
+  const bigBody = Buffer.from(`<?xml version="1.0"?><nzb>${'b'.repeat(900)}</nzb>`);
+  const bigSum = crypto.createHash('sha256').update(bigBody).digest('hex');
+  fs.writeFileSync(path.join(FOLDER, bigName), Buffer.concat([Buffer.from(`kaiju-nzb 1 ${bigSum}\n`), bigBody]));
+  assert.equal(await cache.getCachedNzbContent(linkBig), undefined, 'oversized swapped file is rejected');
+  assert.equal(cache.hasCachedNzb(linkBig), false);
+  await cache.nzbCacheSettled();
 });

@@ -4,6 +4,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
 import { configData, deleteIndexer, updateIndexer } from '../../src/config/index.ts';
 import { removeIndexer, restoreIndexer } from '../../src/indexers/indexerTable.ts';
 import { indexerStateFile, rereadIndexerState, statePart } from '../../src/indexers/state.ts';
@@ -65,4 +66,41 @@ test('Remove and Undo keep a count that still waited for its save, and leave the
   assert.equal(restoreIndexer(undo!).ok, true);
   assert.deepEqual(days.get('One'), { counts: [1, 2] });
   assert.deepEqual(onDisk().days, { One: { counts: [1, 2] }, Two: { counts: [2] } });
+});
+
+test('a symlink, non-regular file or oversized state file is ignored on load, and unknown top-level keys are not copied on save', async () => {
+  const dir = path.dirname(indexerStateFile.path);
+  const target = path.join(dir, 'other-config.json');
+  fs.writeFileSync(target, JSON.stringify({ indexers: [{ apiKey: 'target-secret-key' }], days: { One: { counts: [9] } } }));
+  fs.rmSync(indexerStateFile.path, { force: true });
+  fs.symlinkSync(target, indexerStateFile.path);
+  await captureLogs(async () => rereadIndexerState());
+  assert.equal(days.get('One'), undefined, 'symlink target was not read');
+  days.set('One', { counts: [4] });
+  const savedAfterSymlink = fs.readFileSync(indexerStateFile.path, 'utf8');
+  assert.doesNotMatch(savedAfterSymlink, /target-secret-key|indexers/);
+  assert.deepEqual(onDisk().days, { One: { counts: [4] } });
+  assert.match(fs.readFileSync(target, 'utf8'), /target-secret-key/, 'symlink target left intact');
+
+  // Unknown top-level keys in a regular state file are not kept when saving.
+  fs.writeFileSync(indexerStateFile.path, JSON.stringify({ days: { One: { counts: [2] } }, unknownTop: { keep: 'no' } }));
+  rereadIndexerState();
+  assert.deepEqual(days.get('One'), { counts: [2] });
+  days.set('Two', { counts: [5] });
+  assert.equal('unknownTop' in onDisk(), false);
+
+  // An oversized state file (> 4 MB) is ignored rather than loaded into memory.
+  fs.writeFileSync(indexerStateFile.path, `{"days":{"One":{"counts":[1]}},"pad":"${'x'.repeat(4 * 1024 * 1024 + 64)}"}`);
+  await captureLogs(async () => rereadIndexerState());
+  assert.equal(days.get('One'), undefined);
+
+  // A directory at the state path is ignored cleanly.
+  fs.rmSync(indexerStateFile.path, { force: true });
+  fs.mkdirSync(indexerStateFile.path);
+  try {
+    await captureLogs(async () => rereadIndexerState());
+    assert.equal(days.get('One'), undefined);
+  } finally {
+    fs.rmSync(indexerStateFile.path, { recursive: true, force: true });
+  }
 });
