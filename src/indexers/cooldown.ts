@@ -13,6 +13,7 @@
 import { configData } from '../config/schema.js';
 import { formsOf } from '../utils/appLog.js';
 import type { RequestKind } from './door.js';
+import { rateLimitsOf } from './rateLimits.js';
 import { isSuccess, wordsOf, type IndexerReply } from './reply.js';
 import { statePart } from './state.js';
 
@@ -155,10 +156,7 @@ const waiting = new Map<string, Set<() => void>>();
 /** The keys an indexer had before, since the start, and when the last was changed: a list made then holds links with it. */
 const oldKeys = new Map<string, { keys: Set<string>; at: number }>();
 
-const cooldownMinutes = (indexer: string) => {
-  const minutes: unknown = configData.indexers.find(i => i.name === indexer)?.rateLimits?.cooldownMinutes;
-  return Number.isInteger(minutes) && (minutes as number) >= 1 ? minutes as number : undefined;
-};
+const cooldownMinutes = (indexer: string) => rateLimitsOf(configData.indexers.find(i => i.name === indexer)?.rateLimits).cooldownMinutes;
 
 function keep(indexer: string, entry: Entry): void {
   state.set(indexer, tidy(entry));

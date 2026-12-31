@@ -4,7 +4,8 @@
  *
  * A Newznab indexer refuses a wrong key with an `<error code=… description=…/>` reply, usually sent with HTTP 200, so
  * the reply's body is read, not only its status. `local`: the address typed is a local one (src/localAddress.ts), so
- * the search may be followed to local addresses. `indexer`: the name of a saved one, absent for one being added.
+ * the search may be followed to local addresses. `indexer`: the name of a saved one, absent for one being added;
+ * `notAsSaved`: its key or address is a new one, so the answer says nothing of the saved indexer.
  */
 
 import { BodyTooLargeError, limits } from '../limits.js';
@@ -22,13 +23,14 @@ const host = (url: string) => {
 
 const unescapeXml = (s: string) => s.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
-export async function runTestSearch(fetchFn: FetchLike, url: string, apiKey: string, userAgent: string, local = false, indexer?: string): Promise<TestSearch> {
+export async function runTestSearch(fetchFn: FetchLike, url: string, apiKey: string, userAgent: string, local = false, indexer?: string, notAsSaved = false): Promise<TestSearch> {
   const searchUrl = `${url}?t=search&apikey=${encodeURIComponent(apiKey)}&q=test&limit=10`;
   let status: number, statusText: string, body: string;
   try {
     const r = await fetchFn(searchUrl, {
       headers: { 'User-Agent': userAgent },
       indexer,
+      notAsSaved,
       kind: 'test',
       for: { what: 'page' },
       timeoutMs: 15_000,
