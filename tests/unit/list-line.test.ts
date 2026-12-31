@@ -186,6 +186,18 @@ test('the user\'s own limit for the day: a list without that indexer is not kept
   await untilListed(film.id, full);
 });
 
+test('one search times out and the next is held back by the user\'s own limit: the indexer has not failed', async () => {
+  process.env.SEARCH_TIMEOUT = '1';
+  const slow = await indexer('Slow13', { rateLimits: { searchesPerDay: 1 } });
+  (slow.entry as { caps: object }).caps = { version: 2, movieSearchParams: ['q', 'imdbid'], tvSearchParams: ['q'] };
+  slow.held = true;
+  use(slow);
+  await list(newFilm().id);
+  assert.equal(slow.asked.length, 1, 'the other search was held back');
+  const { failedQueries, queryHistory } = getIndexerStats('Slow13')!;
+  assert.deepEqual([failedQueries, queryHistory.map(q => q.errorMessage)], [0, [undefined]]);
+});
+
 test('a Backup asked early that fails: the list the others answered is kept', async () => {
   const main = await indexer('Main12', limited), spare = await indexer('Spare12', { backup: true });
   spare.broken = true;

@@ -120,12 +120,12 @@ export class UsenetSearcher {
 
   /**
    * Why this indexer's search failed, in words, when it did: none of its requests was answered and one got an error (an
-   * error reply such as a reset key's, an HTTP error, no connection). Undefined when one was answered, or when it only
-   * timed out (`timedOut`). The orchestrator keeps it as the indexer's last search, which Status and the Indexers page
+   * error reply such as a reset key's, an HTTP error, no connection). Undefined when one was answered, or when the others
+   * only timed out (`timedOut`) or were held back as it rests. The orchestrator keeps it as the indexer's last search, which Status and the Indexers page
    * read (these errors were once swallowed as "no results").
    */
   failure(): string | undefined {
-    return this.answered === 0 ? this.firstFailure ?? this.heldBack : undefined;
+    return this.answered === 0 ? this.firstFailure : undefined;
   }
 
   /** The indexer was asked nothing, as it rests or refused the key: no search of it, failed or not. */
