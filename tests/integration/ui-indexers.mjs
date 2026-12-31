@@ -294,9 +294,9 @@ try {
       const { backup, backupLevel } = JSON.parse(fs.readFileSync(root + '/config/config.json', 'utf8')).indexers.find((i) => i.name === 'Limits indexer');
       return [backup, backupLevel];
     };
-    const note = row('Limits indexer').getByText('Asked only when the indexers before it find nothing sure');
+    const note = (more = '') => row('Limits indexer').getByText(`Asked only when your main indexers${more} find nothing sure`, { exact: true });
     assert.equal(await chosen(), 'Main');
-    assert.equal(await note.count(), 0);
+    assert.equal(await row('Limits indexer').getByText('Asked only when').count(), 0);
     assert.deepEqual(await offered(), ['Main', 'Backup 1'], 'with two indexers');
     const third = { name: 'Third indexer', url: await limitsIndexer(), apiKey: 'synthetic-third-key' };
     assert.equal((await api('/api/indexers', { method: 'POST', body: JSON.stringify(third) })).status, 201);
@@ -307,7 +307,7 @@ try {
 
     await place().selectOption('Backup 1');
     await said();
-    await note.waitFor();
+    await note().waitFor();
     assert.deepEqual(kept(), [true, undefined], 'as the Backup switch saved it');
 
     // By keyboard, past a place without waiting for its save: the last one chosen is the one kept.
@@ -317,6 +317,7 @@ try {
     await page.keyboard.press('ArrowDown');
     await said();
     assert.equal(await chosen(), 'Backup 2');
+    await note(' and the backups with a lower number').waitFor();
     assert.deepEqual(kept(), [true, 2]);
     assert.equal(await place().evaluate((e) => e === document.activeElement), true, 'the focus stays on it');
 

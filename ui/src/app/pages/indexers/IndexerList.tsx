@@ -199,7 +199,8 @@ function PlaceChoice({ ix, places, onBackup }: { ix: IndexerRow; places: number[
       </span>
       {ix.backupPlace > 0 && (
         <span id={`${id}-note`} className={muted}>
-          Asked only when the indexers before it find nothing sure
+          {/* Named by number, not "before it": the table lists failing ones first. */}
+          Asked only when your main indexers{ix.backupPlace > 1 && ' and the backups with a lower number'} find nothing sure
         </span>
       )}
     </div>
