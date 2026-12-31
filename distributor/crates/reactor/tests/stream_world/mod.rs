@@ -728,6 +728,15 @@ pub struct World {
     pub cache_dir: PathBuf,
     folder: Arc<tempfile::TempDir>,
     socket: PathBuf,
+    server: tokio::task::AbortHandle,
+}
+
+impl Drop for World {
+    fn drop(&mut self) {
+        self.app.stop.cancel();
+        self.app.usenet.client().retire([]);
+        self.server.abort();
+    }
 }
 
 impl World {
@@ -785,7 +794,8 @@ impl World {
         let socket = folder.path().join(socket);
         let listener = UnixListener::bind(&socket).expect("a socket");
         let routes = server::router(app.clone());
-        tokio::spawn(async move { axum::serve(listener, routes).await });
+        let server =
+            tokio::spawn(async move { axum::serve(listener, routes).await }).abort_handle();
         Self {
             app,
             provider,
@@ -794,6 +804,7 @@ impl World {
             cache_dir,
             folder,
             socket,
+            server,
         }
     }
 
