@@ -172,7 +172,7 @@ class HuntTest(Base):
         rows = livefeed.distributor_settings_rows({'distributor.settings.gate_threshold': 900,
                                                    'distributor.settings.send_threshold': 400})
         by_key = {r['key']: r for r in rows}
-        self.assertEqual((by_key['gate_threshold']['value'], by_key['gate_threshold']['default']), (900, 750))
+        self.assertEqual((by_key['gate_threshold']['value'], by_key['gate_threshold']['default']), (900, 300))
         self.assertNotIn('send_threshold', by_key)  # gone since 0.9.6; a saved one is ignored
 
     def test_forewatch_has_one_name_on_the_page_in_the_servers_messages_and_on_the_live_check_page(self):
@@ -303,7 +303,7 @@ class PlayCheckWiringTest(unittest.TestCase):
         check_ev = next(e for e in events if e['type'] == 'check')
         self.assertEqual(len(check_ev['distributor_settings']), len(livefeed.DISTRIBUTOR_SETTINGS))
         self.assertNotIn('send_threshold', check_ev)  # with one, the page draws the two gates of before 0.9.6
-        self.assertEqual(check_ev['gate_threshold'], 750)
+        self.assertEqual(check_ev['gate_threshold'], 300)
         show_kinds = {e['kind'] for e in events if e['type'] == 'show'}
         self.assertEqual(show_kinds, {'film', 'episode'})
         self.assertEqual(events[-1]['type'], 'end')

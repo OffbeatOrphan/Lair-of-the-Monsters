@@ -907,7 +907,6 @@ async fn answer(app: &AppState, file_id: &str, request: &Parts) -> Result<Respon
         // Not the film's fault: the player asked anew.
         () = open.ended.cancelled() => return Err(ApiError::busy()),
     };
-    // Its parts may have been found elsewhere meanwhile.
     let film = &reader.viewer.0;
     if from_the_start && first.is_some() {
         let piece = film.map.spans.first().map(|s| film.map.piece_of(s.laid));

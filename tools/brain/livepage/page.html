@@ -1963,7 +1963,7 @@
             planned: 0,
             plan_connections: null,
             send_threshold: null,
-            gate_threshold: 750,
+            gate_threshold: 300,
             head_start: true
           },
           currentStage: null,
@@ -2700,7 +2700,7 @@
           copiesList.appendChild(el('div', 'empty-msg', 'No copies tried yet for this video.'));
         } else {
           var stepDefs = copySteps();
-          var gateThr = state.check.gate_threshold || 750;
+          var gateThr = state.check.gate_threshold || 300;
           var gateNeeds = { gate: gateThr, gate_send: state.check.send_threshold, gate_open: gateThr };
           var hasWinner = false;
           for (var wi = 0; wi < sortedCopies.length; wi++) {

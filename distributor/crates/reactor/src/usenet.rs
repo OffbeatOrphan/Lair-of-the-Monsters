@@ -135,21 +135,6 @@ impl Usenet {
             .await
     }
 
-    /// The same for a film that plays, over the connections playback may open. `now`: a player waits for it.
-    pub async fn film_body(&self, now: bool, id: &str) -> Result<Body, Error> {
-        if let Ok(Some(body)) = self.client.repaired(id, None).await {
-            return Ok(body);
-        }
-        let demand = if now {
-            Demand::blocking()
-        } else {
-            Demand::read_ahead()
-        };
-        self.client
-            .provider_stream_body_ramping(id, None, None, None, &demand, false)
-            .await
-    }
-
     /// Whether the article is there.
     pub async fn stat(&self, lane: Lane, id: &str) -> Result<(), Error> {
         self.stat_for(lane, id, false).await

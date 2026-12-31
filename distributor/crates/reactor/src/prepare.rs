@@ -705,16 +705,7 @@ struct Layout {
 /// The parts are all as long as the first but the last: every poster's do. Checked by the count, else guessed from what
 /// the NZB says each has, and never trusted.
 fn layout(file: &NzbFile, first: &Body) -> Layout {
-    laid_out(
-        file,
-        first.file_size,
-        first.data.len() as u64,
-        first.offset == 0,
-    )
-}
-
-/// `layout`, of a file of `size` bytes whose first article has `part` of them, and begins the file or not.
-fn laid_out(file: &NzbFile, size: u64, part: u64, begins: bool) -> Layout {
+    let (size, part, begins) = (first.file_size, first.data.len() as u64, first.offset == 0);
     let shift = u64::from(file.segments.first().is_some_and(|s| s.number == 0));
     let highest = file
         .segments

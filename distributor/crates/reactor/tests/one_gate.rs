@@ -20,9 +20,9 @@ const START: usize = 32;
 /// The pieces of a film that is little more than its start, and one of them that the start does not need.
 const SMALL: usize = 40;
 const AFTER_START: &str = "film36@x";
-/// Two pieces the film's start does not need, both within the default gate.
-const EARLY: &str = "film150@x";
-const LATER: &str = "film151@x";
+/// Two pieces the film's start does not need: one in the opening 100 and one in the evenly spread rest.
+const EARLY: &str = "film50@x";
+const LATER: &str = "film200@x";
 
 async fn world(slow_copy_sec: f64) -> World {
     let settings = json!({"check_ahead": false, "slow_copy_sec": slow_copy_sec});
@@ -188,7 +188,9 @@ async fn a_copy_nobody_waits_for_may_be_slow() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_copy_whose_end_is_missing_is_refused_long_before_the_last_question() {
     let pieces = 5000;
-    let world = world(10.0).await;
+    // Pin a 750-piece gate so the refusal check (<= 300) genuinely fails if the gate asks all pieces before refusing.
+    let settings = json!({"check_ahead": false, "gate_threshold": 750, "slow_copy_sec": 10.0});
+    let world = world_of(20, settings).await;
     let asked = posted(&world, pieces, "blocking");
     for piece in pieces * 98 / 100..pieces {
         world.provider.fault(&format!("film{piece}@x"), Fault::Gone);
@@ -283,10 +285,6 @@ async fn archive_downloads_go_ahead_of_pressed_gate_questions() {
     }
     assert_eq!(body_count, 40, "all 40 part BODYs were fetched");
     let timings = &said.json()["timings"];
-    println!(
-        "40-part archive beside {FULL_GATE} STATs: stats_before_40th_body={stats_before_40th_body}, archiveMs={}, gateMs={}",
-        timings["archiveMs"], timings["gateMs"]
-    );
     // With BODY strictly ahead of Gate STAT and Gate leaving headroom while located runs, the 40 archive BODYs take over
     // the pool after the initial STAT burst (<= ~150 STATs), rather than fighting hundreds of STATs in FIFO.
     assert!(
@@ -295,4 +293,66 @@ async fn archive_downloads_go_ahead_of_pressed_gate_questions() {
         timings["archiveMs"],
         timings["gateMs"]
     );
+}
+
+/// Single-file films do not throttle their own Gate to 75%: on 4 connections they reach full 40-question concurrency.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_single_file_film_uses_full_gate_room_from_the_start() {
+    let settings = json!({
+        "check_ahead": false,
+        "gate_threshold": GATE,
+        "slow_copy_sec": 10.0,
+        "retry_late_sec": 10.0,
+    });
+    let world = world_of(4, settings).await;
+    world.provider.far_away(Duration::from_millis(20));
+    world.app.usenet.client().prewarm(4).await;
+    let asked = posted(&world, GATE, "blocking");
+    let said = tokio::time::timeout(Duration::from_secs(20), world.post("/v1/prepare", &asked))
+        .await
+        .expect("an answer");
+    assert_eq!(said.status, 200, "{}", said.json());
+    let most = world.provider.most_waiting("STAT");
+    // `most_waiting` is the per-connection peak: full room on 4 connections reaches 10 per connection,
+    // whereas a 75%-throttled Gate (30 STATs balanced across 4 connections) tops out at 8 per connection.
+    assert!(
+        most >= 9,
+        "single-file film only reached {most} concurrent STATs on a connection (expected 9-10, not <= 8)"
+    );
+}
+
+/// A second viewer opening a multi-part archive beside an actively playing film promotes its Gate questions to blocking
+/// as soon as archive header reads finish, so playback never starves the Gate.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pressed_archive_gate_finishes_beside_a_playing_film() {
+    let settings = json!({
+        "check_ahead": false,
+        "gate_threshold": GATE,
+        "slow_copy_sec": 5.0,
+        "retry_late_sec": 10.0,
+    });
+    let world = world_of(2, settings).await;
+    world.provider.far_away(Duration::from_millis(15));
+    let film = video(160 * PIECE);
+    world.film("playing", "Playing.mkv", &film, PIECE);
+    let archive = posted_parts(&world, 6, GATE, "blocking");
+
+    let streaming = async {
+        let mut at = 0;
+        let step = 20 * PIECE;
+        while at < film.len() {
+            let end = (at + step).min(film.len()) - 1;
+            let said = world.part("playing", &format!("{at}-{end}")).await;
+            assert_eq!(said.status, 206);
+            at += step;
+        }
+    };
+    let preparing = async {
+        tokio::time::sleep(Duration::from_millis(30)).await;
+        tokio::time::timeout(Duration::from_secs(10), world.post("/v1/prepare", &archive))
+            .await
+            .expect("pressed archive must not starve behind playback")
+    };
+    let ((), said) = tokio::join!(streaming, preparing);
+    assert_eq!(said.status, 200, "{}", said.json());
 }

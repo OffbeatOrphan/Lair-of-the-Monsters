@@ -19,7 +19,7 @@ CONNECTIONS_FILE = 'connections.json'
 DISTRIBUTOR_LOG = 'distributor.log'
 PROVIDER_PORTS = (119, 563)  # Usenet's own; never 443, where the app asks TMDB and TVDB
 ESTABLISHED = '01'  # /proc/net/tcp's state of an open connection
-GATE_THRESHOLD = 750  # distributor/CONTRACT.md: gate_threshold
+GATE_THRESHOLD = 300  # distributor/CONTRACT.md: gate_threshold
 # All the Yamata Reactor's tuning settings (src/config/distributorSettings.ts; tied by test_livefeed.py).
 DISTRIBUTOR_SETTINGS = (
     ('piece_inflight', 'Body requests per connection', 4),
@@ -58,7 +58,7 @@ FEATURES_040 = [
     {'id': 'connection_plan', 'name': 'Never over the plan',
      'what': 'Provider connections counted from outside Kaiju never exceed the plan.'},
     {'id': 'gate', 'name': 'The Gate',
-     'what': 'Checks up to 750 spread pieces of a copy, all in one run, before it plays.'},
+     'what': 'Checks up to 300 spread pieces of a copy, all in one run, before it plays.'},
     {'id': 'check_ahead', 'name': 'Forewatch',
      'what': 'Checks every piece of the film in the background, before a press and while it plays, and marks a copy with a big hole dead after.'},
     {'id': 'priority_share', 'name': 'Playing films come first',

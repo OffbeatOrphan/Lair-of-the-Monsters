@@ -99,10 +99,6 @@ struct Entry {
     /// Its check has not found every piece yet.
     asking: bool,
     run: Option<Run>,
-    /// The copy as it was before its parts were found in another order, and its check, whose last answers come first.
-    after: Option<(Arc<Checked>, CancellationToken)>,
-    /// That check had ended, and written its line.
-    told: bool,
     /// What is known of it is not kept.
     forgotten: bool,
 }
@@ -140,13 +136,13 @@ impl Copies {
         Arc::ptr_eq(&entry.copy, copy).then_some(entry)
     }
 
-    /// The file's entry, made from what is kept when it has none. When its parts were found to lie in another order, what
-    /// is known of each piece goes on, and so do the check and who wants it.
+    /// The file's entry, made from what is kept when it has none.
     fn open(&mut self, file: &CatalogFile, listed: Listed) -> &mut Entry {
         let (id, print) = (&file.prepared.file_id, listed.print());
-        let other = self.open.get(id).is_some_and(|e| e.copy.print != print);
-        let before = other.then(|| self.open.remove(id)).flatten();
-        if let Some(run) = before.as_ref().and_then(|old| old.run.as_ref()) {
+        if self.open.get(id).is_some_and(|e| e.copy.print != print)
+            && let Some(old) = self.open.remove(id)
+            && let Some(run) = old.run
+        {
             run.stop.cancel();
         }
         let kept = &mut self.kept;
@@ -158,7 +154,7 @@ impl Copies {
                 pieces.recall(&kept.known);
                 (kept.release, kept.gate)
             });
-            let entry = Entry {
+            Entry {
                 copy: Arc::new(Checked {
                     id: id.clone(),
                     pieces,
@@ -175,15 +171,7 @@ impl Copies {
                 viewed: false,
                 asking: false,
                 run: None,
-                after: None,
-                told: false,
                 forgotten: false,
-            };
-            match before {
-                Some(old) if entry.copy.pieces.is_reordered(&old.copy.pieces) => {
-                    entry.going_on(old)
-                }
-                _ => entry,
             }
         })
     }
@@ -207,8 +195,7 @@ impl Copies {
                 // Without a runtime the program is stopping.
                 if let Ok(runtime) = Handle::try_current() {
                     let run = entry.begin(app);
-                    let (copy, after) = (Arc::clone(&entry.copy), entry.after.take());
-                    runtime.spawn(attend(app.clone(), copy, run, after));
+                    runtime.spawn(attend(app.clone(), Arc::clone(&entry.copy), run));
                 }
             }
             None if entry.films == 0 => {
@@ -230,22 +217,6 @@ impl Copies {
 }
 
 impl Entry {
-    /// This one takes the place of `old`, the same pieces in another order.
-    fn going_on(self, old: Self) -> Self {
-        self.copy.pieces.learn(&old.copy.pieces);
-        self.copy.pieces.goes_on(&old.copy.pieces);
-        Self {
-            copy: self.copy,
-            films: 0,
-            viewers: 0,
-            asking: false,
-            run: None,
-            told: old.told || old.run.is_some() && !old.asking,
-            after: old.run.map(|run| (old.copy, run.over)),
-            ..old
-        }
-    }
-
     fn begin(&mut self, app: &AppState) -> Run {
         let run = Run {
             stop: app.stop.child_token(),
@@ -533,9 +504,6 @@ impl Checks {
             return;
         };
         entry.asking = false;
-        if std::mem::take(&mut entry.told) {
-            return;
-        }
         let (release, gate) = (entry.release.clone(), entry.gate);
         drop(copies);
         let found = findings(copy, gate);
@@ -595,17 +563,7 @@ impl Drop for Watching {
     }
 }
 
-async fn attend(
-    app: AppState,
-    copy: Arc<Checked>,
-    mut run: Run,
-    after: Option<(Arc<Checked>, CancellationToken)>,
-) {
-    if let Some((before, over)) = after {
-        // None of the questions it still had under way is asked again.
-        over.cancelled().await;
-        copy.pieces.learn(&before.pieces);
-    }
+async fn attend(app: AppState, copy: Arc<Checked>, mut run: Run) {
     loop {
         check_ahead::run(&app, &copy, &run.stop).await;
         match app.checks.over(&app, &copy, &run) {

@@ -319,6 +319,19 @@ impl Gate<'_> {
         Reading { gate: self }
     }
 
+    /// Promotes an active background archive read on this Gate to blocking so other Head starts pause immediately on a
+    /// press, even after all questions of this Gate have been sent or answered.
+    fn promote_reading(&self) {
+        self.here.0.send_if_modified(|here| {
+            let promoted = here.reading == ReadState::Background;
+            if promoted {
+                here.reading = ReadState::Blocking;
+                self.running.reading_blocking.inc();
+            }
+            promoted
+        });
+    }
+
     /// Asks for one piece: while this Prepare's archive/start downloads are active, a pressed gate's question enters the
     /// stream read-ahead lane behind downloads, and promotes to blocking in place as soon as those downloads finish so
     /// playing films never starve a second viewer's gate. Once no archive downloads are active, questions take the direct
@@ -397,7 +410,10 @@ impl Gate<'_> {
         };
         let since = tokio::select! {
             biased;
-            since = self.who.raised() => since,
+            since = self.who.raised() => {
+                self.promote_reading();
+                since
+            }
             () = unwaited => return,
         };
         tokio::time::sleep_until(since.max(began) + time).await;
@@ -477,14 +493,15 @@ impl Gate<'_> {
             let (id, said) = tokio::select! {
                 biased;
                 Some(said) = asked.next() => said,
-                // A press: it may ask for more at once.
+                // A press: it may ask for more at once, and any active archive read becomes blocking.
                 _ = self.who.raised(), if !waited_for => {
                     waited_for = true;
+                    run.room();
                     continue;
                 }
                 // A pressed archive finished reading headers: a paused background gate may resume.
                 Ok(()) = blocking_reads.changed(), if !waited_for => continue,
-                // The other run of this gate made room, or the time is up.
+                // The time is up, or archive header reads finished.
                 Ok(()) = hears.changed() => continue,
             };
             run.answered();
@@ -525,10 +542,15 @@ mod tests {
         usenet: Usenet,
         running: Running,
         config: Config,
+        seen: Arc<provider::Seen>,
     }
 
     impl World {
         fn new(slow_copy_sec: f64) -> Self {
+            Self::with_connections(PLAN, slow_copy_sec)
+        }
+
+        fn with_connections(connections: usize, slow_copy_sec: f64) -> Self {
             let late = Duration::from_millis(50);
             let rules = provider::Rules {
                 late,
@@ -537,7 +559,7 @@ mod tests {
             let provider = provider::start(rules);
             let config = serde_json::from_value(json!({
                 "providers": [{"id": "one", "host": "127.0.0.1", "port": provider.port, "tls": false, "username": "u",
-                               "password": rules.password, "connections": PLAN}],
+                               "password": rules.password, "connections": connections}],
                 "settings": {"slow_copy_sec": slow_copy_sec, "retry_late_sec": 10.0},
             }));
             let config = config.expect("a config");
@@ -547,6 +569,7 @@ mod tests {
                 usenet,
                 running: Running::default(),
                 config,
+                seen: provider.seen,
             }
         }
 
@@ -653,5 +676,170 @@ mod tests {
         drop(bg_reading);
         assert_eq!(world.running.reading_all.load(Relaxed), 0);
         assert_eq!(world.running.reading_blocking.load(), 0);
+    }
+
+    #[tokio::test]
+    async fn a_background_gate_pauses_while_a_pressed_archive_reads_and_resumes_after() {
+        let world = World::new(10.0);
+        let pressed_who = who(Lane::Blocking);
+        let pressed_gate = world.gate(&pressed_who);
+        let guard = pressed_gate.reading();
+
+        let bg_who = who(Lane::Background);
+        let bg_gate = world.gate(&bg_who);
+        let pieces = ids("bg", 80);
+        let pieces: Vec<&str> = pieces.iter().map(String::as_str).collect();
+        let whole = 0..pieces.len();
+        let parts = std::slice::from_ref(&whole);
+
+        let release = async {
+            tokio::time::sleep(Duration::from_millis(120)).await;
+            assert_eq!(bg_gate.here.0.borrow().asked, 0);
+            assert_eq!(world.seen.asked.lock().expect("asked").len(), 0);
+            drop(guard);
+        };
+        let (said, ()) = tokio::join!(bg_gate.check(&pieces, parts, 1, |_| {}), release);
+        said.expect("resumes and finishes");
+        assert_eq!(world.seen.asked.lock().expect("asked").len(), 80);
+        assert_eq!(world.running.reading_blocking.load(), 0);
+    }
+
+    #[tokio::test]
+    async fn raising_a_head_start_mid_archive_read_pauses_other_background_gates() {
+        let world = World::new(10.0);
+        let first_who = who(Lane::Background);
+        let first_gate = world.gate(&first_who);
+        let first_pieces = ids("first", 10);
+        let first_pieces: Vec<&str> = first_pieces.iter().map(String::as_str).collect();
+        let first_range = 0..first_pieces.len();
+
+        let other_who = who(Lane::Background);
+        let other_gate = world.gate(&other_who);
+        let other_pieces = ids("other", 160);
+        let other_pieces: Vec<&str> = other_pieces.iter().map(String::as_str).collect();
+        let other_range = 0..other_pieces.len();
+
+        let done_reading = tokio::sync::Notify::new();
+        let first_work = first_gate.in_its_time(async {
+            let _guard = first_gate.reading();
+            // Finish this Gate's check completely while `_guard` is still held, then wait to be released.
+            first_gate
+                .check(&first_pieces, std::slice::from_ref(&first_range), 1, |_| {})
+                .await?;
+            done_reading.notified().await;
+            Ok(())
+        });
+
+        let steer = async {
+            // Wait until the first Gate has finished its 10 questions and the other background Gate is actively asking.
+            while other_gate.here.0.borrow().asked == 0 {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            tokio::time::sleep(Duration::from_millis(80)).await;
+            assert_eq!(world.running.reading_blocking.load(), 0);
+
+            // Press the first copy AFTER its Gate has finished: its active archive read promotes immediately.
+            first_who.raise();
+            tokio::time::timeout(Duration::from_secs(2), async {
+                while world.running.reading_blocking.load() != 1
+                    || other_gate.here.0.borrow().asked != 0
+                {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            })
+            .await
+            .expect("raised archive read promotes and other background gate drains to 0");
+            let paused_at = world.seen.asked.lock().expect("asked").len();
+            assert!(
+                paused_at < 10 + 160,
+                "other background gate must pause mid-run ({paused_at})"
+            );
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            assert_eq!(
+                other_gate.here.0.borrow().asked,
+                0,
+                "other background gate stays paused while raised archive reads"
+            );
+            assert_eq!(
+                world.seen.asked.lock().expect("asked").len(),
+                paused_at,
+                "no new background questions sent while raised archive reads"
+            );
+
+            done_reading.notify_one();
+        };
+
+        let (first_said, other_said, ()) = tokio::join!(
+            first_work,
+            other_gate.check(&other_pieces, std::slice::from_ref(&other_range), 1, |_| {}),
+            steer
+        );
+        first_said.expect("first ok");
+        other_said.expect("other resumes and finishes");
+        assert_eq!(world.running.reading_blocking.load(), 0);
+    }
+
+    #[tokio::test]
+    async fn a_queued_gate_question_promotes_to_blocking_when_reading_ends() {
+        let world = World::with_connections(1, 10.0);
+        let playing = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let stop_play = Arc::clone(&playing);
+        let playback = async {
+            // Keep 5 concurrent blocking downloads in flight on the single connection (capacity 4 downloads),
+            // so `Downloads::blocking` is continuously non-empty and starves `readahead` until promoted.
+            let mut tasks = FuturesUnordered::new();
+            for worker in 0..5 {
+                let usenet = &world.usenet;
+                let playing = &playing;
+                tasks.push(async move {
+                    let mut n = 0usize;
+                    while playing.load(Relaxed) {
+                        let id = format!("slow-play-{worker}-{n}@x");
+                        n += 1;
+                        let _ = usenet.body(Lane::Blocking, &id, None).await;
+                    }
+                });
+            }
+            while tasks.next().await.is_some() {}
+        };
+
+        let who = who(Lane::Blocking);
+        let gate = world.gate(&who);
+        let pieces = ids("promo", 12);
+        let pieces: Vec<&str> = pieces.iter().map(String::as_str).collect();
+        let whole = 0..pieces.len();
+        let found_during = AtomicUsize::new(0);
+        let reading_done = std::sync::atomic::AtomicBool::new(false);
+
+        let guard = gate.reading();
+        let check_and_promote = async {
+            // Let blocking playback saturate the single connection first.
+            tokio::time::sleep(Duration::from_millis(80)).await;
+            let checking = gate.check(&pieces, std::slice::from_ref(&whole), 1, |yes| {
+                if !reading_done.load(Relaxed) {
+                    found_during.store(yes, Relaxed);
+                }
+            });
+            let release = async {
+                tokio::time::sleep(Duration::from_millis(160)).await;
+                assert_eq!(
+                    found_during.load(Relaxed),
+                    0,
+                    "while reading, pressed gate stays behind continuous blocking playback"
+                );
+                reading_done.store(true, Relaxed);
+                drop(guard);
+            };
+            let (said, ()) = tokio::join!(checking, release);
+            stop_play.store(false, Relaxed);
+            said
+        };
+
+        let (said, ()) = tokio::time::timeout(Duration::from_secs(6), async {
+            tokio::join!(check_and_promote, playback)
+        })
+        .await
+        .expect("promoted gate must not starve behind blocking playback");
+        said.expect("all pieces found after promotion");
     }
 }

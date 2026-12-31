@@ -30,6 +30,7 @@ async fn world_of(plan: usize, slow_copy_sec: f64, retry_late_sec: f64) -> World
     world.provider.far_away(Duration::from_millis(10));
     let provider = json!({"id": "one", "host": "127.0.0.1", "port": world.port(), "tls": false, "username": "u",
                           "password": "p", "connections": plan});
+    // Pin 750 so the 500- and 740-piece races below ask for every posted piece.
     let settings = json!({"check_ahead": false, "gate_threshold": 750, "slow_copy_sec": slow_copy_sec, "retry_late_sec": retry_late_sec});
     world
         .configure(json!({"providers": [provider], "settings": settings}))

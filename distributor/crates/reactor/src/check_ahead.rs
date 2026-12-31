@@ -143,33 +143,6 @@ impl Pieces {
         }
     }
 
-    /// Whether these are the pieces of `other` in another order.
-    pub(crate) fn is_reordered(&self, other: &Self) -> bool {
-        let ids: HashSet<&String> = other.ids.iter().collect();
-        self.ids.len() == other.ids.len() && self.ids.iter().all(|id| ids.contains(id))
-    }
-
-    /// Takes over what `other` knows of each piece, by its Message-ID.
-    pub(crate) fn learn(&self, other: &Self) {
-        let known = other.marks().known.clone();
-        let known: HashMap<&String, Known> = other.ids.iter().zip(known).collect();
-        for (i, id) in self.ids.iter().enumerate() {
-            if let Some(&known) = known.get(id).filter(|&&known| !is_open(known)) {
-                self.checked(i, known);
-            }
-        }
-    }
-
-    /// The viewer who pressed `other`, and may wait for it still, does so with this one.
-    pub(crate) fn goes_on(&self, other: &Self) {
-        let (at_press, waited_for) = {
-            let marks = other.marks();
-            (marks.at_press, marks.waited_for)
-        };
-        let mut marks = self.marks();
-        (marks.at_press, marks.waited_for) = (at_press, waited_for);
-    }
-
     pub(crate) fn found(&self) -> Said {
         let marks = self.marks();
         Said {

@@ -61,7 +61,7 @@ def build_script(seed: int = 1) -> list[tuple[float, dict[str, Any]]]:
     )
 
     plan_connections = 100
-    gate_threshold = 750
+    gate_threshold = 300
 
     events: list[tuple[float, dict[str, Any]]] = []
 
@@ -123,7 +123,7 @@ def build_script(seed: int = 1) -> list[tuple[float, dict[str, Any]]]:
             {"key": "piece_inflight", "label": "Body requests per connection", "value": 4, "default": 4},
             {"key": "stat_inflight", "label": "Stat requests per connection", "value": 10, "default": 10},
             {"key": "check_ahead_inflight", "label": "Pieces to check at once before you press play", "value": 500, "default": 500},
-            {"key": "gate_threshold", "label": "Gate threshold (pieces)", "value": gate_threshold, "default": 750},
+            {"key": "gate_threshold", "label": "Gate threshold (pieces)", "value": gate_threshold, "default": 300},
             {"key": "slow_copy_sec", "label": "Slow copy timeout (seconds)", "value": 4.5, "default": 4.5},
             {"key": "gate_wait_sec", "label": "Gate wait timeout (seconds)", "value": 2, "default": 2},
             {"key": "retry_late_sec", "label": "Late check retry (seconds)", "value": 0.5, "default": 0.5},
