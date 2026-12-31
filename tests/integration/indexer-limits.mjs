@@ -50,7 +50,7 @@ function newFilm() {
  * in the order it came, { kind, film, at }; `most`: the most open at once. While `holding`, a search stays open until
  * `release()` (the oldest one) or `releaseAll()`.
  */
-async function indexer(name, films, { has = films, rateLimits, backup, answerMs = 0 } = {}) {
+async function indexer(name, films, { has = films, rateLimits, backup } = {}) {
   const its = { name, came: [], open: 0, most: 0, holding: false, held: [] };
   its.of = (film, kind = 'search') => its.came.filter((r) => r.film === film && r.kind === kind);
   its.release = () => its.held.shift()?.();
@@ -74,7 +74,6 @@ async function indexer(name, films, { has = films, rateLimits, backup, answerMs 
     const answer = (type, body) => { closed(); res.writeHead(200, { 'Content-Type': type }); res.end(body); };
     if (download) return answer('application/x-nzb', await fetch(film.nzb, { headers: { 'x-fake-copy': '1' } }).then((r) => r.text()));
     if (its.holding) await new Promise((r) => its.held.push(r));
-    else if (answerMs) await new Promise((r) => setTimeout(r, answerMs));
     const found = has.includes(film) ? [film] : [];
     answer('application/xml', `<rss xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/"><channel><newznab:response total="${found.length}" offset="0"/>`
       + found.map((f) => `<item><title>${xml(f.title)}</title><link>${base}/nzb/${f.tag}.nzb</link><pubDate>Sat, 07 Nov 2026 00:00:00 GMT</pubDate>`
@@ -112,9 +111,9 @@ const plays = async ({ streams }, film) => {
   assert.ok(r.ok, `it plays: ${r.status}`);
   assert.equal(await r.text(), `the bytes of ${film.tag}`);
 };
-/** The press's download was asked of the app's indexer code: it is in line, or sent. */
-const pressAsks = async (film) => {
-  await until(() => world.log().includes(`/nzb/${film.tag}.nzb`), 'the press asks for its NZB');
+/** Resolves when an NZB is asked for after `mark` of the app's log: it is in line then, or sent. */
+const nzbAskedFor = async (mark) => {
+  await until(() => world.log().indexOf('Downloading NZB from indexer', mark) >= 0, 'the press asks for its NZB');
   for (let i = 0; i < 5; i++) await fetch(world.base + '/health').then((r) => r.text()); // the app has gone on from that line of its log
 };
 
@@ -135,16 +134,20 @@ const scenarios = [
       const films = [newFilm(), newFilm()];
       const pace = { burst: 2, perMinute: 60 };
       const paced = await indexer('Paced', films, { rateLimits: pace });
-      const few = await indexer('Few', films, { rateLimits: { maxConcurrent: 2 }, answerMs: 300 });
-      const free = await indexer('Free', films, { answerMs: 300 });
-      const lists = await Promise.all(films.map((f, i) => list(f, i)));
+      const few = await indexer('Few', films, { rateLimits: { maxConcurrent: 2 } });
+      const free = await indexer('Free', films);
+      few.holding = free.holding = true;
+      const opened = films.map((f, i) => list(f, i));
+      await until(() => free.open > 2 && films.every((f) => free.of(f).length > 0) && few.open === 2, 'both titles are asked for, and one line is full');
+      few.releaseAll();
+      free.releaseAll();
+      const lists = await Promise.all(opened);
       for (const l of lists) assert.ok(l.streams.length > 0, 'both are listed');
       // The indexer without limits says how many searches the two titles take: the others get as many, only later.
       await until(() => free.open === 0 && free.came.length > pace.burst && [paced, few].every((i) => i.came.length === free.came.length && i.open === 0),
         `every search is sent in the end: ${JSON.stringify([free, paced, few].map((i) => i.came.length))}`);
       assertPace(paced.came, pace);
       assert.equal(few.most, 2, 'never more at once, and as many as it may');
-      assert.ok(free.most > 2, `without limits more were open at once: ${free.most}`);
       for (const f of films) assert.ok(paced.of(f).length > 0 && few.of(f).length > 0, 'both titles were asked for');
       return { searches: free.came.length, mostWithoutLimits: free.most, pacedAt: paced.came.map((r) => Math.round(r.at - paced.came[0].at)) };
     },
@@ -204,13 +207,13 @@ const scenarios = [
       const others = fillers.map((f, i) => list(f, i + 1));
       // Asked of the indexer without limits, so asked of this one too: one search is open, the rest wait.
       await until(() => its.came.length === before + 1 && fillers.every((f) => witness.of(f).length > 0), 'the line is full');
-      const press = plays(listed, film);
+      const mark = world.log().length, press = plays(listed, film);
       if (searchesOnly) {
         await press;
         assert.deepEqual(its.came.slice(before).map((r) => r.kind), ['search', 'grab'], 'it played while the one search was open, and no other was sent');
         assert.equal(its.held.length, 1, 'that search is still open');
       } else {
-        await pressAsks(film);
+        await nzbAskedFor(mark);
         assert.deepEqual(its.came.slice(before).map((r) => r.kind), ['search'], 'with the turn taken the download waits too');
         its.release();
         await until(() => its.came.length >= before + 2, 'the next turn is given');
