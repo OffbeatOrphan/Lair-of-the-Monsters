@@ -83,7 +83,8 @@ const WHOLE: [string, Answer, number][] = [
   ['any other 429', { status: 429, body: 'Too many requests' }, MINUTE],
   ['any other 503', { status: 503, body: 'Busy' }, MINUTE],
   ['a Retry-After of 0', { status: 429, headers: { 'Retry-After': '0' } }, MINUTE],
-  ['a time beyond reason', { status: 429, headers: { 'Retry-After': '99999999999999' } }, 31 * 24 * HOUR],
+  ['a time beyond reason', { status: 429, headers: { 'Retry-After': '99999999999999' } }, 2 * 24 * HOUR],
+  ['"retry in" beyond reason', error('500', 'Request limit reached. Retry in 999999 hours'), 2 * 24 * HOUR],
 ];
 for (const [name, answer, ms] of WHOLE) {
   test(`${name}: nothing is asked for that long, then everything`, async () => {
@@ -430,17 +431,19 @@ test('a clock set back a little keeps a rest going, and one set back far caps it
   assert.deepEqual(await askedIn(ask.grab), ['grab']);
 });
 
-test('a rest loaded from disk is held to 31 days at most, and an older own-rest entry without since still loads', async () => {
+test('a rest loaded from disk is held to the bound of its cause, and an older own-rest entry without since still loads', async () => {
   const now = Date.now();
-  fs.writeFileSync(indexerStateFile.path, JSON.stringify({
-    cooldowns: {
-      Rests: {
-        all: { since: now, until: now + 500 * 24 * HOUR, cause: 'asked' },
+  for (const [cause, bound] of [['asked', 2 * 24 * HOUR], ['protection', 10 * SECOND], ['daily', HOUR], ['busy', 31 * 24 * HOUR]] as const) {
+    fs.writeFileSync(indexerStateFile.path, JSON.stringify({
+      cooldowns: {
+        Rests: {
+          all: { since: now, until: now + 500 * 24 * HOUR, cause },
+        },
       },
-    },
-  }));
-  rereadIndexerState();
-  assert.equal(restMs(), 31 * 24 * HOUR);
+    }));
+    rereadIndexerState();
+    assert.equal(restMs(), bound, `loaded ${cause} rest bound`);
+  }
 
   // Older settings folder: own rest has only until + why (no since).
   fs.writeFileSync(indexerStateFile.path, JSON.stringify({

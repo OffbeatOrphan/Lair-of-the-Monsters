@@ -58,22 +58,25 @@ const SECOND = 1000, MINUTE = 60 * SECOND, DAY = 24 * 60 * MINUTE;
 const PROTECTION_MS = 10 * SECOND;
 const DAILY_MS = 60 * MINUTE;
 const STEPS_MIN = [1, 5, 15, 30];
-/** The longest rest, so that a senseless number leaves no indexer unasked for years. */
+/** The longest rest an indexer's own words or header can ask for, and the longest the user's own Cooldown minutes can set. */
+const ASKED_LONGEST_MS = 2 * DAY;
 const LONGEST_MS = 31 * DAY;
+const boundOf = (cause: Cause): number =>
+  cause === 'asked' ? ASKED_LONGEST_MS : cause === 'protection' ? PROTECTION_MS : cause === 'daily' ? DAILY_MS : LONGEST_MS;
 /** The most of its words about a refused key that is kept. */
 const KEY_WORDS_MAX = 160;
 
 const isObject = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const timeOf = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 && v < 8e15 ? v : undefined);
 
-/** Holds a rest that seems to begin after `now` to at most its own length from `now`, and any rest to LONGEST_MS. */
-function clampSpan<T extends { since?: number; until: number }>(rest: T, now: number): T {
+/** Holds a rest that seems to begin after `now` to at most its own length from `now`, and any rest to `maxMs`. */
+function clampSpan<T extends { since?: number; until: number }>(rest: T, now: number, maxMs: number): T {
   const since = rest.since ?? Math.min(now, rest.until);
   if (since > now) {
-    const length = Math.min(Math.max(0, rest.until - since), LONGEST_MS);
+    const length = Math.min(Math.max(0, rest.until - since), maxMs);
     return { ...rest, since: now, until: now + length };
   }
-  const maxUntil = now + LONGEST_MS;
+  const maxUntil = now + maxMs;
   if (rest.until > maxUntil) return { ...rest, since, until: maxUntil };
   return rest.since === undefined ? { ...rest, since } : rest;
 }
@@ -82,7 +85,7 @@ function restOf(v: unknown): Rest | undefined {
   if (!isObject(v)) return undefined;
   const since = timeOf(v.since), until = timeOf(v.until), cause = v.cause as Cause;
   if (!since || !until || !['asked', 'protection', 'daily', 'busy'].includes(cause)) return undefined;
-  return clampSpan({ since, until, cause }, Date.now());
+  return clampSpan({ since, until, cause }, Date.now(), boundOf(cause));
 }
 
 function ownOf(v: unknown): OwnRest | undefined {
@@ -91,7 +94,7 @@ function ownOf(v: unknown): OwnRest | undefined {
   if (!until || typeof v.why !== 'string') return undefined;
   const why = cleanIndexerWords(v.why, { maxChars: 200, unescape: false });
   if (!why) return undefined;
-  return clampSpan({ since: timeOf(v.since), until, why }, Date.now());
+  return clampSpan({ since: timeOf(v.since), until, why }, Date.now(), LONGEST_MS);
 }
 
 /** Whether a rest lasts yet (after any clock step back has been rebased by `rebased`). */
@@ -204,11 +207,11 @@ function keep(indexer: string, entry: Entry): void {
 function rebased(indexer: string, now: number): Entry | undefined {
   const entry = state.get(indexer);
   if (!entry) return undefined;
-  const all = entry.all && clampSpan(entry.all, now);
-  const search = entry.search && clampSpan(entry.search, now);
-  const grab = entry.grab && clampSpan(entry.grab, now);
-  const ownSearch = entry.own?.search && clampSpan(entry.own.search, now);
-  const ownGrab = entry.own?.grab && clampSpan(entry.own.grab, now);
+  const all = entry.all && clampSpan(entry.all, now, boundOf(entry.all.cause));
+  const search = entry.search && clampSpan(entry.search, now, boundOf(entry.search.cause));
+  const grab = entry.grab && clampSpan(entry.grab, now, boundOf(entry.grab.cause));
+  const ownSearch = entry.own?.search && clampSpan(entry.own.search, now, LONGEST_MS);
+  const ownGrab = entry.own?.grab && clampSpan(entry.own.grab, now, LONGEST_MS);
   if (all === entry.all && search === entry.search && grab === entry.grab
     && ownSearch === entry.own?.search && ownGrab === entry.own?.grab) return entry;
   const next: Entry = { ...entry, all, search, grab, own: ownSearch || ownGrab ? { search: ownSearch, grab: ownGrab } : undefined };
@@ -239,7 +242,7 @@ function refused(indexer: string, kind: RequestKind, said: Extract<Said, { what:
   const inARow = entry.inARow ?? 0;
   const ms = said.cause === 'asked' ? said.ms! : said.cause === 'protection' ? PROTECTION_MS : said.cause === 'daily' ? DAILY_MS
     : (cooldownMinutes(indexer) ?? STEPS_MIN[Math.min(inARow, STEPS_MIN.length - 1)]) * MINUTE;
-  const until = now + Math.min(ms, LONGEST_MS);
+  const until = now + Math.min(ms, boundOf(said.cause));
   const longer = !before || until > before.until;
   if (late && !longer) return;
   const rest: Rest = { since: late ? before.since : now, until: longer ? until : before.until, cause: longer ? said.cause : before.cause };
@@ -319,7 +322,7 @@ export const cooldown = {
   rest(indexer: string, { kind, since, until, why }: { kind: RestKind } & OwnRest): void {
     const now = Date.now();
     const entry = rebased(indexer, now) ?? {};
-    keep(indexer, { ...entry, own: { ...entry.own, [kind]: clampSpan({ since: since ?? now, until, why }, now) } });
+    keep(indexer, { ...entry, own: { ...entry.own, [kind]: clampSpan({ since: since ?? now, until, why }, now, LONGEST_MS) } });
   },
 
   /** The user's own daily limit was raised or taken away: its rest is over. */
