@@ -22,6 +22,9 @@ const quiet =
 
 /** Main tables: a 128px label column, then the state, then the action at the right end. */
 const mainRow = cn(row, 'grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-[128px_minmax(0,1fr)_auto] sm:items-start');
+/** A cache's row: as a main row, but on a phone its button stands beside the name. */
+const cacheRow = cn(row, 'grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-6 gap-y-1 sm:grid-cols-[128px_minmax(0,1fr)_auto]');
+const cacheWords = 'col-span-2 row-start-2 flex min-w-0 flex-col gap-0.5 sm:col-span-1 sm:col-start-2 sm:row-start-1';
 /** Rail rows: words on the left, the value or action at the right end. */
 const railRow = cn(row, 'flex items-start justify-between gap-4');
 const list = 'm-0 list-none p-0';
@@ -343,22 +346,22 @@ const CACHES: { [K in CacheName]: { name: string; holds: (c: NonNullable<CachesH
   video: {
     name: 'Video cache',
     holds: (c) => (c.bytes === null ? 'Size not known' : c.bytes ? `${formatBytes(c.bytes)} on disk` : 'Empty'),
-    cost: 'Clearing it costs a new download of a video when you play it again.',
+    cost: 'Clearing it costs a new download of each video.',
   },
   search: {
     name: 'Search cache',
     holds: (c) => (c.titles || c.searches ? `${count(c.titles, 'title')}, ${count(c.searches, 'search', 'searches')}` : 'Empty'),
-    cost: 'Clearing it costs a new search when you open a title again.',
+    cost: 'Clearing it costs a new search for each title.',
   },
   nzb: {
     name: 'NZB file cache',
     holds: (c) => (c.files ? `${count(c.files, 'file')}, ${formatBytes(c.bytes)}` : 'Empty'),
-    cost: 'Clearing it costs a new download from the indexer when you play a title again.',
+    cost: 'Clearing it costs a new indexer download for each title.',
   },
   sources: {
     name: 'Source memory',
     holds: (c) => (c.healthy || c.dead ? `${count(c.healthy, 'healthy Source')}, ${c.dead.toLocaleString('en-US')} dead` : 'Empty'),
-    cost: 'Clearing it costs a new check of each Source, the dead ones too.',
+    cost: 'Clearing it costs a new check of each Source.',
   },
 };
 const CACHE_NAMES = Object.keys(CACHES) as CacheName[];
@@ -410,7 +413,7 @@ function Caches() {
   const button = (which: CacheName | 'all', label: string, name: string) => (
     // Not `disabled` while one is cleared: the button pressed would lose the focus.
     <button type="button" data-search-target={`clear-${which}`} aria-label={name} aria-disabled={busy !== null}
-      className={cn(quiet, 'justify-self-start aria-disabled:cursor-not-allowed aria-disabled:opacity-45 sm:justify-self-end')} onClick={() => void clear(which)}>
+      className={cn(quiet, 'col-start-2 row-start-1 justify-self-end aria-disabled:cursor-not-allowed aria-disabled:opacity-45 sm:col-start-3')} onClick={() => void clear(which)}>
       {label}
     </button>
   );
@@ -422,18 +425,18 @@ function Caches() {
     <Block title="Caches" note="Kept so that lists and plays start faster" className="xl:col-start-1 xl:row-start-3">
       <ul className={list} aria-busy={!held && !unread}>
         {CACHE_NAMES.filter((which) => which !== 'video' || !held || held.video).map((which) => (
-          <li key={which} className={mainRow}>
+          <li key={which} className={cacheRow}>
             <span className="font-semibold">{CACHES[which].name}</span>
-            <span className="flex min-w-0 flex-col gap-0.5">
+            <span className={cacheWords}>
               <span className="tabular-nums">{holds(which)}</span>
               {line(which, CACHES[which].cost)}
             </span>
             {button(which, 'Clear', `Clear ${CACHES[which].name}`)}
           </li>
         ))}
-        <li className={mainRow}>
+        <li className={cacheRow}>
           <span className="font-semibold">All of them</span>
-          {line('all', 'Your settings, install links and play history stay.')}
+          <span className={cacheWords}>{line('all', 'Your settings, install links and play history stay.')}</span>
           {button('all', 'Clear all', 'Clear all caches')}
         </li>
       </ul>
