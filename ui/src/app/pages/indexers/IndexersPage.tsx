@@ -19,14 +19,6 @@ import { SurveyBox } from './Survey';
 type Load = { phase: 'loading' } | { phase: 'ready'; table: IndexerTable } | { phase: 'failed'; error: string; signedOut: boolean };
 type Removed = { name: string; undo: string; at: number; busy: boolean; error?: string };
 
-function summaryOf(t: IndexerTable): string {
-  if (t.indexers.length === 0) return 'None yet. Add your first one from the list.';
-  const on = t.indexers.filter((i) => i.enabled);
-  const resting = on.filter((i) => i.state.tone === 'warn').length;
-  const parts = [`${on.length - t.failing - resting} answering`, ...(resting ? [`${resting} resting`] : []), ...(t.failing ? [`${t.failing} failing`] : []), ...(on.length < t.indexers.length ? [`${t.indexers.length - on.length} off`] : [])];
-  return parts.join(', ');
-}
-
 function Indexers({
   load, now, removed, removeError, onSwitch, onBackup, onTry, onEdit, onRemove, onUndo,
 }: {
@@ -294,7 +286,7 @@ export function IndexersPage() {
     <div className="flex flex-col gap-6">
       <PageHead
         title="Indexers"
-        sub={table ? summaryOf(table) : load.phase === 'loading' ? 'Checking each indexer…' : 'Where Codename: Kaiju searches for releases.'}
+        sub={table ? table.summary : load.phase === 'loading' ? 'Checking each indexer…' : 'Where Codename: Kaiju searches for releases.'}
       />
       {signedOut ? (
         <Block title="Sign in" note="The login made when Codename: Kaiju was set up" className="max-w-[640px]">

@@ -142,6 +142,12 @@ function indexerWords(message: string): string {
   return (m ? m[1] : message).replace(/https?:\/\/\S+/g, '').trim() || 'Not answering';
 }
 
+/** Formats `"X answering, Y resting, Z failing, W off"` once for Status and the Indexers page. */
+export function indexerCountsSummary({ answering, resting, failing, off }: { answering: number; resting: number; failing: number; off: number }): string {
+  const parts = [`${answering} answering`, ...(resting ? [`${resting} resting`] : []), ...(failing ? [`${failing} failing`] : []), ...(off ? [`${off} off`] : [])];
+  return parts.join(', ');
+}
+
 async function checkIndexers(): Promise<Connections['indexers']> {
   const all = getIndexers();
   const on = all.filter((i) => i.enabled !== false);
@@ -153,11 +159,10 @@ async function checkIndexers(): Promise<Connections['indexers']> {
   const failing = list.filter((i) => i.tone === 'danger');
   const resting = list.filter((i) => i.tone === 'warn');
   const answering = list.length - failing.length - resting.length;
-  const parts = [`${answering} answering`, ...(resting.length ? [`${resting.length} resting`] : []), ...(failing.length ? [`${failing.length} failing`] : []), ...(off ? [`${off} off`] : [])];
   const tone: Tone = failing.length === list.length ? 'danger' : answering === 0 || failing.length > 0 ? 'warn' : 'ok';
   const said = [...failing, ...resting].map((f) => `${f.name}: ${f.message}`);
   const detail = said.length ? said.join('; ') : undefined;
-  return { tone, state: parts.join(', '), detail, list, off };
+  return { tone, state: indexerCountsSummary({ answering, resting: resting.length, failing: failing.length, off }), detail, list, off };
 }
 
 async function checkTmdb(key: string): Promise<{ ok: boolean; why?: string }> {

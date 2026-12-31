@@ -25,7 +25,7 @@ import { forgetSearchWay } from '../play/searchMemory.js';
 import { named } from '../utils/appLog.js';
 
 /** A Newznab indexer's searcher for one pass of a title's search, its answers counted for Search memory (`asking`). */
-const searcherOf = (indexer: UsenetIndexer, list: ListSearch, half: StillOut): UsenetSearcher => asking(new UsenetSearcher(indexer, list, half));
+const searcherOf = (indexer: UsenetIndexer, list: ListSearch, step: StillOut): UsenetSearcher => asking(new UsenetSearcher(indexer, list, step));
 
 /** One Newznab indexer's pass, kept as its last search (statsTracker), which Status and the Indexers page read: failed,
  *  with the reason, when none of its requests was answered and one got an error (`UsenetSearcher.failure`), such as a
@@ -216,7 +216,7 @@ export function indexerSearch(ctx: SearchContext, opts: IndexerSearchOptions): P
       listed = soFar;
       notNeeded();
       return true;
-    }, () => decide({ backup: 'asked', why: run.now().length > 0 ? 'no sure Source' : run.halves[0].searchers.some(s => s.answeredAny()) ? 'nothing found' : 'no answer' }));
+    }, () => decide({ backup: 'asked', why: run.now().length > 0 ? 'no sure Source' : run.stepRuns[0].searchers.some(s => s.answeredAny()) ? 'nothing found' : 'no answer' }));
     isEnough = (indexer, extra) => {
       if (run.gone) return true;
       const add = extra?.length && indexer
@@ -231,9 +231,9 @@ export function indexerSearch(ctx: SearchContext, opts: IndexerSearchOptions): P
     const results = mergeFound([...listed, ...run.now()]);
     const allAnswered = memory.answered() && !run.caught();
     // By its own searchers: the backups may have been asked beside them.
-    const othersAnswered = !run.halves[0]?.caught && (run.halves[0]?.searchers ?? []).every(s => s.allAnswered());
+    const othersAnswered = !run.stepRuns[0]?.caught && (run.stepRuns[0]?.searchers ?? []).every(s => s.allAnswered());
     opts.onAnswered?.({ allAnswered, othersAnswered, unasked: list.unasked });
-    whole = { found: run.now(), othersAnswered, allAnswered: run.halves.length > 1 ? allAnswered : othersAnswered, unasked: list.unasked };
+    whole = { found: run.now(), othersAnswered, allAnswered: run.stepRuns.length > 1 ? allAnswered : othersAnswered, unasked: list.unasked };
     // One miss forgets it: the remembered way was asked, answered, and found nothing. A search an indexer did not
     // answer (a timeout, an error) is no miss. Survey stops early before every indexer asks the remembered way, so it never forgets it.
     if (!list.oneByOne && ctx.remembered && memory.asked() && allAnswered && !results.some(r => (r.foundBy ?? []).some(isMemoryWay))) {
@@ -251,7 +251,7 @@ export function indexerSearch(ctx: SearchContext, opts: IndexerSearchOptions): P
 
 /** A step's indexers as they are asked: what they have found so far (`now`), which of them are still out by name, their
  *  searchers, and whether one ended in an error. `waits`: the searches still out, of every step asked. */
-class Half {
+class StepRun {
   now: () => any[] = () => [];
   out: string[];
   caught = false;
@@ -269,7 +269,7 @@ class Half {
  * further step is asked. `onNext`: a step after the first is about to be asked.
  */
 class StepsAsk {
-  readonly halves: Half[] = [];
+  readonly stepRuns: StepRun[] = [];
   /** The steps asked, and those left. */
   readonly steps: UsenetIndexer[][] = [];
   readonly left: UsenetIndexer[][];
@@ -284,14 +284,14 @@ class StepsAsk {
   }
 
   /** What has come so far, in the steps' order. */
-  readonly now = (): any[] => this.halves.flatMap(h => h.now());
+  readonly now = (): any[] => this.stepRuns.flatMap(s => s.now());
   /** The indexers with a search still out, by name. */
-  out(): string[] { return this.halves.flatMap(h => h.out); }
-  caught(): boolean { return this.halves.some(h => h.caught); }
+  out(): string[] { return this.stepRuns.flatMap(s => s.out); }
+  caught(): boolean { return this.stepRuns.some(s => s.caught); }
 
   /** Over once every step that was needed is. */
   async whole(): Promise<void> {
-    while (this.halves.length === 0 ? this.left.length > 0 : this.needsNext()) {
+    while (this.stepRuns.length === 0 ? this.left.length > 0 : this.needsNext()) {
       this.askNext();
       // One more may be asked meanwhile, when only the line is left.
       for (let n = 0; n < this.asks.length;) { n = this.asks.length; await Promise.all(this.asks); }
@@ -301,13 +301,13 @@ class StepsAsk {
   private needsNext(): boolean { return !this.gone && this.left.length > 0 && !this.list.over && !this.holdsSure(this.now()); }
 
   private askNext(): void {
-    if (this.halves.length > 0) this.onNext();
+    if (this.stepRuns.length > 0) this.onNext();
     const indexers = this.left.shift()!;
-    const half = new Half(indexers, () => { this.told(); }, this.waits);
+    const step = new StepRun(indexers, () => { this.told(); }, this.waits);
     this.steps.push(indexers);
-    this.halves.push(half);
-    const ask = askIndexers(this.ctx, this.idOf, this.list, indexers, this.asked, half, () => { half.caught = true; })
-      .then(found => { half.over(found); this.told(); });
+    this.stepRuns.push(step);
+    const ask = askIndexers(this.ctx, this.idOf, this.list, indexers, this.asked, step, () => { step.caught = true; })
+      .then(found => { step.over(found); this.told(); });
     ask.catch(() => {}); // `whole` awaits it
     this.asks.push(ask);
   }
@@ -468,8 +468,8 @@ async function idsAsked(kind: 'movie' | 'tv', caps: IndexerCaps | undefined, imd
 }
 
 /** Kaiju Search over these Newznab indexers, inside the title's Search Flow (`withFlowTitle`), by the IDs `idOf` gives. `asked` gets
- *  every indexer asked and the IDs it was asked by; `half`, told what comes in. */
-async function askIndexers(ctx: SearchContext, idOf: IdOf, list: ListSearch, enabledIndexers: UsenetIndexer[], asked: AskedIndexer[], half: Half, onError?: () => void): Promise<any[]> {
+ *  every indexer asked and the IDs it was asked by; `step`, told what comes in. */
+async function askIndexers(ctx: SearchContext, idOf: IdOf, list: ListSearch, enabledIndexers: UsenetIndexer[], asked: AskedIndexer[], step: StepRun, onError?: () => void): Promise<any[]> {
   const kind = ctx.type === 'movie' ? 'movie' as const : 'tv' as const;
   const { type, imdbId, title, year, country, season, episode, episodesInSeason, isAnime, titleYear, episodeAired } = ctx;
   const additionalTitles = namesAsked(ctx.otherNames, 'asked'), searchAliases = namesAsked(ctx.otherNames, 'short');
@@ -490,7 +490,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, list: ListSearch, ena
   const byAnyName = byName || (nameless === 'no name' && (additionalTitles.length > 0 || !!memory || !!(fromStart && animeNumbers?.own)));
 
   const waysFor = (i: typeof enabledIndexers[number]) => waysOf(kind, i.caps).filter(m => byAnyName || m !== 'text');
-  const searcherFor = (indexer: UsenetIndexer) => { const s = searcherOf(indexer, list, half.waits); half.searchers.push(s); return s; };
+  const searcherFor = (indexer: UsenetIndexer) => { const s = searcherOf(indexer, list, step.waits); step.searchers.push(s); return s; };
 
   // The ways needed across all enabled indexers: the IDs their caps list, and by name.
   const neededMethods = new Set<string>();
@@ -524,10 +524,10 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, list: ListSearch, ena
     console.log(`🎌 Newznab other names: ${byName ? 'the main name and ' : ''}${additionalTitles.length} other name(s) asked at once`);
   }
 
-  // The list deadline: every search's finds are told to the half as they come, an indexer's quick search by ID not
+  // The list deadline: every search's finds are told to the step as they come, an indexer's quick search by ID not
   // held for its slower ones by name.
   const cameSoFar: { name: string; search: number; found: any[] }[] = [];
-  half.now = () => cameSoFar.flatMap(c => c.found);
+  step.now = () => cameSoFar.flatMap(c => c.found);
   // Kept answers (the search cache) come before any request can: a season pack found for the last episode would send this
   // one's list out without the episode's own releases. So an indexer's kept finds wait for its first answer to a request
   // of this search, or its last; one with every answer kept is done at once.
@@ -536,7 +536,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, list: ListSearch, ena
     if (found.length > 0) cameSoFar.push({ name, search, found: found.map(r => ({ ...r, indexerName: name })) });
     if (list.oneByOne) return;
     if (!answersNow) { if (found.length > 0) heldBack.add(name); return; }
-    if (heldBack.delete(name) || found.length > 0) half.tell();
+    if (heldBack.delete(name) || found.length > 0) step.tell();
   };
 
   const withWay = (indexer: string, way: () => string, fn: () => Promise<any[]>) => () => {
@@ -559,7 +559,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, list: ListSearch, ena
           for (let i = 0; i < methodArr.length; i++) {
             const method = methodArr[i];
             // The search by a TMDB or TVDB ID waits for that ID alone; every other search goes out at once, in its order.
-            const byId = (search: (id?: ExternalId) => Promise<any[]>) => (isLookedUpId(method) ? half.waits.during(() => idOf(method)).then(search) : search());
+            const byId = (search: (id?: ExternalId) => Promise<any[]>) => (isLookedUpId(method) ? step.waits.during(() => idOf(method)).then(search) : search());
 
             const way = () => method === 'text' ? nameWay(title, type === 'movie' ? undefined : 'season') : idWay(method as Exclude<SearchWay, 'text'>);
             if (method === 'text' && !byName) {
@@ -636,8 +636,8 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, list: ListSearch, ena
 
   const answers = await Promise.all(enabledIndexers.map((indexer, i) =>
     searchPromises[i].then(r => {
-      half.out = half.out.filter(name => name !== indexer.name);
-      half.tell();
+      step.out = step.out.filter(name => name !== indexer.name);
+      step.tell();
       return r;
     })));
   for (const i of enabledIndexers) asked.push({ source: i.name, ids: await idsAsked(kind, i.caps, imdbId, idOf), ...(byAnyName ? {} : { byName: false as const }) });

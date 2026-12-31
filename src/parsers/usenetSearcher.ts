@@ -71,9 +71,9 @@ export class UsenetSearcher {
   /** Why the first request the indexer was not asked (it rests, or refused the key) was held back. */
   private heldBack: string | undefined;
 
-  /** `list`: the list its requests are for; without one they are a settings page's. `half`: the searches still out of the
+  /** `list`: the list its requests are for; without one they are a settings page's. `step`: the searches still out of the
    *  indexers it is asked beside. */
-  constructor(private indexer: UsenetIndexer, private list?: ListSearch, private half = new StillOut()) {}
+  constructor(private indexer: UsenetIndexer, private list?: ListSearch, private step = new StillOut()) {}
 
   /** A request of this search got no answer (Search memory's miss): how, in words, when the indexer did not fail: it
    *  timed out, or the request was never sent. It is not asked again in this search then (`timedOut`). */
@@ -184,7 +184,7 @@ export class UsenetSearcher {
   /** A search's releases: its first page, whose failure is the search's, and the further ones while the indexer says
    *  there are more; one of those that fails ends the paging, with what came kept. */
   private askPages(params: Record<string, string | number>, further?: boolean, maxExtraPages?: number, keep?: (results: NZBSearchResult[]) => NZBSearchResult[]): Promise<NZBSearchResult[]> {
-    return this.half.during(half => this.out.during(own => this.askEachPage(waits => { half(waits); own(waits); }, params, further, maxExtraPages, keep)));
+    return this.step.during(step => this.out.during(own => this.askEachPage(waits => { step(waits); own(waits); }, params, further, maxExtraPages, keep)));
   }
 
   private async askEachPage(inLine: InLine, params: Record<string, string | number>, further = this.indexer.pagination === true, maxExtraPages = this.indexer.maxPages ?? 3, keep?: (results: NZBSearchResult[]) => NZBSearchResult[]): Promise<NZBSearchResult[]> {
@@ -474,45 +474,10 @@ export class UsenetSearcher {
           return filtered;
         }));
 
-        if (includeSeasonPacks) {
-          const seasonPackPagination = buildSeasonPackPaginationMaxPages(SEARCH_SWITCHES);
-          const packQuery = stripDiacritics(`${title} S${s}`);
-          const keepPacks = (rs: NZBSearchResult[]) => keptFromSeasonSearch(rs.filter(r => nameKeeps(title, r.title, year, country, additionalTitles, titleYear)), season, episode, episodesInSeason);
-          tasks.push(() => withSubBuffer(`Season pack [${this.indexer.name}]: ${named(packQuery)}`, async () => {
-            slog(`🔍 [${this.indexer.name}] Season pack search for: ${named(packQuery)}`);
-            const packResults = await this.search(packQuery, '5000', seasonPackPagination, keepPacks);
-            const packBefore = packResults.length;
-            const filteredPacks = keepPacks(packResults);
-            if (packBefore !== filteredPacks.length) {
-              const keptLinks = new Set(filteredPacks.map(p => p.link));
-              const removedPacks = packResults.filter(r => !keptLinks.has(r.link));
-              slog(`   📦 [${this.indexer.name}] Season pack filter: ${packBefore} → ${filteredPacks.length} (removed ${removedPacks.length} mismatches)`);
-              removedPacks.forEach(r => slog(`      ✂️  ${named(r.title)}`));
-            }
-            if (filteredPacks.length > 0) {
-              slog(`   📦 [${this.indexer.name}] Found ${filteredPacks.length} season packs and multi-episode files${episodesInSeason ? ` (${episodesInSeason} eps/season, est. size per ep)` : ' (full pack size, episode count unknown)'}`);
-            }
-            return filteredPacks;
-          }));
-        }
-
-        if (season > 1 && includeMultiSeasonPacks) {
-          const fanoutPagination = buildSeriesPackPaginationMaxPages(SEARCH_SWITCHES);
-          const fanoutQuery = stripDiacritics(`${title} S01`);
-          const keepFanout = (rs: NZBSearchResult[]) => tagSeasonPack(rs.filter(r => nameKeeps(title, r.title, year, country, additionalTitles, titleYear)), season, episodesInSeason);
-          tasks.push(() => withSubBuffer(`Multi-season fanout [${this.indexer.name}]: ${named(fanoutQuery)}`, async () => {
-            slog(`🔍 [${this.indexer.name}] Multi-season fanout query: ${named(fanoutQuery)}`);
-            const fanoutResults = await this.search(fanoutQuery, '5000', fanoutPagination, keepFanout);
-            const fanoutPacks = keepFanout(fanoutResults);
-            if (fanoutResults.length !== fanoutPacks.length) {
-              slog(`   📦 [${this.indexer.name}] Multi-season fanout filter: ${fanoutResults.length} → ${fanoutPacks.length}`);
-            }
-            if (fanoutPacks.length > 0) {
-              slog(`   📦 [${this.indexer.name}] Found ${fanoutPacks.length} multi-season pack(s) covering S${season}`);
-            }
-            return fanoutPacks;
-          }));
-        }
+        tasks.push(...this.buildPackTasks({
+          title, season, episode, episodesInSeason, year, country, additionalTitles, titleYear,
+          includeSeasonPacks, includeMultiSeasonPacks, subBuffer: 'withIndexer', logStart: true, detailedSeasonLog: true,
+        }));
 
         const allArrays = await runSearches(tasks, this.list?.oneByOne, got => [this.indexer.name, got]);
         return allArrays.flat();
@@ -564,46 +529,13 @@ export class UsenetSearcher {
         }
       }
 
-      const packTasks: (() => Promise<NZBSearchResult[]>)[] = [];
       const wantPacks = options?.includePacks !== false;
-
-      const includeSeasonPacks = wantPacks && SEARCH_SWITCHES.includeSeasonPacks;
-      if (includeSeasonPacks && episodesInSeason && title) {
-        const seasonPackPagination = buildSeasonPackPaginationMaxPages(SEARCH_SWITCHES);
-        const sp = season.toString().padStart(2, '0');
-        const packQuery = stripDiacritics(`${title} S${sp}`);
-        const keepPacks = (rs: NZBSearchResult[]) => keptFromSeasonSearch(rs.filter(r => nameKeeps(title, r.title, year, country, additionalTitles, titleYear)), season, episode, episodesInSeason);
-        packTasks.push(async () => {
-          slog(`🔍 [${this.indexer.name}] Season pack search for: ${named(packQuery)}`);
-          const packResults = await this.search(packQuery, '5000', seasonPackPagination, keepPacks);
-          const filteredPacks = keepPacks(packResults);
-          if (packResults.length !== filteredPacks.length) {
-            const keptLinks = new Set(filteredPacks.map(p => p.link));
-            const removedPacks = packResults.filter(r => !keptLinks.has(r.link));
-            slog(`   📦 [${this.indexer.name}] Season pack filter: ${packResults.length} → ${filteredPacks.length} (removed ${removedPacks.length} mismatches)`);
-            removedPacks.forEach(r => slog(`      ✂️  ${named(r.title)}`));
-          }
-          if (filteredPacks.length > 0) slog(`   📦 [${this.indexer.name}] Found ${filteredPacks.length} season packs and multi-episode files`);
-          return filteredPacks;
-        });
-      }
-
-      const includeMultiSeasonPacks = wantPacks && SEARCH_SWITCHES.includeMultiSeasonPacks;
-      if (season > 1 && includeMultiSeasonPacks && title) {
-        const fanoutPagination = buildSeriesPackPaginationMaxPages(SEARCH_SWITCHES);
-        const fanoutQuery = stripDiacritics(`${title} S01`);
-        const keepFanout = (rs: NZBSearchResult[]) => tagSeasonPack(rs.filter(r => nameKeeps(title, r.title, year, country, additionalTitles, titleYear)), season, episodesInSeason);
-        packTasks.push(async () => {
-          slog(`🔍 [${this.indexer.name}] Multi-season fanout query: ${named(fanoutQuery)}`);
-          const fanoutResults = await this.search(fanoutQuery, '5000', fanoutPagination, keepFanout);
-          const fanoutPacks = keepFanout(fanoutResults);
-          if (fanoutResults.length !== fanoutPacks.length) {
-            slog(`   📦 [${this.indexer.name}] Multi-season fanout filter: ${fanoutResults.length} → ${fanoutPacks.length}`);
-          }
-          if (fanoutPacks.length > 0) slog(`   📦 [${this.indexer.name}] Found ${fanoutPacks.length} multi-season pack(s) covering S${season}`);
-          return fanoutPacks;
-        });
-      }
+      const packTasks = title ? this.buildPackTasks({
+        title, season, episode, episodesInSeason, year, country, additionalTitles, titleYear,
+        includeSeasonPacks: wantPacks && SEARCH_SWITCHES.includeSeasonPacks && !!episodesInSeason,
+        includeMultiSeasonPacks: wantPacks && SEARCH_SWITCHES.includeMultiSeasonPacks,
+        subBuffer: 'none', logStart: true,
+      }) : [];
 
       const packResultsArrays = this.list?.oneByOne?.enough(this.indexer.name, results) ? [] : await runSearches(packTasks, this.list?.oneByOne, got => [this.indexer.name, got]);
       for (const arr of packResultsArrays) results.push(...arr);
@@ -651,15 +583,46 @@ export class UsenetSearcher {
     const isDate = options?.numberingScheme === 'date';
     if (isAbsolute || isDate) return [];
 
-    const s = season.toString().padStart(2, '0');
-    const packTasks: (() => Promise<NZBSearchResult[]>)[] = [];
+    const packTasks = this.buildPackTasks({
+      title, season, episode, episodesInSeason, year, country, additionalTitles, titleYear,
+      includeSeasonPacks: SEARCH_SWITCHES.includeSeasonPacks && !!episodesInSeason,
+      includeMultiSeasonPacks: SEARCH_SWITCHES.includeMultiSeasonPacks,
+      subBuffer: 'plain', logStart: false,
+    });
 
-    const includeSeasonPacks = SEARCH_SWITCHES.includeSeasonPacks;
-    if (includeSeasonPacks && episodesInSeason) {
+    const arrays = await runSearches(packTasks, this.list?.oneByOne, got => [this.indexer.name, got]);
+    return arrays.flat();
+  }
+
+  /** Builds season-pack and multi-season-fanout search tasks shared across TV text, TV ID, and standalone pack searches. */
+  private buildPackTasks(opts: {
+    title: string;
+    season: number;
+    episode: number;
+    episodesInSeason: number | undefined;
+    year: string | undefined;
+    country: string | undefined;
+    additionalTitles: string[] | undefined;
+    titleYear: string | undefined;
+    includeSeasonPacks: boolean;
+    includeMultiSeasonPacks: boolean;
+    subBuffer: 'none' | 'plain' | 'withIndexer';
+    logStart: boolean;
+    detailedSeasonLog?: boolean;
+  }): (() => Promise<NZBSearchResult[]>)[] {
+    const { title, season, episode, episodesInSeason, year, country, additionalTitles, titleYear, includeSeasonPacks, includeMultiSeasonPacks, subBuffer, logStart, detailedSeasonLog } = opts;
+    const tasks: (() => Promise<NZBSearchResult[]>)[] = [];
+    const wrap = (label: string, fn: () => Promise<NZBSearchResult[]>) =>
+      (subBuffer === 'none' ? fn() : withSubBuffer(label, fn));
+
+    if (includeSeasonPacks) {
       const seasonPackPagination = buildSeasonPackPaginationMaxPages(SEARCH_SWITCHES);
+      const s = season.toString().padStart(2, '0');
       const packQuery = stripDiacritics(`${title} S${s}`);
       const keepPacks = (rs: NZBSearchResult[]) => keptFromSeasonSearch(rs.filter(r => nameKeeps(title, r.title, year, country, additionalTitles, titleYear)), season, episode, episodesInSeason);
-      packTasks.push(() => withSubBuffer(`Season pack: ${named(packQuery)}`, async () => {
+      const label = subBuffer === 'withIndexer' ? `Season pack [${this.indexer.name}]: ${named(packQuery)}` : `Season pack: ${named(packQuery)}`;
+      tasks.push(() => wrap(label, async () => {
+        if (logStart) slog(`🔍 [${this.indexer.name}] Season pack search for: ${named(packQuery)}`);
         const packResults = await this.search(packQuery, '5000', seasonPackPagination, keepPacks);
         const filteredPacks = keepPacks(packResults);
         if (packResults.length !== filteredPacks.length) {
@@ -668,28 +631,33 @@ export class UsenetSearcher {
           slog(`   📦 [${this.indexer.name}] Season pack filter: ${packResults.length} → ${filteredPacks.length} (removed ${removedPacks.length} mismatches)`);
           removedPacks.forEach(r => slog(`      ✂️  ${named(r.title)}`));
         }
-        if (filteredPacks.length > 0) slog(`   📦 [${this.indexer.name}] Found ${filteredPacks.length} season packs and multi-episode files`);
+        if (filteredPacks.length > 0) {
+          const suffix = detailedSeasonLog ? (episodesInSeason ? ` (${episodesInSeason} eps/season, est. size per ep)` : ' (full pack size, episode count unknown)') : '';
+          slog(`   📦 [${this.indexer.name}] Found ${filteredPacks.length} season packs and multi-episode files${suffix}`);
+        }
         return filteredPacks;
       }));
     }
 
-    const includeMultiSeasonPacks = SEARCH_SWITCHES.includeMultiSeasonPacks;
     if (season > 1 && includeMultiSeasonPacks) {
       const fanoutPagination = buildSeriesPackPaginationMaxPages(SEARCH_SWITCHES);
       const fanoutQuery = stripDiacritics(`${title} S01`);
       const keepFanout = (rs: NZBSearchResult[]) => tagSeasonPack(rs.filter(r => nameKeeps(title, r.title, year, country, additionalTitles, titleYear)), season, episodesInSeason);
-      packTasks.push(() => withSubBuffer(`Multi-season fanout: ${named(fanoutQuery)}`, async () => {
+      const label = subBuffer === 'withIndexer' ? `Multi-season fanout [${this.indexer.name}]: ${named(fanoutQuery)}` : `Multi-season fanout: ${named(fanoutQuery)}`;
+      tasks.push(() => wrap(label, async () => {
+        if (logStart) slog(`🔍 [${this.indexer.name}] Multi-season fanout query: ${named(fanoutQuery)}`);
         const fanoutResults = await this.search(fanoutQuery, '5000', fanoutPagination, keepFanout);
         const fanoutPacks = keepFanout(fanoutResults);
         if (fanoutResults.length !== fanoutPacks.length) {
           slog(`   📦 [${this.indexer.name}] Multi-season fanout filter: ${fanoutResults.length} → ${fanoutPacks.length}`);
         }
-        if (fanoutPacks.length > 0) slog(`   📦 [${this.indexer.name}] Found ${fanoutPacks.length} multi-season pack(s) covering S${season}`);
+        if (fanoutPacks.length > 0) {
+          slog(`   📦 [${this.indexer.name}] Found ${fanoutPacks.length} multi-season pack(s) covering S${season}`);
+        }
         return fanoutPacks;
       }));
     }
 
-    const arrays = await runSearches(packTasks, this.list?.oneByOne, got => [this.indexer.name, got]);
-    return arrays.flat();
+    return tasks;
   }
 }

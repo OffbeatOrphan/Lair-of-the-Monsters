@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { CONFIG_FILE, configData } from '../config/schema.js';
 import { replaceFile } from '../utils/replaceFile.js';
+import { readBoundedSync } from '../utils/readBounded.js';
 import { wholeJson } from '../utils/wholeJson.js';
 
 /** In an object, so that a test can keep a file of its own. */
@@ -34,35 +35,11 @@ export interface StatePart<T> {
 const isObject = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const isSaved = (indexer: string) => configData.indexers.some(i => i.name === indexer);
 
-/** Reads a regular file without following symlinks and up to `maxBytes`. */
-function readBounded(filePath: string, maxBytes: number): Buffer {
-  const fd = fs.openSync(filePath, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0));
-  try {
-    const stat = fs.fstatSync(fd);
-    if (!stat.isFile()) throw Object.assign(new Error('not a regular file'), { code: 'EINVAL' });
-    if (stat.size > maxBytes) throw Object.assign(new Error(`larger than ${maxBytes} bytes`), { code: 'EFBIG' });
-    const chunks: Buffer[] = [];
-    let total = 0;
-    const step = Math.min(Math.max(stat.size, 4096), 64 * 1024);
-    while (true) {
-      const buf = Buffer.allocUnsafe(Math.min(step, maxBytes - total + 1));
-      const got = fs.readSync(fd, buf, 0, buf.length, null);
-      if (got === 0) break;
-      total += got;
-      if (total > maxBytes) throw Object.assign(new Error(`larger than ${maxBytes} bytes`), { code: 'EFBIG' });
-      chunks.push(buf.subarray(0, got));
-    }
-    return chunks.length === 1 ? chunks[0] : Buffer.concat(chunks, total);
-  } finally {
-    fs.closeSync(fd);
-  }
-}
-
 /** The known parts of the file as they were read, each entry as it stands there. */
 function readFile(): Partial<Record<PartName, unknown>> {
   let bytes: Buffer;
   try {
-    bytes = readBounded(indexerStateFile.path, MAX_STATE_BYTES);
+    bytes = readBoundedSync(indexerStateFile.path, MAX_STATE_BYTES);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') console.warn(`⚠️  indexer-state.json can't be read, no Cooldown is known: ${(error as Error).message}`);
     return {};

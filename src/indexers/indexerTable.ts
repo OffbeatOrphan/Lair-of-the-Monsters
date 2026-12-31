@@ -13,7 +13,7 @@
 import { randomUUID } from 'crypto';
 import type { RateLimits, UsenetIndexer } from '../types.js';
 import { config, getIndexers, addIndexer, deleteIndexer, reorderIndexers, updateIndexer } from '../config/index.js';
-import { CHECK_TTL_MS, checkIndexer, checkLookups, heldBackState, noteIndexerChanged, type IndexerState, type Tone } from '../status/connections.js';
+import { CHECK_TTL_MS, checkIndexer, checkLookups, heldBackState, indexerCountsSummary, noteIndexerChanged, type IndexerState, type Tone } from '../status/connections.js';
 import { idWaysOf, type SearchWay } from '../addon/kaijuSearch.js';
 import { shownAddress } from '../config/savedSecrets.js';
 import { backupPlace } from './backupLevel.js';
@@ -53,6 +53,7 @@ export interface IndexerRow {
 export interface IndexerTable {
   indexers: IndexerRow[];
   failing: number;
+  summary: string;
   /** The title lookups' keys: ok works, danger doesn't, off not set. */
   lookups: { tmdb: Tone; tvdb: Tone };
 }
@@ -129,9 +130,15 @@ export async function getIndexerTable({ fresh = false, withLookups = true } = {}
     };
   }));
   const failing = rows.filter((r) => r.state.tone === 'danger');
+  const on = rows.filter((r) => r.enabled);
+  const resting = on.filter((r) => r.state.tone === 'warn').length;
+  const summary = rows.length === 0
+    ? 'None yet. Add your first one from the list.'
+    : indexerCountsSummary({ answering: on.length - failing.length - resting, resting, failing: failing.length, off: rows.length - on.length });
   return {
     indexers: [...failing, ...rows.filter((r) => r.state.tone !== 'danger')],
     failing: failing.length,
+    summary,
     lookups: await looked,
   };
 }

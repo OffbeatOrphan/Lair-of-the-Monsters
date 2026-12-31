@@ -39,6 +39,7 @@ export interface IndexerRow {
 export interface IndexerTable {
   indexers: IndexerRow[];
   failing: number;
+  summary: string;
   lookups: { tmdb: Tone; tvdb: Tone };
 }
 
