@@ -394,23 +394,23 @@ test('verdict handles resting indexers directly and through GET /api/status', as
       providers: [{ id: 'p1', name: 'Usenet', host: 'news.example', port: 563, useTLS: true, username: 'u', password: 'p', enabled: true, type: 'pool', connections: 20 }],
       verifyTlsCertificates: true,
     };
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
       if (String(input).startsWith('https://api.themoviedb.org/')) return new Response('{}', { status: 200 });
       return origFetch(input, init);
     }) as typeof fetch;
 
     configData.indexers = [{ name: 'RestIx', url: capsUrl, apiKey: 'k', enabled: true, local: true }];
     cooldown.answered('RestIx', 'search', replyOf(429, new Map([['retry-after', '120']]), 'Slow down'), Date.now());
-    const r1 = await (await origFetch(`${baseUrl}/api/status?fresh=1`)).json() as { verdict: { level: string; text: string; reason?: string } };
-    assert.deepEqual([r1.verdict.level, r1.verdict.text], ['warn', 'New titles can\'t be searched now: your indexer is resting.']);
+    const onlyResting = await (await origFetch(`${baseUrl}/api/status?fresh=1`)).json() as { verdict: { level: string; text: string; reason?: string } };
+    assert.deepEqual([onlyResting.verdict.level, onlyResting.verdict.text], ['warn', 'New titles can\'t be searched now: your indexer is resting.']);
 
     configData.indexers = [
       { name: 'RestIx', url: capsUrl, apiKey: 'k', enabled: true, local: true },
       { name: 'OkIx', url: capsUrl, apiKey: 'k', enabled: true, local: true },
     ];
-    const r2 = await (await origFetch(`${baseUrl}/api/status?fresh=1`)).json() as { verdict: { level: string; text: string; reason?: string } };
-    assert.deepEqual([r2.verdict.level, r2.verdict.text], ['ok', 'Everything plays.']);
-    assert.match(r2.verdict.reason ?? '', /^Resting: RestIx \(/);
+    const withAnswering = await (await origFetch(`${baseUrl}/api/status?fresh=1`)).json() as { verdict: { level: string; text: string; reason?: string } };
+    assert.deepEqual([withAnswering.verdict.level, withAnswering.verdict.text], ['ok', 'Everything plays.']);
+    assert.match(withAnswering.verdict.reason ?? '', /^Resting: RestIx \(/);
   } finally {
     globalThis.fetch = origFetch;
     forgetIndexerState('RestIx');
