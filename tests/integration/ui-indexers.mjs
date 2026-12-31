@@ -351,6 +351,8 @@ try {
       await inSight(label, field(label));
       for (const said of [/^Type a whole number/, 'Not saved: see the number marked above.']) await inSight(`${label}: ${said}`, limitsForm().getByText(said));
       await inSight(`${label}: the button`, limitsForm().getByRole('button', { name: 'Save rate limits' }));
+      const under = await limitsForm().locator('> :last-child').evaluate((bar) => bar.closest('[role=dialog]').getBoundingClientRect().bottom - bar.getBoundingClientRect().bottom);
+      assert.ok(Math.abs(under) <= 2, `${label}: ${under} px of the dialog show under the bar`);
       await field(label).fill(before);
     }
     await field('Burst').focus();
