@@ -41,7 +41,7 @@ async function indexer(name: string, more: { backup?: boolean; rateLimits?: obje
     const film = /Film (\d+)/.exec(q.get('q') ?? '')?.[1] ?? '?';
     asked.push(film);
     const item = its.nothing || film === '?' ? '' : `<item><title>Synthetic.Film.${film}.2020.1080p.WEB.H264-${name.toUpperCase()}</title><guid>${name}${film}</guid><link>http://127.0.0.1/${name}/${film}.nzb</link>`
-      + `<pubDate>Mon, 01 Jan 2024 00:00:00 +0000</pubDate><newznab:attr name="size" value="8000000000"/></item>`;
+      + `<pubDate>Mon, 01 Jan 2024 00:00:00 +0000</pubDate><newznab:attr name="size" value="${size}"/></item>`;
     const send = () => res.end(`<?xml version="1.0"?><rss version="2.0" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/"><channel><newznab:response offset="0" total="${item ? 1 : 0}"/>${item}</channel></rss>`);
     if (its.held) waiting.push(send); else send();
   });
