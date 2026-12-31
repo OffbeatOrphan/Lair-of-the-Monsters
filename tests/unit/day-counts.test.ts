@@ -130,6 +130,21 @@ test('a lower number holds for those that wait already', async () => {
   assert.equal(sent.length, 1);
 });
 
+test('those that wait and may all go at once still keep to the day: the rest leave unsent and are not counted', async () => {
+  limit({ searchesPerDay: 3, maxConcurrent: 1 });
+  hold = [];
+  const all = Array.from({ length: 6 }, () => ask('search'));
+  while (hold.length === 0) await new Promise(r => setImmediate(r));
+  updateIndexer(name, { rateLimits: { searchesPerDay: 3 } });
+  mock.timers.tick(1_000);
+  while (hold.length < 3) await new Promise(r => setImmediate(r));
+  for (const res of hold) res.end('<caps/>');
+  assert.equal((await Promise.all(all)).filter(s => s === 'sent').length, 3);
+  assert.equal(sent.length, 3);
+  flushIndexerState();
+  assert.deepEqual(onDisk().days[name].search, [[NOON / MINUTE, 3]]);
+});
+
 test('a stop saves the counts, and a restart goes on with them', async () => {
   limit({ grabsPerDay: 3 });
   await askAll('grab', 2);
