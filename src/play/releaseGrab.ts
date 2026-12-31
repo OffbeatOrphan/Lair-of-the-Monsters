@@ -8,6 +8,8 @@
  *   limit, an outage, refused credentials) is named in the answer, so the Walk skips it for the rest of the walk; a link
  *   the indexer took down (a 404 or code 300, LinkGoneError) is that Source's alone (a `linkOnly` dead mark,
  *   sourceMemory.ts). A bad NZB is the upload's: the Release is bad, and no other indexer is asked for it.
+ * - Before a press an indexer at its number of downloads (`BeforePress`) is passed by, for the Release's next one, unless
+ *   its NZB is here already. It has not refused, and the Release is not bad for it.
  * - An NZB the check found a hole in is that indexer's Source's alone too (`markSourceAlone`): the caller grabs
  *   the Release again, which passes that Source by.
  * - The grab counts once against the Walk's 30, however many indexers it asks: the caller counts it, unless its first
@@ -57,6 +59,13 @@ export interface ReleaseGrabbed {
   refused: string[];
 }
 
+/** An Ambush's number of downloads from each indexer (WalkLimits): whether one gave all it may before a press, and the
+ *  count of an NZB about to be asked of it, true when that is its last one. */
+export interface BeforePress {
+  isFull: (indexer: string) => boolean;
+  downloads: (indexer: string) => boolean;
+}
+
 /**
  * A grab of a Release that fetched no NZB (grabRelease). `refused`: the indexers that refused on the way,
  * for the Walk to skip. A bad Release (every Source tried gone and none passed by, or a bad NZB) is a Source failure
@@ -70,8 +79,9 @@ export class ReleaseGrabError extends Error {
   /**
    * `linkGone`: a bad Release only because every Source tried said its link is gone (LinkGoneError). Each was marked
    * dead on its own (`linkOnly`), so a late copy of the Release on another indexer is still worth a grab.
+   * `held`: no indexer was asked, as those left gave all they may before a press.
    */
-  constructor(message: string, readonly refused: string[], badRelease: boolean, readonly linkGone = false) {
+  constructor(message: string, readonly refused: string[], badRelease: boolean, readonly linkGone = false, readonly held = false) {
     super(message);
     this.name = 'ReleaseGrabError';
     this.isBadSource = this.badGrab = badRelease;
@@ -83,23 +93,29 @@ export type GrabbedRelease = RememberedSource & { indexerName?: string };
 
 /**
  * The Walk's grab of a Release: its Sources' NZBs in `nzbOrder`, until one is fetched (kept for the check and the
- * prepare, walkGrab). Passes by a Source remembered dead and one whose indexer the Walk `skips`. Throws a
+ * prepare, walkGrab). Passes by a Source remembered dead, one whose indexer the Walk `skips`, and one whose indexer is
+ * at its number `beforePress` (a press's own grab gives none, and is never held back). Throws a
  * ReleaseGrabError when none was fetched; a stop is thrown as it came.
  */
 export async function grabRelease(
   release: GrabbedRelease,
-  opts: { play?: PlayContext; skips?: (indexer: string) => boolean; logPrefix?: string; stop?: AbortSignal } = {},
+  opts: { play?: PlayContext; skips?: (indexer: string) => boolean; beforePress?: BeforePress; logPrefix?: string; stop?: AbortSignal } = {},
 ): Promise<ReleaseGrabbed> {
-  const { play, skips, logPrefix = '', stop } = opts;
+  const { play, skips, beforePress, logPrefix = '', stop } = opts;
   const all = sourcesOf(release).map(s => ({ ...s, indexerName: s.indexerName ?? '' }));
   const order = nzbOrder(all, appOrder());
   const refused: string[] = [];
   let passedBy = false;
+  let held = false;
   let badNzb = false;
   let last: Error | undefined;
   for (const [n, s] of order.entries()) {
     if (all.length > 1 && recall(s, play).dead) { passedBy = true; continue; }
     if (skips?.(s.indexerName) || refused.includes(s.indexerName)) { passedBy = true; continue; }
+    if (isAtNumber(s, beforePress)) { passedBy = held = true; continue; }
+    if (beforePress && !nzbNeedsNoDownload(s.nzbUrl) && beforePress.downloads(s.indexerName)) {
+      console.log(`${logPrefix}⏭️ ${s.indexerName} gave all the NZBs it may before a press: passed by until then`);
+    }
     try {
       await walkGrab(s.nzbUrl, s.title, logPrefix, s.indexerName, stop);
       return { source: s, refused };
@@ -121,14 +137,32 @@ export async function grabRelease(
   }
   // A gone Source beside a refusal, or beside one passed by, is no bad Release.
   const bad = badNzb || (last !== undefined && refused.length === 0 && !passedBy);
-  throw new ReleaseGrabError(last?.message ?? 'every Source of the Release was passed by: its indexers refused earlier in this Walk', refused, bad, bad && !badNzb);
+  const why = held ? 'its indexers gave all they may before a press' : 'its indexers refused earlier in this Walk';
+  throw new ReleaseGrabError(last?.message ?? `every Source of the Release was passed by: ${why}`, refused, bad, bad && !badNzb, held && last === undefined);
+}
+
+/** The Source's NZB would be a download, of an indexer that gave all it may before a press. */
+const isAtNumber = (s: { nzbUrl: string; indexerName?: string }, beforePress: BeforePress | undefined): boolean =>
+  beforePress?.isFull(s.indexerName ?? '') === true && !nzbNeedsNoDownload(s.nzbUrl);
+
+/** Whether a grab of the Release now (grabRelease) would ask no indexer only because those left are at their number: it
+ *  is tried after a press. */
+export function heldBack(release: GrabbedRelease, play: PlayContext | undefined, skips: (indexer: string) => boolean, beforePress: BeforePress): boolean {
+  const all = sourcesOf(release);
+  let held = false;
+  for (const s of all) {
+    if (skips(s.indexerName ?? '') || (all.length > 1 && recall(s, play).dead)) continue;
+    if (!isAtNumber(s, beforePress)) return false;
+    held = true;
+  }
+  return held;
 }
 
 /** Whether a grab of the Release now (grabRelease) begins with an NZB that is here or already being downloaded, as when
  *  the Ambush grabbed what is clicked: it is no download of its own, so it is not counted. */
-export function grabIsFree(release: GrabbedRelease, play: PlayContext | undefined, skips?: (indexer: string) => boolean): boolean {
+export function grabIsFree(release: GrabbedRelease, play: PlayContext | undefined, skips?: (indexer: string) => boolean, beforePress?: BeforePress): boolean {
   const all = sourcesOf(release);
-  const first = nzbOrder(all, appOrder()).find(s => !(all.length > 1 && recall(s, play).dead) && !skips?.(s.indexerName ?? ''));
+  const first = nzbOrder(all, appOrder()).find(s => !(all.length > 1 && recall(s, play).dead) && !skips?.(s.indexerName ?? '') && !isAtNumber(s, beforePress));
   return first !== undefined && nzbNeedsNoDownload(first.nzbUrl);
 }
 
@@ -149,6 +183,11 @@ export function indexersLeft(release: GrabbedRelease, play: PlayContext | undefi
 /** A grab's error says every Source tried had its link gone, each marked dead on its own (grabRelease). */
 export function linkGone(err: unknown): boolean {
   return err instanceof ReleaseGrabError && err.linkGone;
+}
+
+/** A grab's error says no indexer was asked, as those left are at their number before a press (grabRelease). */
+export function wasHeld(err: unknown): boolean {
+  return err instanceof ReleaseGrabError && err.held;
 }
 
 /** The indexers a grab's error says refused (grabRelease); none for any other error. */
