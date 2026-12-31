@@ -10,11 +10,12 @@
  * Removing keeps the indexer for UNDO_MS under a token, so "Removed. Undo" puts it back where it was, as it was.
  */
 import { randomUUID } from 'crypto';
-import type { UsenetIndexer } from '../types.js';
+import type { RateLimits, UsenetIndexer } from '../types.js';
 import { config, getIndexers, addIndexer, deleteIndexer, reorderIndexers, updateIndexer } from '../config/index.js';
 import { CHECK_TTL_MS, checkIndexer, checkLookups, noteIndexerChanged, type IndexerState, type Tone } from '../status/connections.js';
 import { idWaysOf, type SearchWay } from '../addon/kaijuSearch.js';
 import { shownAddress } from '../config/savedSecrets.js';
+import { RATE_LIMITS, RATE_LIMIT_NAMES, checkRateLimits, rateLimitsOf } from './rateLimits.js';
 import { forgetUsage, usageOf } from './usage.js';
 import type { ApiLimits } from '../parsers/newznabClient.js';
 
@@ -29,6 +30,8 @@ export interface IndexerRow {
   askedBy: string;
   /** A backup indexer: asked for a title only when the others found no sure Source. */
   backup: boolean;
+  /** Its Rate limits; one that is absent is not set. */
+  rateLimits: RateLimits;
   /** ok: answering; danger: failing (message says why); off: switched off. */
   state: { tone: 'ok' | 'danger' | 'off'; message: string; checkedAt?: string };
   /** What the indexer reported of today's use; absent when it doesn't report. */
@@ -89,7 +92,7 @@ export async function getIndexerTable({ fresh = false, withLookups = true } = {}
   const all = getIndexers();
   const looked = withLookups ? lookupsState(fresh) : Promise.resolve({ tmdb: 'off' as Tone, tvdb: 'off' as Tone });
   const rows = await Promise.all(all.map(async (ix): Promise<IndexerRow> => {
-    const base = { name: ix.name, url: shownAddress(ix.url), host: host(ix.url), enabled: ix.enabled !== false, askedBy: askedBy(ix), backup: ix.backup === true };
+    const base = { name: ix.name, url: shownAddress(ix.url), host: host(ix.url), enabled: ix.enabled !== false, askedBy: askedBy(ix), backup: ix.backup === true, rateLimits: rateLimitsOf(ix.rateLimits) };
     if (ix.enabled === false) return { ...base, state: { tone: 'off', message: 'Off' } };
     const s = await stateOf(ix, fresh);
     return { ...base, state: { tone: s.tone, message: s.message, checkedAt: s.checkedAt }, usage: usageOf(ix.name) };
@@ -121,6 +124,17 @@ export function switchIndexer(name: string, on: boolean): Reply {
 export function markBackup(name: string, on: boolean): Reply {
   if (!find(name)) return notFound(name);
   updateIndexer(name, { backup: on });
+  return { ok: true, message: 'Saved' };
+}
+
+/** Save an indexer's Rate limits, all seven together: one left out is not set any more. The indexer is not asked. */
+export function saveRateLimits(name: string, given: unknown): Reply {
+  if (!find(name)) return notFound(name);
+  if (!given || typeof given !== 'object' || Array.isArray(given)) return { ok: false, status: 400, message: 'Send the rate limits to save.' };
+  const { limits, wrong } = checkRateLimits(given as Record<string, unknown>);
+  const first = RATE_LIMITS.find((k) => wrong[k]);
+  if (first) return { ok: false, status: 400, message: `${RATE_LIMIT_NAMES[first]}: ${wrong[first]}` };
+  updateIndexer(name, { rateLimits: Object.keys(limits).length ? limits : undefined });
   return { ok: true, message: 'Saved' };
 }
 

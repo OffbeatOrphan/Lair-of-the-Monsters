@@ -4,6 +4,7 @@
  * - GET  /failing           how many are failing, for the sidebar (the kept checks; no new requests within a minute)
  * - POST /:name/switch {on} switch one on or off, saved at once
  * - POST /:name/backup {on} make one a backup or not, saved at once
+ * - POST /:name/limits {rateLimits}  its Rate limits, all together, saved without its key or a test search
  * - POST /:name/remove      remove one; the reply's `undo` token puts it back
  * - POST /restore {undo}    Undo
  * - POST /:name/update {url?, apiKey?}  a new key, or a new address with its key, saved only after a passing test search
@@ -19,7 +20,7 @@ import { trackQuery } from '../statsTracker.js';
 import { requireWebAddress } from '../webAddress.js';
 import { addressIsLocal } from '../localAddress.js';
 import { normalizeNewznabUrl } from './indexers.js';
-import { getIndexerTable, removeIndexer, restoreIndexer, saveTestedIndexer, switchIndexer, markBackup, type Reply } from '../indexers/indexerTable.js';
+import { getIndexerTable, removeIndexer, restoreIndexer, saveTestedIndexer, switchIndexer, markBackup, saveRateLimits, type Reply } from '../indexers/indexerTable.js';
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
@@ -52,6 +53,10 @@ export function createIndexerTableRoutes(deps: { fetchFromIndexer: FetchLike }):
   router.post('/:name/backup', (req, res) => {
     if (typeof req.body?.on !== 'boolean') return res.status(400).json({ ok: false, message: 'Say on or off.' });
     send(res, markBackup(req.params.name, req.body.on));
+  });
+
+  router.post('/:name/limits', (req, res) => {
+    send(res, saveRateLimits(req.params.name, req.body?.rateLimits));
   });
 
   router.post('/:name/remove', (req, res) => {
