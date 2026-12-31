@@ -3,6 +3,8 @@
  * server checks a save with it, and the Indexers page (ui/src/app/pages/indexers/RateLimits.tsx) what was typed, so
  * both refuse the same things in the same words.
  */
+import { AMBUSH_GRABS } from '../config/fixedValues.js';
+export { AMBUSH_GRABS };
 
 /** One indexer's Rate limits. Each number is a whole one of 1 or more; absent: no limit. */
 export interface RateLimits {
@@ -32,9 +34,6 @@ export const RATE_LIMIT_NAMES: Record<RateLimit, string> = {
 /** The switch's name on the page. */
 export const SEARCHES_ONLY_NAME = 'Limit searches only';
 export const RATE_LIMITS = Object.keys(RATE_LIMIT_NAMES) as RateLimit[];
-
-/** Downloads before a press while it is not set. */
-export const AMBUSH_GRABS = 3;
 
 const least = (k: RateLimit) => (k === 'ambushGrabs' ? 0 : 1);
 
