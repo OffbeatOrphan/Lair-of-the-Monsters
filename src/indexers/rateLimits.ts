@@ -3,7 +3,17 @@
  * server checks a save with it, and the Indexers page (ui/src/app/pages/indexers/RateLimits.tsx) what was typed, so
  * both refuse the same things in the same words.
  */
-import type { RateLimits } from '../types.js';
+
+/** One indexer's Rate limits. Each is a whole number of 1 or more; absent: no limit. */
+export interface RateLimits {
+  burst?: number;           // requests it may get at once after a quiet while; needs perMinute
+  perMinute?: number;       // alone, burst counts as 1
+  maxConcurrent?: number;   // requests under way at a time
+  cooldownMinutes?: number; // the Cooldown after a refusal that names no time
+  searchesPerDay?: number;  // in any 24 hours, as the app counts them
+  grabsPerDay?: number;     // the same for NZB downloads
+  ambushGrabs?: number;     // downloads before a press, for a showing; absent: 3, 0: no limit
+}
 
 export type RateLimit = keyof RateLimits;
 
