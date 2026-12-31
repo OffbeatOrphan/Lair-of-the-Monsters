@@ -14,7 +14,7 @@ import { clearSearchCache, addonManifest, streamsFor } from './addon/index.js';
 import { mountPlayerLinks } from './addon/stremioRoutes.js';
 import { config, getIndexers, addIndexer, updateSettings, getProviders, addProvider, updateProvider } from './config/index.js';
 import { handleStream, clearProfileStreamState } from './play/index.js';
-import { fetchFromIndexer } from './indexerFetch.js';
+import { fetchThroughDoor } from './indexers/door.js';
 import { fetchIndexerCaps } from './parsers/newznabClient.js';
 import { prefetchIndexerCaps } from './addon/searchOrchestrator.js';
 import { settleSavedIndexers } from './indexers/indexerPlace.js';
@@ -152,12 +152,12 @@ app.use('/api', createAccountRoutes({ ...login, guesses }));
 // --- Protected API routes ---
 
 // The Indexers page's calls first: their paths are not indexer names.
-app.use('/api/indexers', createIndexerTableRoutes({ fetchFromIndexer }));
+app.use('/api/indexers', createIndexerTableRoutes({ fetchFromIndexer: fetchThroughDoor }));
 app.use('/api/indexers', createIndexerRoutes({
   getIndexers,
   addIndexer,
   fetchIndexerCaps,
-  fetchFromIndexer,
+  fetchFromIndexer: fetchThroughDoor,
 }));
 
 app.use('/api', createSettingsRoutes({

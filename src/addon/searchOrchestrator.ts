@@ -6,6 +6,7 @@
 
 import { config } from '../config/index.js';
 import { SEARCH_SWITCHES } from '../config/searchSwitches.js';
+import type { RequestFor } from '../indexers/door.js';
 import { UsenetSearcher } from '../parsers/usenetSearcher.js';
 import { withBuffer, flushBuffer, withSubBuffer, slog, type LogEntry } from '../parsers/searchLogger.js';
 import { trackQuery } from '../statsTracker.js';
@@ -23,7 +24,10 @@ import { forgetSearchWay } from '../play/searchMemory.js';
 import { named } from '../utils/appLog.js';
 
 /** A Newznab indexer's searcher for one pass of a title's search, its answers counted for Search memory (`asking`). */
-const searcherOf = (indexer: UsenetIndexer): UsenetSearcher => asking(new UsenetSearcher(indexer));
+const searcherOf = (indexer: UsenetIndexer, asker: RequestFor): UsenetSearcher => asking(new UsenetSearcher(indexer, asker));
+
+/** How many lists were searched for since the start: each search's number, the newest the highest (its backups' later ask too). */
+let lists = 0;
 
 /** One Newznab indexer's pass, kept as its last search (statsTracker), which Status and the Indexers page read: failed,
  *  with the reason, when none of its requests was answered and one got an error (`UsenetSearcher.failure`), such as a
@@ -128,6 +132,7 @@ export interface IndexerSearchOptions {
  */
 export function indexerSearch(ctx: SearchContext, opts: IndexerSearchOptions): Promise<any[]> {
   const title = flowTitleOf(ctx);
+  const list: RequestFor = { what: 'list', list: ++lists };
   const dev = devSwitchOn();
   // The title's search: its Search Flow title and the names it asks by. A later ask of the backups runs in it again.
   const inSearch = <T>(fn: (memory: MemoryAsked) => T, record: boolean): T =>
@@ -147,17 +152,17 @@ export function indexerSearch(ctx: SearchContext, opts: IndexerSearchOptions): P
     const noteError = () => { caught = true; };
     // Kaiju Search's backup half: the backups asked the ways the others were, their finds after the others'.
     const backupHalf = async (first: any[], into: AskedIndexer[], onAnswer?: OnAnswer, onError?: () => void) => {
-      const more = await askIndexers(ctx, idOf, backups, into, onAnswer && ((soFar, waitingFor, now) => onAnswer([...first, ...soFar], waitingFor, () => [...first, ...now()])), undefined, onError);
+      const more = await askIndexers(ctx, idOf, list, backups, into, onAnswer && ((soFar, waitingFor, now) => onAnswer([...first, ...soFar], waitingFor, () => [...first, ...now()])), undefined, onError);
       return mergeFound([...first, ...more]);
     };
     let results: any[];
     if (backups.length === 0 || others.length === 0) {
-      results = await askIndexers(ctx, idOf, enabled, asked, opts.onAnswer, undefined, noteError);
+      results = await askIndexers(ctx, idOf, list, enabled, asked, opts.onAnswer, undefined, noteError);
     } else {
       const { holdsSure } = opts;
       const heard = new Set<string>();
       // The list went out with the others' answers: a sure Source it keeps, so no backup is asked.
-      const first = await askIndexers(ctx, idOf, others, asked, opts.onAnswer && ((soFar, waitingFor, now) => {
+      const first = await askIndexers(ctx, idOf, list, others, asked, opts.onAnswer && ((soFar, waitingFor, now) => {
         const out = opts.onAnswer!(soFar, waitingFor, now);
         if (out) decide({ backup: 'not needed' });
         return out;
@@ -329,7 +334,7 @@ async function idsAsked(kind: 'movie' | 'tv', caps: IndexerCaps | undefined, imd
 
 /** Kaiju Search over these Newznab indexers, inside the title's Search Flow (`withFlowTitle`), by the IDs `idOf` gives. `asked` gets
  *  every indexer asked and the IDs it was asked by; `heard`, each indexer a request of which was answered. */
-async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: UsenetIndexer[], asked: AskedIndexer[], onAnswer?: OnAnswer, heard?: Set<string>, onError?: () => void): Promise<any[]> {
+async function askIndexers(ctx: SearchContext, idOf: IdOf, list: RequestFor, enabledIndexers: UsenetIndexer[], asked: AskedIndexer[], onAnswer?: OnAnswer, heard?: Set<string>, onError?: () => void): Promise<any[]> {
   const kind = ctx.type === 'movie' ? 'movie' as const : 'tv' as const;
   const { type, imdbId, title, year, country, season, episode, episodesInSeason, isAnime, titleYear, episodeAired } = ctx;
   const additionalTitles = namesAsked(ctx.otherNames, 'asked'), searchAliases = namesAsked(ctx.otherNames, 'short');
@@ -352,7 +357,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
   const waysFor = (i: typeof enabledIndexers[number]) => waysOf(kind, i.caps).filter(m => byAnyName || m !== 'text');
   // Every searcher this pass made, by indexer: whether one of its requests was answered (`heard`).
   const searchers: [string, UsenetSearcher][] = [];
-  const searcherFor = (indexer: UsenetIndexer) => { const s = searcherOf(indexer); searchers.push([indexer.name, s]); return s; };
+  const searcherFor = (indexer: UsenetIndexer) => { const s = searcherOf(indexer, list); searchers.push([indexer.name, s]); return s; };
 
   // The ways needed across all enabled indexers: the IDs their caps list, and by name.
   const neededMethods = new Set<string>();

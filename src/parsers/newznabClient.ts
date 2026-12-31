@@ -5,11 +5,10 @@
  * pagination metadata extraction and the ?t=caps endpoint.
  */
 
-import axios from 'axios';
 import { parseStringPromise } from 'xml2js';
 import { NZBSearchResult, IndexerCaps } from '../types.js';
 import { userAgent } from '../userAgent.js';
-import { indexerAxiosOptions } from '../indexerFetch.js';
+import { askThroughDoor } from '../indexers/door.js';
 import { CAPS_VERSION } from '../config/capsMigration.js';
 import { capReleaseName } from './metadataParsers.js';
 import { MAX_INDEXER_LANGUAGES, mergeLanguageLists, splitIndexerLanguages } from '../utils/languageCodes.js';
@@ -50,43 +49,6 @@ export class NewznabErrorReply extends Error {
     super(`the indexer answered error ${code}: ${description}`);
     this.name = 'NewznabErrorReply';
   }
-}
-
-/** Prefix scanned when reading a Newznab `<error ...>` reply outside full XML parsing. */
-const ERROR_TAG_SCAN_CHARS = 16 * 1024;
-/** Maximum slice of one `<error ...>` tag examined for `code` and `description`. */
-const ERROR_TAG_MAX_CHARS = 4 * 1024;
-
-/**
- * Bounded single-pass read of a Newznab `<error code="…" description="…"/>` tag near the start of a reply.
- * Returns null when no `<error` element begins within the scanned prefix.
- */
-export function parseNewznabErrorTag(body: string): { code?: string; description?: string } | null {
-  const head = body.length > ERROR_TAG_SCAN_CHARS ? body.slice(0, ERROR_TAG_SCAN_CHARS) : body;
-  const startMatch = /<error(?=\s|\/|>)/i.exec(head);
-  if (!startMatch) return null;
-  const start = startMatch.index;
-  const limit = Math.min(head.length, start + ERROR_TAG_MAX_CHARS);
-  let quote: string | null = null;
-  let end = limit;
-  for (let i = start + startMatch[0].length; i < limit; i++) {
-    const ch = head[i];
-    if (quote !== null) {
-      if (ch === quote) quote = null;
-    } else if (ch === '"' || ch === "'") {
-      quote = ch;
-    } else if (ch === '>') {
-      end = i + 1;
-      break;
-    }
-  }
-  const tag = head.slice(start, end);
-  const codeMatch = /\bcode=(?:"(\d+)"|'(\d+)')/i.exec(tag);
-  const descMatch = /\bdescription=(?:"([^"]*)"|'([^']*)')/i.exec(tag);
-  return {
-    code: codeMatch?.[1] ?? codeMatch?.[2],
-    description: descMatch?.[1] ?? descMatch?.[2],
-  };
 }
 
 function appendBoundedLanguages(target: string[], raw: string): void {
@@ -191,23 +153,23 @@ export function capsOfReply(parsed: any): IndexerCaps | undefined {
 /**
  * Fetch indexer capabilities via the Newznab ?t=caps endpoint.
  * Parses the <searching> block to discover supported params for movie-search and tv-search.
- * `local`: the indexer is one the owner added at a local address (src/indexers/indexerPlace.ts).
+ * `local`: the indexer is one the owner added at a local address (src/indexers/indexerPlace.ts). `indexer`: its name,
+ * absent for one not saved yet. `wholeMs`: the most the whole answer may take, from when it is asked.
  */
 export async function fetchIndexerCaps(
   url: string,
   apiKey: string,
   local = false,
+  { indexer, wholeMs }: { indexer?: string; wholeMs?: number } = {},
 ): Promise<IndexerCaps> {
-  const ua = userAgent();
-
-  const response = await axios.get(url, {
+  const reply = await askThroughDoor(url, {
+    indexer, kind: 'caps', for: { what: 'page' }, local, wholeMs,
     params: { t: 'caps', apikey: apiKey },
-    timeout: 10000,
-    headers: { 'User-Agent': ua },
-    ...indexerAxiosOptions(url, local),
+    timeoutMs: 10000,
+    headers: { 'User-Agent': userAgent() },
   });
 
-  const parsed = await parseStringPromise(response.data);
+  const parsed = await parseStringPromise(reply);
   const caps = capsOfReply(parsed);
   if (!caps) {
     const e = parsed?.error?.$;

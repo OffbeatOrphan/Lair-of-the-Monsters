@@ -950,7 +950,7 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
     const { stop, logPrefix, lane, pressed } = opts;
     let nzb: string;
     try {
-      nzb = await grabSourceNzb(source, { logPrefix, stop, untimed: true });
+      nzb = await grabSourceNzb(source, { logPrefix, stop, untimed: true, who: opts });
     } catch (err) {
       if (stop?.aborted) throw new PrepareCancelledError();
       throw err;
@@ -971,7 +971,7 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
 
     let nzb: string;
     try {
-      nzb = await grabSourceNzb(source, { logPrefix, stop });
+      nzb = await grabSourceNzb(source, { logPrefix, stop, who: opts });
     } catch (err) {
       if (isCancelled()) throw new PrepareCancelledError();
       throw err;

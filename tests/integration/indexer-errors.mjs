@@ -58,7 +58,7 @@ let world;
 try {
   const resetKey = await indexer((t, key, res) => xml(res, t === 'caps' ? CAPS
     : key === RIGHT_KEY ? EMPTY : '<?xml version="1.0" encoding="UTF-8"?><error code="100" description="Incorrect user credentials"/>'));
-  const limited = await indexer((t, _key, res) => (t === 'caps' ? xml(res, CAPS) : xml(res, 'Too Many Requests', 429)));
+  const limited = await indexer((t, _key, res) => (t === 'caps' ? xml(res, CAPS) : (res.setHeader('Retry-After', '90'), res.setHeader('cf-ray', 'synthetic-ray'), xml(res, '<error code="500" description="Request limit reached"/>', 429))));
   const working = await indexer((t, _key, res) => xml(res, t === 'caps' ? CAPS : EMPTY));
   const caps = { version: 2, movieSearchParams: ['q', 'imdbid'], tvSearchParams: ['q', 'imdbid', 'season', 'ep'] };
   world = await createUiWorld({
@@ -99,6 +99,13 @@ try {
   await check('the indexer whose searches got an HTTP error says Failing with the answer', async () => {
     assert.deepEqual(pick(await statusRow('Limited indexer')), { tone: 'danger', message: 'the indexer answered 429 Too Many Requests' });
     assert.deepEqual(pick((await tableRow('Limited indexer')).state), { tone: 'danger', message: 'the indexer answered 429 Too Many Requests' });
+  });
+
+  await check('the log has what each refusal said, and nothing of the one that answered', async () => {
+    const lines = world.log().split('\n').filter((l) => l.includes('🚧'));
+    assert.ok(lines.some((l) => l.endsWith('Limited indexer answered a search request with status 429, Retry-After 90, cf-ray synthetic-ray, error 500, "Request limit reached"')), lines.join('\n'));
+    assert.ok(lines.some((l) => l.endsWith('Reset key indexer answered a search request with status 200, error 100, "Incorrect user credentials"')), lines.join('\n'));
+    assert.ok(!lines.some((l) => l.includes('Working indexer')), lines.join('\n'));
   });
 
   await check('the indexer that answered stays Answering, and the sidebar counts two failing', async () => {

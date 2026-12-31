@@ -734,7 +734,7 @@ export async function playEntryFromCandidates(
           const slow = setTimeout(() => post({ type: 'slow', index: d.index }), NZB_WAIT_MS);
           // A stop cuts the grab off: its answer is not wanted, so it is no failed grab. The Release's NZB comes
           // from its fastest indexer, or another's when that fetch fails.
-          grabRelease(c, { play, skips: indexer => walk.skips(indexer), logPrefix: `${tag} [grab #${d.index + 1}] `, stop: asking.signal })
+          grabRelease(c, { play, skips: indexer => walk.skips(indexer), logPrefix: `${tag} [grab #${d.index + 1}] `, stop: asking.signal, asker: { what: 'ambush', pressed: press.signal } })
             .finally(() => clearTimeout(slow))
             .then(({ source, refused }) => {
               runOf(d.index).source = source;

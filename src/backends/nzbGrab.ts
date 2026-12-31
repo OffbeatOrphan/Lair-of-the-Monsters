@@ -1,12 +1,12 @@
 /**
  * NZB grab shared by every Backend: the cached copy or an indexer
- * download (fetchFromIndexer), then validation and grab tracking. The Backend's
+ * download (through the door, src/indexers/door.ts), then validation and grab tracking. The Backend's
  * prepare gets the NZB through grabSourceNzb (sourceNzb.ts); the Play entry's Walk
  * grabs through walkGrab, which sorts failures the same way.
  */
 
 import { userAgent } from '../userAgent.js';
-import { fetchFromIndexer } from '../indexerFetch.js';
+import { fetchThroughDoor, type RequestFor } from '../indexers/door.js';
 import { namedIndexerIsLocal } from '../indexers/indexerPlace.js';
 import { reachIndexer } from '../indexers/lineDown.js';
 import { getCachedNzbContent, cacheNzbContent } from '../health/nzbContentCache.js';
@@ -14,7 +14,7 @@ import { trackGrab } from '../statsTracker.js';
 import { sourceFailure, isSourceFailure } from './types.js';
 import { BodyTooLargeError, limits } from '../limits.js';
 import { hideBracedPasswords, withoutPassword } from './nzbPassword.js';
-import { parseNewznabErrorTag } from '../parsers/newznabClient.js';
+import { parseNewznabErrorTag } from '../parsers/newznabError.js';
 
 /**
  * The indexer took the link down: a 404 or other 4xx, or an error payload with code 300 (no such item). A Source
@@ -55,6 +55,7 @@ export const grabTimes = {
  * download timeout) throws a plain error, so the player gets
  * the failure video and the Source stays alive.
  * `stop`: cuts the download off when it aborts (a Walk that ended), with a plain error.
+ * `asker`: what it is downloaded for.
  * Backends don't call it: they go through grabSourceNzb (src/backends/sourceNzb.ts).
  */
 export async function grabNzb(
@@ -64,6 +65,7 @@ export async function grabNzb(
   logPrefix = '',
   indexerName?: string,
   stop?: AbortSignal,
+  asker: RequestFor = { what: 'press' },
 ): Promise<string> {
   hideBracedPasswords({ nzbUrl, title });
   const budgetStart = Date.now();
@@ -82,11 +84,7 @@ export async function grabNzb(
     console.log(`${logPrefix}  \u{1F4E5} Downloading NZB from indexer: ${withoutPassword(nzbUrl)}`);
     const stopped = () => new Error(`NZB download stopped for ${indexerForLog}`);
     if (stop?.aborted) throw stopped();
-    const controller = new AbortController();
     const downloadTimeoutMs = remainingBudget();
-    const timeout = setTimeout(() => controller.abort(), downloadTimeoutMs);
-    const onStop = () => controller.abort();
-    stop?.addEventListener('abort', onStop, { once: true });
 
     let status: { code: number; text: string } | undefined; // an answer that is no NZB
     let body = '';
@@ -94,24 +92,26 @@ export async function grabNzb(
     downloadStart = Date.now();
     // The limit covers the whole NZB, its body too: an indexer can stop sending halfway.
     try {
-      const nzbResponse = await fetchFromIndexer(nzbUrl, {
+      const nzbResponse = await fetchThroughDoor(nzbUrl, {
+        indexer: indexerName,
+        kind: 'grab',
+        for: asker,
+        stop,
+        timeoutMs: downloadTimeoutMs,
+        names: [title],
         headers: { 'User-Agent': downloadUserAgent },
-        signal: controller.signal,
         maxBytes: limits.nzbBytes,
         local: await namedIndexerIsLocal(indexerName),
       });
       began = true;
       if (nzbResponse.ok) body = await nzbResponse.text();
-      else {
-        status = { code: nzbResponse.status, text: `${nzbResponse.status} ${nzbResponse.statusText}`.trim() };
-        nzbResponse.discard(); // its body says nothing we read: let go of the connection
-      }
+      else status = { code: nzbResponse.status, text: `${nzbResponse.status} ${nzbResponse.statusText}`.trim() };
     } catch (err) {
       if (stop?.aborted) throw stopped();
       // An NZB past the limit is not read on: this Source is skipped, the viewer goes on to the next.
       if (err instanceof BodyTooLargeError) throw sourceFailure(`NZB from ${indexerForLog} is larger than the limit (${limits.nzbBytes} bytes), skipped`);
       // The indexer, not the Source, failed: no dead mark.
-      if (controller.signal.aborted) {
+      if ((err as Error).name === 'TimeoutError') {
         throw new IndexerSilentError(`NZB download timed out after ${Math.round(downloadTimeoutMs / 1000)}s for ${indexerForLog}`, true, began);
       }
       const message = `NZB download failed for ${indexerForLog}: ${(err as Error).message}`;
@@ -119,9 +119,6 @@ export async function grabNzb(
       // to go there at all (a local address, no web address).
       if (began || (err as Error).message === 'fetch failed') throw new IndexerSilentError(message, false, began);
       throw new Error(message);
-    } finally {
-      clearTimeout(timeout);
-      stop?.removeEventListener('abort', onStop);
     }
     if (status) {
       const message = `Failed to download NZB from ${indexerForLog}: ${status.text}`;
@@ -169,14 +166,14 @@ export async function grabNzb(
  * a LineDownError: the line stayed away.
  * `stop` cuts the grab off, unless another waits for the same NZB (`underWay`).
  */
-export async function walkGrab(nzbUrl: string, title: string, logPrefix = '', indexerName?: string, stop?: AbortSignal): Promise<void> {
+export async function walkGrab(nzbUrl: string, title: string, logPrefix = '', indexerName?: string, stop?: AbortSignal, asker?: RequestFor): Promise<void> {
   if (getCachedNzbContent(nzbUrl)) return;
   const stopped = () => new Error(`NZB download stopped for ${indexerName || '(unknown)'}`);
   if (stop?.aborted) throw stopped();
   let shared = underWay.get(nzbUrl);
   if (!shared) {
     const cut = new AbortController();
-    const mine: SharedGrab = { cut, waiting: 0, done: grabOnce(nzbUrl, title, logPrefix, indexerName, cut.signal).finally(() => letGo(nzbUrl, mine)) };
+    const mine: SharedGrab = { cut, waiting: 0, done: grabOnce(nzbUrl, title, logPrefix, indexerName, cut.signal, asker).finally(() => letGo(nzbUrl, mine)) };
     underWay.set(nzbUrl, shared = mine);
   }
   const grab = shared;
@@ -200,8 +197,8 @@ const underWay = new Map<string, SharedGrab>();
 export const nzbNeedsNoDownload = (nzbUrl: string): boolean => underWay.has(nzbUrl) || getCachedNzbContent(nzbUrl) !== undefined;
 const letGo = (nzbUrl: string, grab: SharedGrab): void => { if (underWay.get(nzbUrl) === grab) underWay.delete(nzbUrl); };
 
-async function grabOnce(nzbUrl: string, title: string, logPrefix: string, indexerName: string | undefined, stop: AbortSignal): Promise<void> {
-  const grab = (budgetMs?: number) => grabNzb(nzbUrl, title, budgetMs, logPrefix, indexerName, stop);
+async function grabOnce(nzbUrl: string, title: string, logPrefix: string, indexerName: string | undefined, stop: AbortSignal, asker?: RequestFor): Promise<void> {
+  const grab = (budgetMs?: number) => grabNzb(nzbUrl, title, budgetMs, logPrefix, indexerName, stop, asker);
   try {
     const nzb = await grab().catch(async (err: unknown) => {
       if (!(err instanceof IndexerSilentError) || stop?.aborted) throw err;
