@@ -40,7 +40,7 @@ const limitsOf = (indexer: string): RateLimits => rateLimitsOf(getIndexers().fin
 const takesTurn = (limits: RateLimits, kind: RequestKind): boolean =>
   (limits.perMinute !== undefined || limits.maxConcurrent !== undefined) && !(limits.searchesOnly && kind === 'grab');
 
-/** The newest list that asked anything. */
+/** The newest list that asked anything. A request's list can become a newer one while it waits (searchCache.ts). */
 let newest = 0;
 
 function placeOf({ kind, for: who }: TurnAsked): number {
@@ -120,6 +120,7 @@ class IndexerLine {
         return;
       }
       if (limits.perMinute !== undefined) this.used++;
+      for (const { asked: { for: who } } of this.waiting) if (who.what === 'list') newest = Math.max(newest, who.list);
       this.waiting.reduce((first, w) => (placeOf(w.asked) < placeOf(first.asked) ? w : first)).go();
     }
   }
@@ -149,7 +150,6 @@ export const line = {
    *  Rejects with the stop's reason, or with a NoTurnError when it waited too long. */
   async waitForTurn(asked: TurnAsked): Promise<() => void> {
     asked.stop?.throwIfAborted();
-    if (asked.for.what === 'list') newest = Math.max(newest, asked.for.list);
     return lineOf(asked.indexer).waitForTurn(asked);
   },
   /** How many requests wait for a turn at this indexer now. */

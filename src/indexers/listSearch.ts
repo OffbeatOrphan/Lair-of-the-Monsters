@@ -4,26 +4,42 @@
  * Such a list lacks an indexer for no fault of the indexer's, so it is shown and not kept.
  */
 import { AsyncResource } from 'node:async_hooks';
+import type { RequestFor } from './door.js';
 import { line } from './line.js';
 
 /** How many lists were searched for since the start. */
 let lists = 0;
+
+/** Told when a request begins to wait in an indexer's line, and when it no longer does. */
+export type InLine = (waits: boolean) => void;
 
 export class ListSearch {
   /** A request got no turn in an indexer's line in time, or was dropped as the list was stopped. */
   unasked = false;
   private dropped = false;
 
-  /** `number`: the newest list has the highest; the later ask of its backups keeps the list's own. */
+  /** `stop`: nobody waits for this list any more. `number`: the newest list has the highest; the later ask of its backups
+   *  keeps the list's own. */
   constructor(private readonly stop?: AbortSignal, readonly number = ++lists) {}
 
   /**
-   * What stops a request of this indexer. A stopped list drops only what may have to wait in a line; without Rate limits
-   * its searches go on, and it is kept for the next opening. Once one was dropped it can't be kept, so nothing more is
-   * asked for it.
+   * One request of this list to an indexer, made by `ask`. A stopped list drops only what waits in a line, or may have
+   * to: one that was sent has cost its turn, and without Rate limits its searches go on and it is kept for the next
+   * opening. Once one was dropped the list can't be kept, so nothing more is asked for it.
    */
-  stopFor(indexer: string): AbortSignal | undefined {
-    return this.dropped || line.mayWait(indexer) ? this.stop : undefined;
+  async asking<T>(indexer: string, inLine: InLine, ask: (forList: RequestFor, stop: AbortSignal | undefined) => Promise<T>): Promise<T> {
+    const { stop, number } = this;
+    if (this.dropped || (stop?.aborted && line.mayWait(indexer))) throw stop!.reason;
+    const cut = new AbortController();
+    let waiting = false;
+    const drop = () => { if (waiting && stop?.aborted) cut.abort(stop.reason); };
+    const waits: InLine = w => { waiting = w; inLine(w); drop(); };
+    stop?.addEventListener('abort', drop);
+    try {
+      return await ask({ what: 'list', list: number, inLine: waits }, stop && cut.signal);
+    } finally {
+      stop?.removeEventListener('abort', drop);
+    }
   }
 
   /** Whether this request failed because the list was stopped; it is noted. */
@@ -52,10 +68,10 @@ export class StillOut {
   }
 
   /** Counts `work` as out until it settles; it says when it begins and ends to wait in a line. */
-  async during<T>(work: (inLine: (waits: boolean) => void) => Promise<T>): Promise<T> {
-    let waiting = false;
-    const inLine = (waits: boolean) => {
-      if (waits === waiting) return;
+  async during<T>(work: (inLine: InLine) => Promise<T>): Promise<T> {
+    let waiting = false, over = false;
+    const inLine: InLine = waits => {
+      if (over || waits === waiting) return;
       waiting = waits;
       this.inLine += waits ? 1 : -1;
       this.changed();
@@ -66,6 +82,7 @@ export class StillOut {
       return await work(inLine);
     } finally {
       inLine(false);
+      over = true;
       this.out--;
       this.changed();
     }

@@ -39,6 +39,7 @@ import { isDatabaseLoaded, lookupByImdbId } from '../anime/animeDatabase.js';
 import { animeNumbers } from '../anime/animeNumbering.js';
 import { resolveTmdbExternalIds, resolveEpisodeRuntimeFromTmdb, tmdbFilmId } from '../idResolver.js';
 import { named } from '../utils/appLog.js';
+import { clearKeptSearches } from '../indexers/searchCache.js';
 
 // Create cache for search results
 // Use stdTTL: 0 (no expiry) and manage TTL per-entry via cache.set() so runtime changes take effect
@@ -66,10 +67,11 @@ type Releases = any[];
  *  again (`listRuleForTitle`), with the dead marks and the viewer's settings of its time. */
 interface SavedSearch { found: Releases; facts: TitleFacts }
 
-/** Forget every saved search (and what hangs on them); returns how many searches were saved. */
+/** Forget every saved search (and what hangs on them) and the indexers' kept answers; returns how many searches were saved. */
 export function clearSearchCache(): number {
   const searches = cache.keys().length;
   cache.flushAll();
+  clearKeptSearches();
   pendingLate.clear();
   backupAsks.clear();
   clearRegenerationGroups();

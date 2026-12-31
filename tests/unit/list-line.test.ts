@@ -33,6 +33,7 @@ const { requestContext } = await import('../../src/requestContext.ts');
 const servers: http.Server[] = [];
 /** An indexer that has every film by its name, unless it has `nothing`; `asked` holds each search's film. */
 async function indexer(name: string, more: { backup?: boolean; rateLimits?: object } = {}) {
+  const size = 8e9 + servers.length * 3e8;
   const asked: string[] = [], waiting: (() => void)[] = [];
   const its = { name, asked, nothing: false, held: false, release() { its.held = false; waiting.splice(0).forEach(go => go()); }, entry: {} as object };
   const server = http.createServer((req, res) => {
@@ -40,7 +41,7 @@ async function indexer(name: string, more: { backup?: boolean; rateLimits?: obje
     const film = /Film (\d+)/.exec(q.get('q') ?? '')?.[1] ?? '?';
     asked.push(film);
     const item = its.nothing || film === '?' ? '' : `<item><title>Synthetic.Film.${film}.2020.1080p.WEB.H264-${name.toUpperCase()}</title><guid>${name}${film}</guid><link>http://127.0.0.1/${name}/${film}.nzb</link>`
-      + '<pubDate>Mon, 01 Jan 2024 00:00:00 +0000</pubDate><newznab:attr name="size" value="8000000000"/></item>';
+      + `<pubDate>Mon, 01 Jan 2024 00:00:00 +0000</pubDate><newznab:attr name="size" value="8000000000"/></item>`;
     const send = () => res.end(`<?xml version="1.0"?><rss version="2.0" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/"><channel><newznab:response offset="0" total="${item ? 1 : 0}"/>${item}</channel></rss>`);
     if (its.held) waiting.push(send); else send();
   });
@@ -82,7 +83,15 @@ const list = async (id: string, manifestKey = LAPTOP): Promise<string> =>
   JSON.stringify((await requestContext.run({ baseUrl: 'http://127.0.0.1:7000', pathPrefix: '', manifestKey }, () => streamsFor('movie', id))).streams);
 /** Takes the only turn in the indexer's line; the function gives it back. */
 const fill = (its: { name: string }) => line.waitForTurn({ indexer: its.name, kind: 'search', for: { what: 'page' }, timeoutMs: 60_000 });
-const from = (streams: string, its: { name: string }) => streams.includes(`-${its.name.toUpperCase()}`);
+const from = (streams: string, its: { name: string }) => streams.includes(`🗂️ ${its.name}`);
+/** The list, opened again and again, holds the indexer's Source. */
+const untilListed = async (id: string, its: { name: string }) => {
+  let streams = '';
+  for (const end = Date.now() + 5_000; !from(streams, its); streams = await list(id)) {
+    assert.ok(Date.now() < end, `${its.name}'s Source joins the list: ${streams}`);
+    await new Promise(r => setTimeout(r, 10)); // a kept list answers before the network gets its turn
+  }
+};
 /** Runs `fn` with a list's step lines and console lines at hand. */
 const logged = async (fn: (lines: () => string[]) => Promise<void>) => {
   const lines: string[] = [], log = console.log;
@@ -105,7 +114,7 @@ test('the others only wait for their turn: the Backup is asked at once, and the 
   assert.ok(waits(main) > 0);
   done();
   await until(() => main.asked.length > 0, 'the waiting search is sent');
-  await until(async () => from(await list(film.id), main), 'what it brought joins the list');
+  await untilListed(film.id, main);
 });
 
 test('a sure Source from another indexer: the list goes out, and no Backup is asked', async () => {
@@ -145,10 +154,9 @@ test('a search that gets no turn in time: the list is shown without it and not k
   assert.deepEqual(slow.asked, []);
   assert.equal(getIndexerStats('Slow4'), null, 'no search of it in the statistics');
   done();
-  const before = fast.asked.length;
   await list(film.id);
-  assert.ok(fast.asked.length > before, 'the next opening asks again');
-  await until(async () => from(await list(film.id), slow), 'and gets the other one\'s too');
+  await until(() => slow.asked.length > 0, 'the next opening asks again');
+  await untilListed(film.id, slow);
 });
 
 test('what a search waited in line is not taken for the indexer\'s own time', async () => {
@@ -195,6 +203,46 @@ for (const [who, wait] of [
     await until(() => slow.asked.includes(old.n), 'the older list\'s search is sent');
   });
 }
+
+test('two Biomes share a search that waits: one opens another list, and the other still gets its answer', async () => {
+  const slow = await indexer('Slow7', limited);
+  use(slow);
+  const film = newFilm(), done = await fill(slow);
+  const laptop = list(film.id);
+  await until(() => waits(slow) > 0, 'it waits');
+  const before = waits(slow), tv = list(film.id, TV);
+  await new Promise(r => setTimeout(r, 30));
+  assert.equal(waits(slow), before, 'shared');
+  const other = list(newFilm().id);
+  await laptop;
+  done();
+  assert.ok(from(await tv, slow));
+  await other;
+});
+
+test('an indexer\'s kept answer is a sure Source: the list does not wait for its other searches in line, nor ask the Backup', async () => {
+  const slow = await indexer('Slow9', limited), spare = await indexer('Spare9', { backup: true });
+  use(slow, spare);
+  const film = newFilm();
+  await list(film.id);
+  (slow.entry as { caps: object }).caps = { version: 2, movieSearchParams: ['q', 'imdbid'], tvSearchParams: ['q'] }; // a search not asked before, so another list too
+  const done = await fill(slow);
+  assert.ok(from(await list(film.id), slow));
+  assert.deepEqual(spare.asked, []);
+  done();
+});
+
+test('titles opened at once on several Biomes: together they keep to the burst and to the most at once', async () => {
+  process.env.SEARCH_TIMEOUT = '1';
+  const burst = await indexer('Burst10', { rateLimits: { burst: 6, perMinute: 1 } }), few = await indexer('Few10', { rateLimits: { maxConcurrent: 2 } });
+  few.held = true;
+  use(burst, few);
+  const open = Array.from({ length: 9 }, (_, i) => list(newFilm().id, `biome-${i}`));
+  await until(() => burst.asked.length === 6 && few.asked.length === 2 && waits(burst) > 0 && waits(few) > 0, 'both lines are full');
+  await Promise.all(open);
+  await until(() => waits(burst) + waits(few) === 0, 'the rest gives up');
+  assert.deepEqual([burst.asked.length, few.asked.length], [6, 2]);
+});
 
 test('without Rate limits a newer list stops nothing: the older one is finished and kept', async () => {
   const plain = await indexer('Plain8');

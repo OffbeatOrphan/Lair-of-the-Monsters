@@ -11,11 +11,10 @@ import { UsenetIndexer, NZBSearchResult, DEFAULT_INDEXER_TIMEOUT_SECONDS } from 
 import { config } from '../config/index.js';
 import { SEARCH_SWITCHES } from '../config/searchSwitches.js';
 import { indexerLimitWords } from '../indexerFetch.js';
-import type { RequestFor } from '../indexers/door.js';
 import { NoTurnError } from '../indexers/line.js';
-import { StillOut, type ListSearch } from '../indexers/listSearch.js';
+import { StillOut, type InLine, type ListSearch } from '../indexers/listSearch.js';
 import { askSearchPage } from '../indexers/searchPage.js';
-import { parseNewznabXmlWithMeta, NewznabErrorReply } from './newznabClient.js';
+import { NewznabErrorReply } from './newznabClient.js';
 import { stripDiacritics, tagSeasonPack, normalizeTitle, extractTitleFromRelease, buildSeriesPackPaginationMaxPages, buildSeasonPackPaginationMaxPages, extractSeasonTokens } from './titleMatching.js';
 import { slog, withSubBuffer } from './searchLogger.js';
 import { logStep } from '../utils/stepTiming.js';
@@ -53,8 +52,11 @@ export class UsenetSearcher {
   public timedOut = false;
   /** A request of this search got no answer: it timed out or failed (Search memory). */
   private unanswered = false;
-  /** Requests whose reply was read, and why the first failed request failed. */
+  /** Requests whose reply was read (`sent`: this search's own), pages taken from the search cache, and why the first
+   *  failed request failed. */
   private answered = 0;
+  private sent = 0;
+  private kept = 0;
   private firstFailure: string | undefined;
   /** A request was sent and got no answer in its time, and one was never sent (no turn in time, or its list stopped). */
   private silent = false;
@@ -86,11 +88,6 @@ export class UsenetSearcher {
     return `timed out after ${this.getTimeoutSeconds()}s`;
   }
 
-  /** Whether none of its requests was sent: that says nothing of the indexer. */
-  neverAsked(): boolean {
-    return this.unsent && !this.silent && this.answered === 0 && this.firstFailure === undefined;
-  }
-
   /** How long (ms) it only waited for its turn in the indexer's line: no part of the indexer's own time. */
   get waitedMs(): number { return this.out.waitedMs; }
 
@@ -101,9 +98,21 @@ export class UsenetSearcher {
   }
 
   /** Whether a request of this search was answered: an indexer none of whose requests was (an error, "limit reached",
-   *  a timeout) gave Kaiju Search no answer (backup indexers). */
+   *  a timeout) gave Kaiju Search no answer (backup indexers). A kept answer counts only when no request failed. */
   answeredAny(): boolean {
+    return this.answered > 0 || (this.kept > 0 && this.allAnswered());
+  }
+
+  /** Whether the indexer answered a request since this search began: kept answers alone do not say so. */
+  answersNow(): boolean {
     return this.answered > 0;
+  }
+
+  /** Whether this search was answered without a request of its own (from the search cache, or by another list's
+   *  request), or none of its requests was sent: it says nothing of how fast the indexer is, or whether it answers now. */
+  askedNothing(): boolean {
+    if (this.sent > 0 || this.silent || this.firstFailure !== undefined) return false;
+    return this.unsent || (this.answered + this.kept > 0 && this.allAnswered());
   }
 
   /**
@@ -120,17 +129,22 @@ export class UsenetSearcher {
     this.firstFailure ??= failureWords(error);
   }
 
-  /** A search reply's releases. The day's use the indexer reports in it is kept for the Indexers page. */
-  private async parseReply(xml: string) {
-    let parsed;
-    try {
-      parsed = await parseNewznabXmlWithMeta(xml);
-    } catch (err) {
-      throw err instanceof NewznabErrorReply ? err : new Error('the indexer\'s answer was not a Newznab reply', { cause: err });
+  /** One page of a search. The day's use the indexer reports in it is kept for the Indexers page, unless the page was
+   *  kept: its numbers are of an earlier time. */
+  private async askPage(params: Record<string, string | number>, page: number, inLine: InLine) {
+    const { list } = this, options = { timeoutMs: this.getTimeoutMs(), page };
+    const { reply, from } = await (list
+      ? list.asking(this.indexer.name, inLine, (forList, stop) => askSearchPage(this.indexer, params, { ...options, for: forList, stop }))
+      : askSearchPage(this.indexer, params, { ...options, for: { what: 'page' } }));
+    slog(from === 'kept' ? '🗃️  The same search was answered in the last 30 minutes: taken from memory' : '✅ Response received');
+    if (from === 'kept') {
+      this.kept++;
+      return reply;
     }
     this.answered++;
-    noteApiLimits(this.indexer.name, parsed.apiLimits);
-    return parsed;
+    if (from === 'sent') this.sent++;
+    noteApiLimits(this.indexer.name, reply.apiLimits);
+    return reply;
   }
 
   // Resolved timeout in ms: SEARCH_TIMEOUT override, else the fixed default (15s).
@@ -151,30 +165,24 @@ export class UsenetSearcher {
   /** A search's releases: its first page, whose failure is the search's, and the further ones while the indexer says
    *  there are more; one of those that fails ends the paging, with what came kept. */
   private askPages(params: Record<string, string | number>, further?: boolean, maxExtraPages?: number): Promise<NZBSearchResult[]> {
-    return this.half.during(half => this.out.during(own => {
-      const { list } = this;
-      const asker: RequestFor = list ? { what: 'list', list: list.number, inLine: waits => { half(waits); own(waits); } } : { what: 'page' };
-      return this.askEachPage(asker, params, further, maxExtraPages);
-    }));
+    return this.half.during(half => this.out.during(own => this.askEachPage(waits => { half(waits); own(waits); }, params, further, maxExtraPages)));
   }
 
-  private async askEachPage(asker: RequestFor, params: Record<string, string | number>, further = this.indexer.pagination === true, maxExtraPages = this.indexer.maxPages ?? 3): Promise<NZBSearchResult[]> {
-    const ask = (page: number, offset?: number) => askSearchPage(this.indexer, offset === undefined ? params : { ...params, offset }, { for: asker, stop: this.list?.stopFor(this.indexer.name), timeoutMs: this.getTimeoutMs(), page });
-    const first = await ask(1);
-    slog('✅ Response received, parsing...');
-    const { results, total } = await this.parseReply(first);
+  private async askEachPage(inLine: InLine, params: Record<string, string | number>, further = this.indexer.pagination === true, maxExtraPages = this.indexer.maxPages ?? 3): Promise<NZBSearchResult[]> {
+    const { results, total } = await this.askPage(params, 1, inLine);
     slog(`   📦 Found ${results.length} results${total ? ` (total: ${total})` : ''}`);
     if (!further || !total) return results;
     for (let page = 2; page <= maxExtraPages + 1 && results.length < total; page++) {
       slog(`   📄 Fetching page ${page} (offset ${results.length})...`);
       try {
-        const pageData = await this.parseReply(await ask(page, results.length));
+        const pageData = await this.askPage({ ...params, offset: results.length }, page, inLine);
         if (pageData.results.length === 0) break;
         results.push(...pageData.results);
         slog(`   📄 Page ${page}: +${pageData.results.length} (total so far: ${results.length})`);
       } catch (pageError: any) {
         const missed = this.missedAnswer(pageError);
         if (missed) slog(`⏱️  ${this.indexer.name} pagination page ${page} ${missed}`);
+        else this.noteFailure(pageError); // the first page may have been a kept one: then nothing was answered
         slog(`   ⚠️  Pagination page ${page} failed: ${pageError.message}`);
         break;
       }

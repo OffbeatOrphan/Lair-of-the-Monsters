@@ -27,8 +27,7 @@ export interface DoorRequest {
   indexer?: string;
   kind: RequestKind;
   for: RequestFor;
-  /** Aborted: the caller no longer waits. The request is cut off, or never sent, and rejects with the stop's reason. A
-   *  list's search is only ever dropped unsent. */
+  /** Aborted: the caller no longer waits. The request is cut off, or never sent, and rejects with the stop's reason. */
   stop?: AbortSignal;
   headers?: Record<string, string>;
   /** Asked with another key or address than the saved ones: the Cooldown is neither asked nor told. */
@@ -107,8 +106,7 @@ const headerMap = (headers: object) => new Map(Object.entries(headers).map(([k, 
 export async function askThroughDoor(url: string, asked: DoorRequest & { params: Record<string, unknown>; wholeMs?: number }): Promise<string> {
   const { params, headers, timeoutMs, wholeMs, local = false, stop } = asked;
   const { sentAt, leave } = await enter(asked);
-  // A list's search that was sent is let finish though nobody waits for the list: it has cost its turn, and its answer is of use.
-  const cut = cutAfter(wholeMs, asked.for.what === 'list' ? undefined : stop);
+  const cut = cutAfter(wholeMs, stop);
   try {
     const response = await axios.get<string>(url, {
       params, headers, timeout: timeoutMs, signal: cut.signal,
