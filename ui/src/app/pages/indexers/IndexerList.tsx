@@ -158,7 +158,7 @@ function PlaceChoice({ ix, places, onBackup }: { ix: IndexerRow; places: number[
     <div className="mt-1 flex flex-col gap-0.5">
       <span className="flex flex-wrap items-center gap-2 text-[13px] font-medium text-text-muted">
         <label htmlFor={id}>
-          Place<span className="sr-only"> of {ix.name}</span>
+          Use as<span className="sr-only">, {ix.name}</span>
         </label>
         <span className="relative inline-flex">
           <select

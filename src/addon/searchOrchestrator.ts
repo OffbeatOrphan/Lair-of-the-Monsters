@@ -102,8 +102,8 @@ function memoryAsk(ctx: SearchContext, fromStart: boolean): { name: string; numb
 
 /** Whether Kaiju Search asked a title's backup indexers, and why: the other
  *  indexers' answers held Sources but no sure one the list keeps, held nothing, or none of them answered (an error,
- *  "limit reached", a timeout); or, asked later by the hunt, every sure Source of it failed. Absent when no enabled
- *  indexer is a backup, or every one is: all are asked at once. */
+ *  "limit reached", a timeout); or, asked later by the hunt, every sure Source of it failed. Absent when the enabled
+ *  indexers are all on one step (Main, or the same Backup): all are asked at once. */
 export type BackupAsked = { backup: 'not needed' } | { backup: 'asked'; why: 'no sure Source' | 'nothing found' | 'no answer' | 'every sure Source failed' };
 
 /** The backups asked by the hunt once every sure Source of it failed. */
@@ -312,8 +312,8 @@ class StepsAsk {
   }
 }
 
-/** The dev `search` lines of a pass: whether the backups were asked and why, naming those asked, or all when none was (none said when no indexer is a
- *  backup, or every one is), then one per indexer and way asked. */
+/** The dev `search` lines of a pass: whether the backups were asked and why, naming those asked, or all when none was (none said when
+ *  all are on one step), then one per indexer and way asked. */
 function logPassLines(ctx: SearchContext, said: BackupAsked | undefined, backups: UsenetIndexer[], asked: AskedIndexer[], marked: any[]): void {
   if (said) searchLog(ctx)({ ...backupFields(said), backups: backups.map(i => i.name) });
   logSearchLines(searchLog(ctx), asked, marked, droppedBy());
