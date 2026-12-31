@@ -142,10 +142,12 @@ export interface IndexerSearchOptions {
 }
 
 /** The indexers in the steps they are asked in: the main ones, then each Backup in use, in order. A step nobody is in is
- *  left out, so with every indexer a backup the lowest one is asked first. */
+ *  left out, so with every indexer a backup the lowest one is asked first. While Survey is on, each indexer is a step of
+ *  its own in that order. */
 function stepsOf(indexers: UsenetIndexer[]): UsenetIndexer[][] {
   const places = [...new Set(indexers.map(backupPlace))].sort((a, b) => a - b);
-  return places.map(place => indexers.filter(i => backupPlace(i) === place));
+  const grouped = places.map(place => indexers.filter(i => backupPlace(i) === place));
+  return config.survey ? grouped.flat().map(i => [i]) : grouped;
 }
 
 /**

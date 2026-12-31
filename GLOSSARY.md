@@ -185,7 +185,7 @@ An indexer used as Backup 1, Backup 2 and so on (chosen on the Indexers page, up
 _Avoid_: fallback indexer, secondary indexer, tier
 
 **Survey**:
-One switch for the whole app on the Indexers page, off by default, for the time another program only checks which titles have a sure Source. While it is on, a title's list asks one indexer after another (the others first, then the Backup indexers in their order) and stops at the first sure Source; only when none has one are the title's other names asked too. No NZB is downloaded, whoever asks, and there is no Ambush: a press leads to a video that says Survey is on, and Poke the Beast refuses. When an indexer could not be asked and nothing sure was found, the list's answer is "ask again later" (503), never "nothing". What already plays goes on. In the code: `survey`, `src/survey/`, and the refusal of downloads in `src/indexers/door.ts`.
+One switch for the whole app on the Indexers page, off by default, for the time another program only checks which titles have a sure Source. While it is on, a title's list runs the ordinary search one indexer after another (the main ones first, then the Backup indexers in their order) and stops at the first sure Source, saving nothing as the title's list. No NZB is downloaded, whoever asks, and there is no Ambush: a press leads to a video that says Survey is on, and Poke the Beast refuses. When an indexer could not be asked and nothing sure was found, the list's answer is "ask again later" (503), never "nothing". What already plays goes on. In the code: `survey`, `stepsOf` in `src/addon/searchOrchestrator.ts`, `src/addon/index.ts`, `src/play/streamHandler.ts`, and the refusal of downloads in `src/indexers/door.ts`.
 _Avoid_: scan, dry run, check mode
 
 **Rate limits**:

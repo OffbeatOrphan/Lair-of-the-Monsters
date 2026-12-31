@@ -6,8 +6,12 @@
  * Any other path, another resource's too, goes on to the next route.
  */
 import express, { type Request, type Response } from 'express';
-import { AskAgainLater } from '../survey/surveyList.js';
 import { MANIFEST_PATH, STREAM_LIST_PATH } from './playerPaths.js';
+
+/** The list can't be told now while Survey is on, as an indexer could not be asked: ask again later (503). */
+export class AskAgainLater extends Error {
+  constructor(readonly retryAfterS?: number) { super('Survey: an indexer could not be asked'); }
+}
 
 export interface AddonAnswers {
   /** The manifest, built for the request (its icon's address is the one the Player reached). */

@@ -27,7 +27,8 @@ import { resolveTitle, resolveNamedAnime, LOOKUP_LIMIT_MS, type ResolvedTitleInf
 import { within } from '../lookups/nameLookup.js';
 import { kaijuSearch, backupFields, type AskBackups, type BackupFields, type KaijuAnswer, type KaijuListAnswer, type SearchContext } from './searchOrchestrator.js';
 import { listRuleForTitle, titleFactsOf, type ListRule, type TitleFacts, type TitleRule } from './listRule.js';
-import { AskAgainLater, surveyTitle } from '../survey/surveyList.js';
+import { AskAgainLater } from './addonRouter.js';
+import { cooldown } from '../indexers/cooldown.js';
 import { waysOf } from './kaijuSearch.js';
 import { buildStreams, neverPlaysEntry } from './streamBuilder.js';
 import { showOf, rememberedWay } from '../play/searchMemory.js';
@@ -503,15 +504,16 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     // others' answers hold none: both ask the list's rule; a slower indexer's Sources come later (`late`).
     const titleRule = ruleFor(facts);
     const { play, rule } = titleRule;
-    // The Survey: one indexer after another, nothing saved as the title's list, no Ambush. Without a sure Source it is the
-    // list of a title nothing plays of, or, when an indexer could not be asked, no list at all for now.
+    // The Survey: the ordinary search, one indexer after another, nothing saved as the title's list, no Ambush.
+    // Without a sure Source it is the list of a title nothing plays of, or, when an indexer could not be asked, 503.
     if (config.survey) {
-      const got = await heard(() => surveyTitle(searchCtx, rule, stop));
-      await rule.lookUp(got.found);
-      const sure = rule.holdsSure(got.found);
-      if (!sure && got.unknown) throw new AskAgainLater(got.retryAfterS);
-      searchOver();
-      const list = sure || rule.keeps(got.found).length === 0 ? listFrom(got.found, titleRule) : { streams: [] };
+      const first = await heard(() => kaijuSearch(searchCtx, rule, stop));
+      if (first.late) void first.late.then(searchOver, searchOver); else searchOver();
+      underWay = undefined;
+      await rule.lookUp(first.indexer);
+      const sure = rule.holdsSure(first.indexer);
+      if (!sure && (!first.allAnswered || first.unasked)) throw new AskAgainLater(surveyRetryAfterS());
+      const list = sure || rule.keeps(first.indexer).length === 0 ? listFrom(first.indexer, titleRule) : { streams: [] };
       Object.assign(listLine, { cache: 'miss', streams: list.streams.length });
       return list;
     }
@@ -619,6 +621,16 @@ export async function findSources(type: 'movie' | 'series', imdbId: string, mani
   await rule.lookUp(answer.indexer); // the name lookup, as a Player's list
   const sources = rule.candidates(answer.indexer);
   return { title: titleInfo.title, year: titleInfo.year, sources, leftOut: sources.length === 0 ? rule.leftOut(answer.indexer) : 0, play };
+}
+
+/** Soonest seconds until an enabled indexer resting on searches may be asked again, when known. */
+function surveyRetryAfterS(): number | undefined {
+  const now = Date.now();
+  const waits = config.indexers.filter(i => i.enabled).flatMap(i => {
+    const s = cooldown.standing(i.name);
+    return s.is === 'resting' && s.only !== 'grab' && s.until ? [Math.max(1, Math.ceil((s.until - now) / 1000))] : [];
+  });
+  return waits.length ? Math.min(...waits) : undefined;
 }
 
 export { manifest as addonManifest };
