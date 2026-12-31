@@ -54,7 +54,7 @@ const searcher = () => new UsenetSearcher({ name: 'Door', url: `${base}/api`, ap
 /** Each kind of request, made by the code that makes it. */
 const KINDS: Record<string, () => Promise<unknown>> = {
   search: () => searcher().search('Quokkazilla Returns'),
-  grab: () => grabNzb(`${base}/getnzb/0123456789abcdef0123&i=77123&r=${KEY}`, 'Quokkazilla Returns', undefined, '', 'Door').catch(() => {}),
+  grab: () => grabNzb(`${base}/getnzb/0123456789abcdef0123&uid=one&r=${KEY}`, 'Quokkazilla Returns', undefined, '', 'Door').catch(() => {}),
   caps: () => fetchIndexerCaps(`${base}/api`, KEY, true, { indexer: 'Door' }).catch(() => {}),
   test: () => runTestSearch(fetchThroughDoor, `${base}/api`, KEY, 'ua', true, 'Door'),
 };
