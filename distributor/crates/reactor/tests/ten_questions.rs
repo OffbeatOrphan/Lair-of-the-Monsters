@@ -32,8 +32,8 @@ async fn configure(world: &World, connections: usize, mut settings: Value) {
         .await;
 }
 
-/// Posts a film and has it prepared.
-async fn prepare(world: &World, name: &str, lane: &str) {
+/// Posts a film and returns the `/v1/prepare` body so concurrent callers do not block each other encoding yEnc.
+fn post_film(world: &World, name: &str, lane: &str) -> Value {
     let mut film = video(PIECES * PIECE);
     film[..4].copy_from_slice(&[0x1a, 0x45, 0xdf, 0xa3]); // Matroska's first bytes
     let posted = world.provider.post(name, &film, PIECE);
@@ -47,10 +47,20 @@ async fn prepare(world: &World, name: &str, lane: &str) {
         .expect("text");
     }
     nzb += "</segments></file></nzb>";
-    let asked = json!({"jobId": name, "key": name, "lane": lane, "release": {"title": format!("{name}.2024")},
-                       "nzb": base64::engine::general_purpose::STANDARD.encode(nzb)});
-    let said = world.post("/v1/prepare", &asked).await;
+    json!({"jobId": name, "key": name, "lane": lane, "release": {"title": format!("{name}.2024")},
+           "nzb": base64::engine::general_purpose::STANDARD.encode(nzb)})
+}
+
+/// Sends a prepared `/v1/prepare` body and asserts HTTP 200.
+async fn send_prepare(world: &World, lane: &str, asked: &Value) {
+    let said = world.post("/v1/prepare", asked).await;
     assert_eq!(said.status, 200, "{lane}: {}", said.json());
+}
+
+/// Posts a film and has it prepared.
+async fn prepare(world: &World, name: &str, lane: &str) {
+    let asked = post_film(world, name, lane);
+    send_prepare(world, lane, &asked).await;
 }
 
 /// As many as `may` waited at once. One less will do: the next is sent once an answer is in, and only then.
@@ -105,11 +115,14 @@ async fn a_changed_number_counts_without_a_restart() {
 #[tokio::test(flavor = "multi_thread")]
 async fn gates_at_once_share_the_questions_of_the_connections() {
     let world = world(2, json!({})).await;
+    world.provider.far_away(Duration::from_millis(15));
     let names = ["red", "green", "blue"];
+    // Build and post all three films before joining so yEnc encoding cannot serialize the three HTTP prepares.
+    let [red, green, blue] = names.map(|name| post_film(&world, name, "blocking"));
     tokio::join!(
-        prepare(&world, names[0], "blocking"),
-        prepare(&world, names[1], "blocking"),
-        prepare(&world, names[2], "blocking"),
+        send_prepare(&world, "blocking", &red),
+        send_prepare(&world, "blocking", &green),
+        send_prepare(&world, "blocking", &blue),
     );
     // Each has a third of the 20, 6: a connection has 9 of them, or one or two more or less.
     let most = world.provider.most_waiting("STAT");
