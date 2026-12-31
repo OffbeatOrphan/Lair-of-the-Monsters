@@ -60,6 +60,8 @@ class IndexerLine {
 
   constructor(private readonly indexer: string) {}
 
+  get waits(): number { return this.waiting.length; }
+
   waitForTurn(asked: TurnAsked): Promise<() => void> {
     return new Promise((resolve, reject) => {
       const since = Date.now();
@@ -150,6 +152,8 @@ export const line = {
     if (asked.for.what === 'list') newest = Math.max(newest, asked.for.list);
     return lineOf(asked.indexer).waitForTurn(asked);
   },
+  /** How many requests wait for a turn at this indexer now. */
+  waitingFor: (indexer: string): number => lines.get(indexer)?.waits ?? 0,
   /** Whether a search of this indexer may have to wait for its turn, by its Rate limits now. */
   mayWait: (indexer: string): boolean => takesTurn(limitsOf(indexer), 'search'),
 };

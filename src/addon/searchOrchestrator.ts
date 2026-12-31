@@ -6,7 +6,7 @@
 
 import { config } from '../config/index.js';
 import { SEARCH_SWITCHES } from '../config/searchSwitches.js';
-import type { RequestFor } from '../indexers/door.js';
+import { ListSearch, StillOut } from '../indexers/listSearch.js';
 import { UsenetSearcher } from '../parsers/usenetSearcher.js';
 import { withBuffer, flushBuffer, withSubBuffer, slog, type LogEntry } from '../parsers/searchLogger.js';
 import { trackQuery } from '../statsTracker.js';
@@ -24,15 +24,15 @@ import { forgetSearchWay } from '../play/searchMemory.js';
 import { named } from '../utils/appLog.js';
 
 /** A Newznab indexer's searcher for one pass of a title's search, its answers counted for Search memory (`asking`). */
-const searcherOf = (indexer: UsenetIndexer, asker: RequestFor): UsenetSearcher => asking(new UsenetSearcher(indexer, asker));
-
-/** How many lists were searched for since the start: each search's number, the newest the highest (its backups' later ask too). */
-let lists = 0;
+const searcherOf = (indexer: UsenetIndexer, list: ListSearch, half: StillOut): UsenetSearcher => asking(new UsenetSearcher(indexer, list, half));
 
 /** One Newznab indexer's pass, kept as its last search (statsTracker), which Status and the Indexers page read: failed,
  *  with the reason, when none of its requests was answered and one got an error (`UsenetSearcher.failure`), such as a
- *  reset key's error reply; a pass that only timed out is not a failure. */
-function trackPass(name: string, searcher: UsenetSearcher, responseTime: number, found: number): void {
+ *  reset key's error reply; a pass that only timed out is not a failure. One that got no turn in the indexer's line was no
+ *  search of it, and what it waited there is not the indexer's time. */
+function trackPass(name: string, searcher: UsenetSearcher, took: number, found: number): void {
+  if (searcher.neverAsked()) return;
+  const responseTime = took - searcher.waitedMs;
   const failure = searcher.failure();
   trackQuery(name, !failure, responseTime, found, failure);
 }
@@ -112,6 +112,9 @@ const ASKED_LATE: BackupAsked = { backup: 'asked', why: 'every sure Source faile
 export type BackupFields = { backup: BackupAsked['backup']; backup_why?: Extract<BackupAsked, { backup: 'asked' }>['why'] };
 export const backupFields = (b: BackupAsked): BackupFields => ({ backup: b.backup, ...(b.backup === 'asked' ? { backup_why: b.why } : {}) });
 
+/** What the backups' later ask found, with the others' answer. */
+interface LaterAnswer { found: any[]; allAnswered: boolean; unasked: boolean }
+
 export interface IndexerSearchOptions {
   onAnswer?: OnAnswer;
   /** Whether these Sources hold a sure one the list keeps (the list's rule, listRule.ts; Kaiju Search's list
@@ -119,20 +122,25 @@ export interface IndexerSearchOptions {
   holdsSure: (sources: any[]) => boolean;
   /** Told once whether the backups were asked, as soon as it is known. */
   onBackup?: (asked: BackupAsked) => void;
-  /** Told once every search request has finished whether every indexer answered without error or timeout. */
-  onAnswered?: (allAnswered: boolean) => void;
+  /** Told once every search request has finished whether every indexer answered without error or timeout, and whether
+   *  a request was never sent (`ListSearch.unasked`). */
+  onAnswered?: (allAnswered: boolean, unasked: boolean) => void;
+  /** Aborted when nobody waits for this list any more (ListSearch). */
+  stop?: AbortSignal;
   /** Told, when the backups were not needed, how to ask them later: the backup half run then, its finds merged
    *  after the others' whole answer, the step line saying why (ASKED_LATE). */
-  onLater?: (askBackups: () => Promise<{ found: any[]; allAnswered: boolean }>) => void;
+  onLater?: (askBackups: () => Promise<LaterAnswer>) => void;
 }
 
 /**
  * Search Codename: Kaiju's own Newznab indexers. With backup indexers, the others are asked first, every way; the
- * backups are asked the same ways only when the others' answers hold no sure Source the list keeps (`holdsSure`).
+ * backups are asked the same ways only when the others' answers hold no sure Source the list keeps (`holdsSure`). They do
+ * not wait for a line: once every search that was sent is answered and what is left only waits for its turn, they are
+ * asked, and the searches that wait keep their places.
  */
 export function indexerSearch(ctx: SearchContext, opts: IndexerSearchOptions): Promise<any[]> {
   const title = flowTitleOf(ctx);
-  const list: RequestFor = { what: 'list', list: ++lists };
+  const list = new ListSearch(opts.stop);
   const dev = devSwitchOn();
   // The title's search: its Search Flow title and the names it asks by. A later ask of the backups runs in it again.
   const inSearch = <T>(fn: (memory: MemoryAsked) => T, record: boolean): T =>
@@ -150,42 +158,75 @@ export function indexerSearch(ctx: SearchContext, opts: IndexerSearchOptions): P
     const decide = (b: BackupAsked) => { if (!backup) { backup = b; opts.onBackup?.(b); } };
     let caught = false;
     const noteError = () => { caught = true; };
-    // Kaiju Search's backup half: the backups asked the ways the others were, their finds after the others'.
-    const backupHalf = async (first: any[], into: AskedIndexer[], onAnswer?: OnAnswer, onError?: () => void) => {
-      const more = await askIndexers(ctx, idOf, list, backups, into, onAnswer && ((soFar, waitingFor, now) => onAnswer([...first, ...soFar], waitingFor, () => [...first, ...now()])), undefined, onError);
-      return mergeFound([...first, ...more]);
+    // Kaiju Search's two halves, the others and the backups: what each has found so far and which of its indexers are
+    // still out. The list goes out with what both have.
+    const otherHalf = half(others), backupHalf = half([]);
+    let listed: any[] = [];
+    const tellList = (): boolean => {
+      const now = () => [...otherHalf.now(), ...backupHalf.now()];
+      const soFar = now();
+      if (!opts.onAnswer?.(soFar, [...otherHalf.out, ...backupHalf.out], now)) return false;
+      listed = soFar;
+      decide({ backup: 'not needed' }); // a sure Source it keeps, so no backup is asked, unless they were
+      return true;
     };
+    const heardFrom = (its: Half): OnAnswer | undefined => opts.onAnswer && ((_soFar, waitingFor, now) => {
+      Object.assign(its, { now, out: waitingFor });
+      return tellList();
+    });
+    const askBackups = (first: any[], onAnswer?: OnAnswer, asking = list, onError: () => void = noteError, into = asked) =>
+      askIndexers(ctx, idOf, asking, backups, into, new StillOut(), onAnswer, undefined, onError).then(more => mergeFound([...first, ...more]));
     let results: any[];
     if (backups.length === 0 || others.length === 0) {
-      results = await askIndexers(ctx, idOf, list, enabled, asked, opts.onAnswer, undefined, noteError);
+      results = await askIndexers(ctx, idOf, list, enabled, asked, new StillOut(), opts.onAnswer, undefined, noteError);
     } else {
       const { holdsSure } = opts;
-      const heard = new Set<string>();
-      // The list went out with the others' answers: a sure Source it keeps, so no backup is asked.
-      const first = await askIndexers(ctx, idOf, list, others, asked, opts.onAnswer && ((soFar, waitingFor, now) => {
-        const out = opts.onAnswer!(soFar, waitingFor, now);
-        if (out) decide({ backup: 'not needed' });
-        return out;
-      }), heard, noteError);
-      if (backup || holdsSure(first)) {
+      const heard: UsenetSearcher[] = [];
+      const missed = (found: any[]): BackupAsked => ({
+        backup: 'asked', why: found.length > 0 ? 'no sure Source' : heard.some(s => s.answeredAny()) ? 'nothing found' : 'no answer',
+      });
+      const askNow = (found: any[]) => {
+        decide(missed(found));
+        backupHalf.out = backups.map(i => i.name);
+        return askBackups([], heardFrom(backupHalf));
+      };
+      let early: Promise<any[]> | undefined;
+      const onlyLineLeft = () => {
+        const found = otherHalf.now();
+        if (early || backup || list.over || holdsSure(found)) return;
+        console.log('🛟 The other indexers\' searches still out only wait for their turn: asking the backup indexers now');
+        early = askNow(found);
+        early.catch(() => {}); // it is awaited below
+      };
+      const first = await askIndexers(ctx, idOf, list, others, asked, new StillOut(onlyLineLeft), heardFrom(otherHalf), heard, noteError);
+      Object.assign(otherHalf, { now: () => first, out: [] });
+      if (early) {
+        tellList();
+        const more = await (early as Promise<any[]>);
+        results = mergeFound([...listed, ...first, ...more]);
+      } else if (backup || holdsSure(first)) {
         decide({ backup: 'not needed' });
         results = first;
         const firstAnswered = memory.answered() && !caught;
-        // Asked later by the hunt, when every sure Source of it failed: the same half, in the title's search.
+        // Asked later by the hunt, when every sure Source of it failed: the same half, in the title's search. A hunt
+        // waits for them, so no newer list stops them.
         opts.onLater?.(() => inSearch(async lateMemory => {
           const late: AskedIndexer[] = [];
           let lateCaught = false;
-          const found = await backupHalf(first, late, undefined, () => { lateCaught = true; });
+          const lateList = new ListSearch(undefined, list.number);
+          const found = await askBackups(first, undefined, lateList, () => { lateCaught = true; }, late);
           if (devSwitchOn()) logPassLines(ctx, ASKED_LATE, backups, late, markSources(found, title));
-          return { found, allAnswered: firstAnswered && lateMemory.answered() && !lateCaught };
+          return { found, allAnswered: firstAnswered && lateMemory.answered() && !lateCaught, unasked: list.unasked || lateList.unasked };
         }, devSwitchOn()));
+      } else if (list.over) {
+        results = first; // nobody waits for it
       } else {
-        decide({ backup: 'asked', why: first.length > 0 ? 'no sure Source' : heard.size > 0 ? 'nothing found' : 'no answer' });
-        results = await backupHalf(first, asked, opts.onAnswer, noteError);
+        const more = await askNow(first);
+        results = mergeFound([...listed, ...first, ...more]);
       }
     }
     const allAnswered = memory.answered() && !caught;
-    opts.onAnswered?.(allAnswered);
+    opts.onAnswered?.(allAnswered, list.unasked);
     // One miss forgets it: the remembered way was asked, answered, and found nothing. A search an indexer did not
     // answer (a timeout, an error) is no miss.
     if (ctx.remembered && memory.asked() && allAnswered && !results.some(r => (r.foundBy ?? []).some(isMemoryWay))) {
@@ -199,6 +240,10 @@ export function indexerSearch(ctx: SearchContext, opts: IndexerSearchOptions): P
     return results;
   }, dev);
 }
+
+/** What one half of the indexers has found so far, and which of them are still out, by name. */
+interface Half { now: () => any[]; out: string[] }
+const half = (indexers: UsenetIndexer[]): Half => ({ now: () => [], out: indexers.map(i => i.name) });
 
 /** The dev `search` lines of a pass: whether the backups were asked and why, naming them (none said when no indexer is a
  *  backup, or every one is), then one per indexer and way asked. */
@@ -218,8 +263,8 @@ export type OnAnswer = (sources: any[], waitingFor: string[], now: () => any[]) 
 /** What Kaiju Search found: the indexers' Releases, and whether it asked the backup indexers. `askBackups`, when
  *  the backups were not needed: asks them, for the hunt whose every sure Source failed, and answers every
  *  indexer's Releases, the backups' among them. Each call asks again: its one caller, the showing's offer
- *  (`offerBackups`), calls it once. */
-export interface KaijuAnswer { indexer: any[]; allAnswered: boolean; backup?: BackupAsked; askBackups?: () => Promise<KaijuAnswer> }
+ *  (`offerBackups`), calls it once. `unasked`: a search was never sent (ListSearch), so what was found is not kept. */
+export interface KaijuAnswer { indexer: any[]; allAnswered: boolean; unasked: boolean; backup?: BackupAsked; askBackups?: () => Promise<KaijuAnswer> }
 
 /** Kaiju Search's answer for the list. `late`: every indexer's answer, when the list goes out before every search is
  *  in (`notWaitedFor`: the indexers it holds nothing of, by name); the Releases already listed come first in it, in their order.
@@ -242,22 +287,23 @@ export const LATE_LOOKS_MS = [1000, 2000];
  * every indexer, each bounded by its own timeout. The same test decides whether the backup indexers are asked.
  * The test is the list's (`rule`, from listRule.ts): whether the list would keep a sure Source of the
  * Releases so far, so a sure Source the list drops does not send it out early. Kaiju Search
- * holds no rule of its own for what the list keeps.
+ * holds no rule of its own for what the list keeps. `stop`: nobody waits for this list any more.
  */
-export async function kaijuSearch(ctx: SearchContext, rule: Pick<ListRule, 'holdsSure'>): Promise<KaijuListAnswer> {
+export async function kaijuSearch(ctx: SearchContext, rule: Pick<ListRule, 'holdsSure'>, stop?: AbortSignal): Promise<KaijuListAnswer> {
   const title = flowTitleOf(ctx);
   type Early = { soFar: any[]; notWaitedFor: string[]; now: () => any[] };
   let goOut!: (out: Early) => void;
   const early = new Promise<Early>(resolve => { goOut = resolve; });
   let gone = false;
-  let allAnswered = true;
+  let allAnswered = true, unasked = false;
   let backup: BackupAsked | undefined;
-  let backupsLater: (() => Promise<{ found: any[]; allAnswered: boolean }>) | undefined;
+  let backupsLater: (() => Promise<LaterAnswer>) | undefined;
   const holdsSure = (soFar: any[]) => rule.holdsSure(mergeReleases(mergeFound(soFar)));
   const sources = indexerSearch(ctx, {
     holdsSure,
     onBackup: b => { backup = b; },
-    onAnswered: a => { allAnswered = a; },
+    onAnswered: (a, u) => { allAnswered = a; unasked = u; },
+    stop,
     onLater: ask => { backupsLater = ask; },
     onAnswer: (soFar, waitingFor, now) => {
       if (waitingFor.length === 0 || gone) return false;
@@ -273,12 +319,12 @@ export async function kaijuSearch(ctx: SearchContext, rule: Pick<ListRule, 'hold
   // The backups' later ask, after every other indexer has answered. Asked once per showing by its one caller, the
   // showing's offer (`backupsOf` in src/play/backupAsk.ts keeps the answer).
   const askBackups = (): Promise<KaijuAnswer> => all.then(() => (backupsLater ? backupsLater() : Promise.reject(new Error('Kaiju Search kept no later ask of the backups'))))
-    .then(({ found, allAnswered: backupsAnswered }) => ({ indexer: mergeReleases(found), allAnswered: backupsAnswered, backup: ASKED_LATE }));
+    .then(({ found, ...answered }) => ({ indexer: mergeReleases(found), ...answered, backup: ASKED_LATE }));
   const backupOf = () => (backup ? { backup, ...(backup.backup === 'not needed' ? { askBackups } : {}) } : {});
   const all: Promise<KaijuAnswer> = sources.then(found => {
     const indexer = mergeReleases(found);
     if (devSwitchOn()) logStrictAlone(searchLog(ctx), markSources(indexer, title));
-    return { indexer, allAnswered, ...backupOf() };
+    return { indexer, allAnswered, unasked, ...backupOf() };
   });
   all.catch(() => {});
   const first = await Promise.race([early.then(out => ({ out })), all.then(answer => ({ answer }))]);
@@ -289,7 +335,7 @@ export async function kaijuSearch(ctx: SearchContext, rule: Pick<ListRule, 'hold
   const looks = LATE_LOOKS_MS.map(ms => new Promise<any[] | undefined>(resolve => {
     setTimeout(() => resolve(whole ? undefined : mergeReleases(mergeFound(now()))), ms);
   }));
-  return { indexer: mergeReleases(mergeFound(first.out.soFar)), allAnswered: false, late: all, looks, ...(first.out.notWaitedFor.length > 0 ? { notWaitedFor: first.out.notWaitedFor } : {}), ...backupOf() };
+  return { indexer: mergeReleases(mergeFound(first.out.soFar)), allAnswered: false, unasked: false, late: all, looks, ...(first.out.notWaitedFor.length > 0 ? { notWaitedFor: first.out.notWaitedFor } : {}), ...backupOf() };
 }
 
 /** A dev `search` step line for this title (names and numbers only). */
@@ -333,8 +379,8 @@ async function idsAsked(kind: 'movie' | 'tv', caps: IndexerCaps | undefined, imd
 }
 
 /** Kaiju Search over these Newznab indexers, inside the title's Search Flow (`withFlowTitle`), by the IDs `idOf` gives. `asked` gets
- *  every indexer asked and the IDs it was asked by; `heard`, each indexer a request of which was answered. */
-async function askIndexers(ctx: SearchContext, idOf: IdOf, list: RequestFor, enabledIndexers: UsenetIndexer[], asked: AskedIndexer[], onAnswer?: OnAnswer, heard?: Set<string>, onError?: () => void): Promise<any[]> {
+ *  every indexer asked and the IDs it was asked by; `half`, what is still out; `heard`, each searcher that asks. */
+async function askIndexers(ctx: SearchContext, idOf: IdOf, list: ListSearch, enabledIndexers: UsenetIndexer[], asked: AskedIndexer[], half: StillOut, onAnswer?: OnAnswer, heard?: UsenetSearcher[], onError?: () => void): Promise<any[]> {
   const kind = ctx.type === 'movie' ? 'movie' as const : 'tv' as const;
   const { type, imdbId, title, year, country, season, episode, episodesInSeason, isAnime, titleYear, episodeAired } = ctx;
   const additionalTitles = namesAsked(ctx.otherNames, 'asked'), searchAliases = namesAsked(ctx.otherNames, 'short');
@@ -355,9 +401,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, list: RequestFor, ena
   const byAnyName = byName || (nameless === 'no name' && (additionalTitles.length > 0 || !!memory || !!(fromStart && animeNumbers?.own)));
 
   const waysFor = (i: typeof enabledIndexers[number]) => waysOf(kind, i.caps).filter(m => byAnyName || m !== 'text');
-  // Every searcher this pass made, by indexer: whether one of its requests was answered (`heard`).
-  const searchers: [string, UsenetSearcher][] = [];
-  const searcherFor = (indexer: UsenetIndexer) => { const s = searcherOf(indexer, list); searchers.push([indexer.name, s]); return s; };
+  const searcherFor = (indexer: UsenetIndexer) => { const s = searcherOf(indexer, list, half); heard?.push(s); return s; };
 
   // The ways needed across all enabled indexers: the IDs their caps list, and by name.
   const neededMethods = new Set<string>();
@@ -421,7 +465,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, list: RequestFor, ena
           for (let i = 0; i < methodArr.length; i++) {
             const method = methodArr[i];
             // The search by a TMDB or TVDB ID waits for that ID alone; every other search goes out at once, in its order.
-            const byId = (search: (id?: ExternalId) => Promise<any[]>) => (isLookedUpId(method) ? idOf(method).then(search) : search());
+            const byId = (search: (id?: ExternalId) => Promise<any[]>) => (isLookedUpId(method) ? half.during(() => idOf(method)).then(search) : search());
 
             const way = method === 'text' ? nameWay(title, type === 'movie' ? undefined : 'season') : idWay(method as Exclude<SearchWay, 'text'>);
             if (method === 'text' && !byName) {
@@ -768,7 +812,6 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, list: RequestFor, ena
   // accumulated into one buffer and now renders as ONE `═══ <indexer> ═══`
   // cluster.
   for (const [name, lines] of indexerLines) flushBuffer(lines, name);
-  for (const [name, searcher] of searchers) if (searcher.answeredAny()) heard?.add(name);
 
   return mergeFound(results);
 }

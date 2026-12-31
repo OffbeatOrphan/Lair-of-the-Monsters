@@ -25,13 +25,14 @@ import { clearRegenerationGroups, addToRegenerationGroup, clearTimeoutEntries, h
 import { sessionKeyOf, type PlayContext } from '../play/playContext.js';
 import { resolveTitle, resolveNamedAnime, LOOKUP_LIMIT_MS, type ResolvedTitleInfo } from './titleResolver.js';
 import { within } from '../lookups/nameLookup.js';
-import { kaijuSearch, backupFields, type BackupFields, type SearchContext } from './searchOrchestrator.js';
+import { kaijuSearch, backupFields, type BackupFields, type KaijuAnswer, type SearchContext } from './searchOrchestrator.js';
 import { listRuleForTitle, titleFactsOf, type ListRule, type TitleFacts, type TitleRule } from './listRule.js';
 import { waysOf } from './kaijuSearch.js';
 import { buildStreams, neverPlaysEntry } from './streamBuilder.js';
 import { showOf, rememberedWay } from '../play/searchMemory.js';
 import { withRemembered } from '../anime/otherNames.js';
 import { requestContext } from '../requestContext.js';
+import { joinListSearch, listSearchBegins, newerListAsked } from './listsUnderWay.js';
 import { profileNameOf, searchScopeOf } from '../config/deviceProfiles.js';
 import { parseAnimeId, resolveAnimeId } from '../anime/animeIdResolver.js';
 import { isDatabaseLoaded, lookupByImdbId } from '../anime/animeDatabase.js';
@@ -324,7 +325,10 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
 
     // The Play entry's session for this title. Another title's unfinished Walk on this Device profile ends here,
     // before this list's search.
-    listAsked(requestManifestKey, sessionKeyOf(requestManifestKey, type, imdbId, season, episode));
+    // A search of an older list goes on for whoever else waits for it, and otherwise leaves the indexers' lines.
+    const listKey = sessionKeyOf(requestManifestKey, type, imdbId, season, episode);
+    listAsked(requestManifestKey, listKey);
+    newerListAsked(requestManifestKey, listKey);
 
     // === SHARED: the Ambush: the Play entry's check and prepare begin when the list is asked for ===
     // On-tile-selection turns it off: the Play entry's Walk waits for its press (the lobby in streamHandler.ts).
@@ -414,6 +418,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
         // The cache holds only the fast indexer's answer while a slower one is still out: its Sources join this
         // list's Regeneration group and its Walk when they come.
         const late = pendingLate.get(cacheKey);
+        joinListSearch(cacheKey, listKey);
         startHeadStart(regenerationCandidates, titleRule.play, late && lateCandidates(late, titleRule.rule, regenerationGroupId, regenerationCandidates));
         Object.assign(listLine, { cache: 'hit', streams: streams.length });
         return { streams, regenerationGroupId };
@@ -441,10 +446,12 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
       cache.ttl(cacheKey, keepS);
       console.log(`⏱️  Title lookup: a request failed for ${type} ${id}; its list is saved for ${keepS} s`);
     }, lookUp);
+    const underWay = listSearchBegins(cacheKey, listKey);
+    const orOver = <T>(work: Promise<T>): Promise<T> => work.catch(err => { underWay.over(); throw err; });
     const lookupAt = Date.now();
-    const { titleInfo, searchCtx } = await heard(() => resolveTitleAndBuildSearchCtx({
+    const { titleInfo, searchCtx } = await orOver(heard(() => resolveTitleAndBuildSearchCtx({
       type, imdbId, season, episode, animeId, animeResolved, tvdbIdFromRequest, tmdbIdFromRequest,
-    }));
+    })));
     logTitleLookup(Date.now() - lookupAt);
 
     const facts = titleFactsOf(titleInfo, searchCtx);
@@ -464,8 +471,14 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
       console.log(`⏱️  Title lookup: a late answer came for ${type} ${id}; its list is searched again when asked`);
     });
     // Save what Kaiju Search found with the title's facts (a hit runs the list's whole order again).
-    const cacheList = (found: Releases, allAnswered: boolean) => {
+    const cacheList = (found: Releases, { allAnswered, unasked }: Pick<KaijuAnswer, 'allAnswered' | 'unasked'>) => {
       if (lateFactsIn) return;
+      if (unasked) {
+        // A search never got its turn: the list lacks an indexer that is there, so the next opening asks again.
+        cache.del(cacheKey);
+        console.log(`⏭️  Skipping cache write for ${type} ${imdbId}: a search was not sent, as it waited in an indexer's line`);
+        return;
+      }
       const skipEmptyCache = found.length === 0 && !allAnswered;
       if (!skipEmptyCache) {
         cache.set<SavedSearch>(cacheKey, { found, facts }, keepS);
@@ -479,7 +492,8 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     // others' answers hold none: both ask the list's rule; a slower indexer's Sources come later (`late`).
     const titleRule = ruleFor(facts);
     const { play, rule } = titleRule;
-    const answer = await heard(() => kaijuSearch(searchCtx, rule));
+    const answer = await orOver(heard(() => kaijuSearch(searchCtx, rule, underWay.stop)));
+    if (answer.late) void answer.late.then(underWay.over, underWay.over); else underWay.over();
     const length = episodeLength && await within(episodeLength, Math.max(0, LOOKUP_LIMIT_MS - (Date.now() - lengthAskedAt)), undefined);
     if (length) { facts.tmdbLength = length; play.length = length; }
 
@@ -490,7 +504,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     // The name lookup: the list waits for its odd names' answers, the title's 2 s at most
     await rule.lookUp(answer.indexer);
     const { streams, regenerationCandidates, regenerationGroupId } = listFrom(answer.indexer, titleRule);
-    cacheList(answer.indexer, answer.allAnswered);
+    cacheList(answer.indexer, answer);
 
     // The backups were not needed: a hunt of this showing whose every sure Source failed asks them then, once.
     // Their answer is every indexer's, kept for the title's next list request and joined to the list's Regeneration group.
@@ -500,7 +514,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     if (askBackups) {
       let asking: Promise<Releases> | undefined;
       const backupsOnce = () => asking ??= askBackups().then(whole => {
-        cacheList(whole.indexer, whole.allAnswered);
+        cacheList(whole.indexer, whole);
         console.log(`🛟 Backup indexers' answer for ${type} ${imdbId}: ${whole.indexer.length} indexer Release(s), the list had ${answer.indexer.length}`);
         return whole.indexer;
       }).finally(() => { if (backupAsks.get(cacheKey) === backupsOnce) backupAsks.delete(cacheKey); });
@@ -514,7 +528,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
       // pendingLate, for a list served from the cache meanwhile), given to the running Walk and to the list's Regeneration
       // group (the list's entries keep their places).
       const pending: Promise<Releases | undefined> = answer.late.then(late => {
-        cacheList(late.indexer, late.allAnswered);
+        cacheList(late.indexer, late);
         console.log(`⏩ Late answer for ${type} ${imdbId}: ${late.indexer.length} indexer Release(s), the list had ${answer.indexer.length}`);
         return late.indexer;
       }).catch(err => {

@@ -12,6 +12,8 @@ import { config } from '../config/index.js';
 import { SEARCH_SWITCHES } from '../config/searchSwitches.js';
 import { indexerLimitWords } from '../indexerFetch.js';
 import type { RequestFor } from '../indexers/door.js';
+import { NoTurnError } from '../indexers/line.js';
+import { StillOut, type ListSearch } from '../indexers/listSearch.js';
 import { askSearchPage } from '../indexers/searchPage.js';
 import { parseNewznabXmlWithMeta, NewznabErrorReply } from './newznabClient.js';
 import { stripDiacritics, tagSeasonPack, normalizeTitle, extractTitleFromRelease, buildSeriesPackPaginationMaxPages, buildSeasonPackPaginationMaxPages, extractSeasonTokens } from './titleMatching.js';
@@ -54,17 +56,43 @@ export class UsenetSearcher {
   /** Requests whose reply was read, and why the first failed request failed. */
   private answered = 0;
   private firstFailure: string | undefined;
+  /** A request was sent and got no answer in its time, and one was never sent (no turn in time, or its list stopped). */
+  private silent = false;
+  private unsent = false;
+  /** Its searches still out. */
+  private readonly out = new StillOut();
 
-  /** `asker`: what its requests are for, as the door knows them. */
-  constructor(private indexer: UsenetIndexer, private asker: RequestFor = { what: 'page' }) {}
+  /** `list`: the list its requests are for; without one they are a settings page's. `half`: the searches still out of the
+   *  indexers it is asked beside. */
+  constructor(private indexer: UsenetIndexer, private list?: ListSearch, private half = new StillOut()) {}
 
-  /** A request of this search got no answer (Search memory's miss): true when it timed out, false when it failed. */
-  private missedAnswer(error: { code?: string }): boolean {
+  /** A request of this search got no answer (Search memory's miss): how, in words, when the indexer did not fail: it
+   *  timed out, or the request was never sent. It is not asked again in this search then (`timedOut`). */
+  private missedAnswer(error: { code?: string }): string | undefined {
     this.unanswered = true;
-    if (error?.code !== 'ECONNABORTED') return false;
+    const dropped = this.list?.droppedBy(error);
+    if (!dropped && error?.code !== 'ECONNABORTED') return undefined;
     this.timedOut = true;
-    return true;
+    if (dropped) {
+      this.unsent = true;
+      return 'was not asked: nobody waits for this list any more';
+    }
+    if (error instanceof NoTurnError) {
+      this.unsent = true;
+      if (this.list) this.list.unasked = true;
+      return `had no turn for it within ${this.getTimeoutSeconds()}s: not asked`;
+    }
+    this.silent = true;
+    return `timed out after ${this.getTimeoutSeconds()}s`;
   }
+
+  /** Whether none of its requests was sent: that says nothing of the indexer. */
+  neverAsked(): boolean {
+    return this.unsent && !this.silent && this.answered === 0 && this.firstFailure === undefined;
+  }
+
+  /** How long (ms) it only waited for its turn in the indexer's line: no part of the indexer's own time. */
+  get waitedMs(): number { return this.out.waitedMs; }
 
   /** Whether every request of this search was answered (none timed out or failed): only then did a way that found
    *  nothing miss, so Search memory forgets it. */
@@ -122,8 +150,16 @@ export class UsenetSearcher {
 
   /** A search's releases: its first page, whose failure is the search's, and the further ones while the indexer says
    *  there are more; one of those that fails ends the paging, with what came kept. */
-  private async askPages(params: Record<string, string | number>, further = this.indexer.pagination === true, maxExtraPages = this.indexer.maxPages ?? 3): Promise<NZBSearchResult[]> {
-    const ask = (page: number, offset?: number) => askSearchPage(this.indexer, offset === undefined ? params : { ...params, offset }, { for: this.asker, timeoutMs: this.getTimeoutMs(), page });
+  private askPages(params: Record<string, string | number>, further?: boolean, maxExtraPages?: number): Promise<NZBSearchResult[]> {
+    return this.half.during(half => this.out.during(own => {
+      const { list } = this;
+      const asker: RequestFor = list ? { what: 'list', list: list.number, inLine: waits => { half(waits); own(waits); } } : { what: 'page' };
+      return this.askEachPage(asker, params, further, maxExtraPages);
+    }));
+  }
+
+  private async askEachPage(asker: RequestFor, params: Record<string, string | number>, further = this.indexer.pagination === true, maxExtraPages = this.indexer.maxPages ?? 3): Promise<NZBSearchResult[]> {
+    const ask = (page: number, offset?: number) => askSearchPage(this.indexer, offset === undefined ? params : { ...params, offset }, { for: asker, stop: this.list?.stopFor(this.indexer.name), timeoutMs: this.getTimeoutMs(), page });
     const first = await ask(1);
     slog('✅ Response received, parsing...');
     const { results, total } = await this.parseReply(first);
@@ -137,9 +173,8 @@ export class UsenetSearcher {
         results.push(...pageData.results);
         slog(`   📄 Page ${page}: +${pageData.results.length} (total so far: ${results.length})`);
       } catch (pageError: any) {
-        if (this.missedAnswer(pageError)) {
-          slog(`⏱️  ${this.indexer.name} pagination page ${page} timed out after ${this.getTimeoutSeconds()}s`);
-        }
+        const missed = this.missedAnswer(pageError);
+        if (missed) slog(`⏱️  ${this.indexer.name} pagination page ${page} ${missed}`);
         slog(`   ⚠️  Pagination page ${page} failed: ${pageError.message}`);
         break;
       }
@@ -173,8 +208,9 @@ export class UsenetSearcher {
 
       return await this.askPages(params, paginationOverride?.enabled ?? (this.indexer.pagination === true), paginationOverride?.maxPages ?? (this.indexer.maxPages ?? 3));
     } catch (error: any) {
-      if (this.missedAnswer(error)) {
-        slog(`⏱️  ${this.indexer.name} timed out after ${this.getTimeoutSeconds()}s`);
+      const missed = this.missedAnswer(error);
+      if (missed) {
+        slog(`⏱️  ${this.indexer.name} ${missed}`);
       } else {
         this.noteFailure(error);
         console.error(`❌ Search error for ${this.indexer.name}:`);
@@ -240,8 +276,9 @@ export class UsenetSearcher {
 
       return await this.askPages(params);
     } catch (error: any) {
-      if (this.missedAnswer(error)) {
-        slog(`⏱️  ${this.indexer.name} timed out after ${this.getTimeoutSeconds()}s`);
+      const missed = this.missedAnswer(error);
+      if (missed) {
+        slog(`⏱️  ${this.indexer.name} ${missed}`);
       } else {
         this.noteFailure(error);
         console.error(`❌ Movie search error for ${this.indexer.name}:`);
@@ -481,8 +518,9 @@ export class UsenetSearcher {
       try {
         results = await this.askPages(params);
       } catch (error: any) {
-        if (this.missedAnswer(error)) {
-          slog(`⏱️  ${this.indexer.name} timed out after ${this.getTimeoutSeconds()}s`);
+        const missed = this.missedAnswer(error);
+        if (missed) {
+          slog(`⏱️  ${this.indexer.name} ${missed}`);
           // results stays []; outer flow continues to season-pack
         } else {
           throw error; // bubble non-timeout errors to the outer catch
@@ -535,8 +573,9 @@ export class UsenetSearcher {
 
       return results;
     } catch (error: any) {
-      if (this.missedAnswer(error)) {
-        slog(`⏱️  ${this.indexer.name} timed out after ${this.getTimeoutSeconds()}s`);
+      const missed = this.missedAnswer(error);
+      if (missed) {
+        slog(`⏱️  ${this.indexer.name} ${missed}`);
       } else {
         this.noteFailure(error);
         console.error(`❌ TV search error for ${this.indexer.name}:`);

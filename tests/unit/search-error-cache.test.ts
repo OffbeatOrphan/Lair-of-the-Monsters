@@ -14,6 +14,7 @@ import { requestContext } from '../../src/requestContext.ts';
 import { listRuleOf } from './list-rule-of.ts';
 import { captureLogs } from './capture-logs.ts';
 import { quiet } from './fake-indexers.ts';
+import { ownStateFile } from './own-state-file.ts';
 
 type Mode =
   | 'finds'
@@ -328,6 +329,7 @@ after(() => {
 });
 
 beforeEach(() => {
+  ownStateFile(); // no Cooldown of the test before
   process.env.SEARCH_TIMEOUT = '1';
   lateDone.clear();
   clearSearchCache();
