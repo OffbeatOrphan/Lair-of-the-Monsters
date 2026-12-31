@@ -343,13 +343,13 @@ try {
         const at = document.elementFromPoint(left + 4, y);
         return at && (e.contains(at) || at.contains(e)) ? [] : [`${Math.round(y)} of ${Math.round(top)} to ${Math.round(bottom)}: ${at?.outerHTML.slice(0, 80)}`];
       });
-    }), [], what);
+    }, undefined, { timeout: 5_000 }), [], what);
     for (const label of ['Burst', 'Requests per minute', 'Downloads before a press']) {
       const before = await field(label).inputValue();
       await field(label).fill('2.5');
       await save();
       await inSight(label, field(label));
-      for (const said of ['Type a whole number of', 'Not saved: see the number marked above.']) await inSight(`${label}: ${said}`, limitsForm().getByText(said));
+      for (const said of [/^Type a whole number/, 'Not saved: see the number marked above.']) await inSight(`${label}: ${said}`, limitsForm().getByText(said));
       await inSight(`${label}: the button`, limitsForm().getByRole('button', { name: 'Save rate limits' }));
       await field(label).fill(before);
     }
