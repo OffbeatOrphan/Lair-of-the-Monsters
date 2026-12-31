@@ -8,6 +8,7 @@ import http from 'node:http';
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { configData } from '../../src/config/index.ts';
 import { clearSearchCache, streamsFor } from '../../src/addon/index.ts';
+import { clearKeptSearches } from '../../src/indexers/searchCache.ts';
 import { kaijuSearch, type SearchContext } from '../../src/addon/searchOrchestrator.ts';
 import { requestContext } from '../../src/requestContext.ts';
 import { listRuleOf } from './list-rule-of.ts';
@@ -469,7 +470,8 @@ test('backup indexer failure combos are not cached and recover on the next ask',
     beta.setMode(recoverBackup);
     const second = await askStreams(type, id);
     await second.settle();
-    assert.ok(second.searches[0] > 0, `expected retry after ${primaryMode}/${backupMode}`);
+    // An indexer that answered with nothing is not asked again: its answer is kept, though the list is not.
+    assert.equal(second.searches[0] > 0, primaryMode !== 'nothing', `expected retry after ${primaryMode}/${backupMode}`);
     if (expectedIndexer === 'Beta') {
       assert.ok(second.searches[1] > 0, `expected backup retry after ${primaryMode}/${backupMode}`);
     }
@@ -505,9 +507,10 @@ test('one indexer errors while another finds a release: the list is shown and no
 
   alpha.setMode('finds');
   beta.setMode('finds');
+  const before = alpha.searches;
   const second = await askStreams(type, id);
-  assert.ok(second.searches[0] > 0, 'the next ask searches again');
-  await second.settle();
+  await second.settle(); // Beta's answer is kept, so the list goes out before Alpha is asked
+  assert.ok(alpha.searches > before, 'the next ask searches again');
   assert.deepEqual((await askStreams(type, id)).searches, [0, 0], 'the list with every answer is saved');
 });
 
@@ -527,8 +530,10 @@ test('a list that went out before a late HTTP 500 is saved until then, and not a
 
   alpha.setMode('finds');
   beta.setMode('finds');
+  const before = alpha.searches;
   const second = await askStreams(type, id);
-  assert.ok(second.searches[0] > 0, 'the next ask searches again');
+  await second.settle();
+  assert.ok(alpha.searches > before, 'the next ask searches again');
   assert.ok(second.streams.length > 0);
 });
 
@@ -538,6 +543,7 @@ test('a list made while an indexer rests is not saved, that indexer gets no requ
   beta.setMode('finds');
   await (await askStreams(type, id)).settle();
   for (let i = 0; i < 2; i++) {
+    clearKeptSearches(); // Beta's answer is kept apart from the list
     const resting = await askStreams(type, id);
     await resting.settle();
     assert.equal(resting.searches[0], 0, 'Alpha rests');
@@ -546,9 +552,9 @@ test('a list made while an indexer rests is not saved, that indexer gets no requ
   }
   restsOver();
   alpha.setMode('finds');
-  const back = await askStreams(type, id);
-  await back.settle();
-  assert.ok(back.searches[0] > 0);
+  const before = alpha.searches;
+  await (await askStreams(type, id)).settle();
+  assert.ok(alpha.searches > before);
   assert.ok(hasIndexer((await askStreams(type, id)).streams, 'Alpha'));
 });
 
@@ -569,6 +575,7 @@ test('kaijuSearch reports allAnswered accurately across main, late, and deferred
   assert.equal(answer.indexer.length, 0);
   assert.equal(answer.allAnswered, true);
 
+  clearKeptSearches(); // each part asks the same title anew
   alpha.setMode('http-500');
   beta.setMode('nothing');
   answer = await quiet(() => kaijuSearch(ctx1, listRuleOf(ctx1)));
@@ -589,6 +596,7 @@ test('kaijuSearch reports allAnswered accurately across main, late, and deferred
   assert.equal(late.allAnswered, true, 'late answer is complete once slow indexer succeeds');
   assert.ok(late.indexer.length > 0);
 
+  clearKeptSearches();
   alpha.setMode('held-500');
   beta.setMode('finds');
   answer = await quiet(() => kaijuSearch(ctx2, listRuleOf(ctx2)));
@@ -607,6 +615,7 @@ test('kaijuSearch reports allAnswered accurately across main, late, and deferred
   let deferred = await quiet(() => answer.askBackups!());
   assert.equal(deferred.allAnswered, true, 'deferred backup answer reports true when primary and backup answered');
 
+  clearKeptSearches();
   beta.setMode('http-500');
   deferred = await quiet(() => answer.askBackups!());
   assert.equal(deferred.allAnswered, false, 'deferred backup answer reports false when backup errored');
@@ -614,6 +623,7 @@ test('kaijuSearch reports allAnswered accurately across main, late, and deferred
 
   // Multi-primary deferred askBackups: one primary finds sure, another primary errors (firstAnswered === false),
   // backup answers cleanly -> deferred askBackups still reports allAnswered === false.
+  clearKeptSearches();
   configData.indexers = [alpha.entry(false), beta.entry(false), gamma.entry(true)];
   alpha.setMode('finds');
   beta.setMode('http-500');

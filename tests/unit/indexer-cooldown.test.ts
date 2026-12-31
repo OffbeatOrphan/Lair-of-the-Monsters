@@ -55,9 +55,9 @@ beforeEach(() => {
 });
 const pass = (ms: number) => mock.timers.tick(ms);
 
-/** One request of each kind; true when it was answered well. */
+/** One request of each kind, each search another, as the same one is asked once; true when it was answered well. */
 const ask = {
-  search: async () => { const s = new UsenetSearcher(configData.indexers[0]); await s.search('Quokkazilla'); return s.answeredAny(); },
+  search: async () => { const s = new UsenetSearcher(configData.indexers[0]); await s.search(`Quokkazilla ${++n}`); return s.answeredAny(); },
   grab: (link = `${base}/getnzb/${++n}`) => grabNzb(link, 'Quokkazilla', undefined, '', 'Rests').then(() => true, (e: any) => { assert.ok(!e.isBadSource, e.message); return false; }),
   caps: () => fetchIndexerCaps(`${base}/api`, KEY, true, { indexer: 'Rests' }).then(() => true, () => false),
   tryNow: () => runTestSearch(fetchThroughDoor, `${base}/api`, KEY, 'ua', true, 'Rests').then(r => r.ok),
@@ -318,6 +318,20 @@ test('a restart keeps a rest and its step, and the file holds no key and no word
   pass(5 * MINUTE);
   await quietly(ask.search);
   assert.equal(restMs(), 15 * MINUTE);
+});
+
+test('a rest begun by a clock that is set back since does not last until that clock\'s time', async () => {
+  pass(1000 * 24 * HOUR);
+  refuses = { search: { status: 429 } };
+  await quietly(ask.search);
+  mock.timers.reset();
+  mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-31T12:00:00Z') });
+  assert.equal(cooldown.standing('Rests').is, 'open');
+  assert.deepEqual(await askedIn(ask.search), ['search']);
+  assert.equal(restMs(), 5 * MINUTE);
+  refuses = {};
+  pass(5 * MINUTE);
+  assert.deepEqual(await askedIn(ask.search), ['search']);
 });
 
 test('no answer, a server\'s error or a link that is gone begins no rest', async () => {

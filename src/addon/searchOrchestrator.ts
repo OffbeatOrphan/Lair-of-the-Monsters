@@ -31,9 +31,10 @@ let lists = 0;
 
 /** One Newznab indexer's pass, kept as its last search (statsTracker), which Status and the Indexers page read: failed,
  *  with the reason, when none of its requests was answered and one got an error (`UsenetSearcher.failure`), such as a
- *  reset key's error reply; a pass that only timed out is not a failure. One whose indexer was not asked is no search. */
+ *  reset key's error reply; a pass that only timed out is not a failure. One that sent no request (every answer was kept,
+ *  or the indexer rests) leaves it as it was. */
 function trackPass(name: string, searcher: UsenetSearcher, responseTime: number, found: number): void {
-  if (searcher.notAsked()) return;
+  if (searcher.askedNothing() || searcher.notAsked()) return;
   const failure = searcher.failure();
   trackQuery(name, !failure, responseTime, found, failure);
 }
@@ -405,10 +406,14 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, list: RequestFor, ena
     const now = () => cameSoFar.flatMap(c => c.found);
     if (onAnswer(now(), [...stillOut], now)) wentOutWith = cameSoFar.length;
   };
-  const cameIn = (name: string, search: number, found: any[]) => {
-    if (found.length === 0) return;
-    cameSoFar.push({ name, search, found: found.map(r => ({ ...r, indexerName: name })) });
-    tell();
+  // Kept answers (the search cache) come before any request can: a season pack found for the last episode would send this
+  // one's list out without the episode's own releases. So an indexer's kept finds wait for its first answer to a request
+  // of this search, or its last; one with every answer kept is done at once.
+  const heldBack = new Set<string>();
+  const cameIn = (name: string, search: number, found: any[], answersNow: boolean) => {
+    if (found.length > 0) cameSoFar.push({ name, search, found: found.map(r => ({ ...r, indexerName: name })) });
+    if (!answersNow) { if (found.length > 0) heldBack.add(name); return; }
+    if (heldBack.delete(name) || found.length > 0) tell();
   };
 
   // Search across all enabled indexers, each with its own methods and resolved IDs
@@ -481,7 +486,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, list: RequestFor, ena
             }
           }
 
-          const allMethodResults = (await Promise.all(tasks.map((task, i) => task.then(found => { cameIn(indexer.name, i, found); return found; })))).flat();
+          const allMethodResults = (await Promise.all(tasks.map((task, i) => task.then(found => { cameIn(indexer.name, i, found, searcher.answersNow()); return found; })))).flat();
 
           if (searcher.timedOut) timedOutIndexers.add(indexer.name);
           const responseTime = Date.now() - startTime;

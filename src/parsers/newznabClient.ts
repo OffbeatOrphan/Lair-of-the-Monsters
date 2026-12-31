@@ -16,6 +16,7 @@ import { MAX_INDEXER_LANGUAGES, mergeLanguageLists, splitIndexerLanguages } from
 // Parsed response with pagination metadata
 export interface NewznabParsedResponse {
   results: NZBSearchResult[];
+  isList: boolean;   // a Newznab list, an empty one too; false for a web page and the like, which reads as no results
   total?: number;    // from <newznab:response total="...">
   offset?: number;   // from <newznab:response offset="...">
   apiLimits?: ApiLimits; // from <newznab:apilimits>, when the indexer reports its day's use
@@ -76,8 +77,9 @@ export async function parseNewznabXmlWithMeta(xmlData: string): Promise<NewznabP
     offset = parseInt(newznabResponse.$.offset, 10) || undefined;
   }
 
+  const isList = Array.isArray(parsed.rss?.channel);
   if (!parsed.rss?.channel?.[0]?.item) {
-    return { results: [], total, offset, apiLimits };
+    return { results: [], isList, total, offset, apiLimits };
   }
 
   const items = parsed.rss.channel[0].item;
@@ -127,7 +129,7 @@ export async function parseNewznabXmlWithMeta(xmlData: string): Promise<NewznabP
     };
   });
 
-  return { results, total, offset, apiLimits };
+  return { results, isList, total, offset, apiLimits };
 }
 
 /** One kind of search on a caps reply's <searching> line: its params; [] when it says available="no"; undefined when

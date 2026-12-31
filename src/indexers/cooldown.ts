@@ -70,14 +70,16 @@ function restOf(v: unknown): Rest | undefined {
   if (!isObject(v)) return undefined;
   const since = timeOf(v.since), until = timeOf(v.until), cause = v.cause as Cause;
   if (!since || !until || !['asked', 'protection', 'daily', 'busy'].includes(cause)) return undefined;
-  // A clock that was set back must not make a rest longer than it was.
-  return { since, until: Math.min(until, Date.now() + LONGEST_MS), cause };
+  return { since, until, cause };
 }
 
 function ownOf(v: unknown): OwnRest | undefined {
   const until = isObject(v) ? timeOf(v.until) : undefined;
   return until && typeof (v as { why?: unknown }).why === 'string' ? { until, why: (v as { why: string }).why } : undefined;
 }
+
+/** Whether a rest lasts yet. One that began later than now was begun by a clock since set back: it could last for years. */
+const lasts = (rest: Rest, now: number) => rest.since <= now && now < rest.until;
 
 /** Without the fields that hold nothing; undefined when none is left. */
 function tidy(entry: Entry): Entry | undefined {
@@ -182,7 +184,8 @@ function refused(indexer: string, kind: RequestKind, said: Extract<Said, { what:
   const entry = state.get(indexer) ?? {};
   const restKind: RestKind = kind === 'grab' ? 'grab' : 'search';
   const slot = said.kindOnly ? restKind : 'all';
-  const before = entry[slot];
+  const kept = entry[slot];
+  const before = kept && kept.since <= Date.now() ? kept : undefined; // else begun by a clock since set back
   // Sent before the rest began: the same refusal again, unless it names a longer time.
   const late = before !== undefined && sentAt <= before.since;
   if (late && said.cause !== 'asked') return;
@@ -227,14 +230,14 @@ export const cooldown = {
     if (!entry) return { go: true };
     const now = Date.now();
     if (entry.keyRefused) return no(indexer, KEY_REFUSED);
-    if (entry.all && now < entry.all.until) return no(indexer, restsWhy(whyOf(entry.all.cause, 'search'), entry.all.until));
+    if (entry.all && lasts(entry.all, now)) return no(indexer, restsWhy(whyOf(entry.all.cause, 'search'), entry.all.until));
     // The capabilities prove nothing, so they wait for whatever rests.
     for (const k of kind === 'caps' ? ['search', 'grab'] as const : [kind as RestKind]) {
       const own = hasTurn ? undefined : entry.own?.[k];
       if (own && now < own.until) return no(indexer, restsWhy(own.why, own.until));
       const rest = entry[k];
       if (!rest) continue;
-      if (now < rest.until) return no(indexer, restsWhy(whyOf(rest.cause, k), rest.until));
+      if (lasts(rest, now)) return no(indexer, restsWhy(whyOf(rest.cause, k), rest.until));
       if (rest.cause !== 'daily') continue;
       const one = tried.get(triedKey(indexer, k));
       if (kind === 'caps' || (one && one !== request)) return no(indexer, 'its daily limit was reached, and one request at a time shows whether it is open again');
@@ -311,11 +314,11 @@ export const cooldown = {
     const last = entry.lastReset ? { lastReset: entry.lastReset } : {};
     if (entry.keyRefused) return { is: 'key refused', ...(entry.keyWords ? { words: entry.keyWords } : {}), ...last };
     const now = Date.now();
-    if (entry.all && now < entry.all.until) return { is: 'resting', why: whyOf(entry.all.cause, 'search'), until: entry.all.until, ...last };
+    if (entry.all && lasts(entry.all, now)) return { is: 'resting', why: whyOf(entry.all.cause, 'search'), until: entry.all.until, ...last };
     const rests = (['search', 'grab'] as const).flatMap((only): { only: RestKind; why: string; until?: number; own?: true }[] => {
       const rest = entry[only], own = entry.own?.[only];
       return [
-        ...(rest && (now < rest.until || rest.cause === 'daily') ? [{ only, why: whyOf(rest.cause, only), ...(now < rest.until ? { until: rest.until } : {}) }] : []),
+        ...(rest && (lasts(rest, now) || rest.cause === 'daily') ? [{ only, why: whyOf(rest.cause, only), ...(lasts(rest, now) ? { until: rest.until } : {}) }] : []),
         ...(own && now < own.until ? [{ only, why: own.why, until: own.until, own: true as const }] : []),
       ];
     });
