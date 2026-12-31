@@ -92,7 +92,7 @@ test('a test search counts as a search and always goes, and the capabilities are
 });
 
 test('many at once never pass the limit, and those that wait in line when it is reached leave it unsent', async () => {
-  for (const more of [{}, { maxConcurrent: 1 }, { maxConcurrent: 1, searchesOnly: true }]) for (const kind of ['search', 'grab'] as const) {
+  for (const more of [{}, { maxConcurrent: 1 }]) for (const kind of ['search', 'grab'] as const) {
     name = `Day ${++n}`; sent = [];
     limit({ searchesPerDay: 3, grabsPerDay: 3, ...more });
     const said = await Promise.all(Array.from({ length: 8 }, () => ask(kind)));

@@ -17,7 +17,7 @@ import { CHECK_TTL_MS, checkIndexer, checkLookups, heldBackState, noteIndexerCha
 import { idWaysOf, type SearchWay } from '../addon/kaijuSearch.js';
 import { shownAddress } from '../config/savedSecrets.js';
 import { cooldown, type RestKind, type Standing } from './cooldown.js';
-import { RATE_LIMITS, RATE_LIMIT_NAMES, SEARCHES_ONLY_NAME, checkRateLimits, rateLimitsOf } from './rateLimits.js';
+import { RATE_LIMITS, RATE_LIMIT_NAMES, checkRateLimits, rateLimitsOf } from './rateLimits.js';
 import { entriesOf, putBackEntries, type IndexerEntries } from './state.js';
 import { forgetUsage, usageOf } from './usage.js';
 import type { ApiLimits } from '../parsers/newznabClient.js';
@@ -161,8 +161,6 @@ export function markBackup(name: string, on: boolean): Reply {
 export function saveRateLimits(name: string, given: unknown): Reply {
   if (!find(name)) return notFound(name);
   if (!given || typeof given !== 'object' || Array.isArray(given)) return { ok: false, status: 400, message: 'Send the rate limits to save.' };
-  const { searchesOnly } = given as Record<string, unknown>;
-  if (searchesOnly != null && typeof searchesOnly !== 'boolean') return { ok: false, status: 400, message: `${SEARCHES_ONLY_NAME}: Say on or off.` };
   const { limits, wrong } = checkRateLimits(given as Record<string, unknown>);
   const first = RATE_LIMITS.find((k) => wrong[k]);
   if (first) return { ok: false, status: 400, message: `${RATE_LIMIT_NAMES[first]}: ${wrong[first]}` };
