@@ -56,17 +56,6 @@ impl Listed {
         }
     }
 
-    /// Where each part begins: the number of its first piece.
-    #[must_use]
-    pub fn firsts(&self) -> Vec<usize> {
-        let before = |from: &mut usize, count: &usize| {
-            let first = *from;
-            *from += count;
-            Some(first)
-        };
-        self.parts.iter().scan(0, before).collect()
-    }
-
     /// Two lists of the same pieces have the same print.
     fn print(&self) -> u64 {
         let mut hasher = DefaultHasher::new();

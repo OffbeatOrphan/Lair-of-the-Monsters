@@ -28,8 +28,6 @@ export const STEP_NAMES = [
   'stream_reconnect', 'stream_wait', 'stream_end',
   // The Distributor's gate: when it opened for a copy, or ended. Before 0.9.6 it was two lines, `gate_send` and `gate_open`.
   'gate',
-  // Its look into a video in several parts: `opened` and `worked_out`, how many parts were read and how many were not.
-  'archive',
   // Its check of every piece of a copy, done or stopped: what it found (distributor/CONTRACT.md, `/v1/check`).
   'forewatch',
   // A hole its check ahead found in a copy that plays (`ms` 0): `result` is `hole` or `big_hole`.

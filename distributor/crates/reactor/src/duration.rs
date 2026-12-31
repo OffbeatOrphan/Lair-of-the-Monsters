@@ -43,27 +43,6 @@ fn element(b: &[u8], at: usize) -> Option<(u64, u64, usize)> {
     Some((id, size, at + a + c))
 }
 
-/// Where a Matroska file ends, by its own start. None: it is none, or does not say.
-pub(crate) fn matroska_end(b: &[u8]) -> Option<u64> {
-    const EBML: u64 = 0x1a45_dfa3;
-    let (id, size, start) = element(b, 0)?;
-    let at = start.checked_add(usize::try_from(size).ok()?)?;
-    let (next, size, start) = element(b, at)?;
-    (id == EBML && next == SEGMENT && size != u64::MAX)
-        .then(|| size.checked_add(start as u64))
-        .flatten()
-}
-
-/// How long the box of an MP4 is that `b` begins with. None: it is none, or goes on to the file's end.
-pub(crate) fn box_end(b: &[u8]) -> Option<u64> {
-    let named = b.get(4..8)?.iter().all(|c| matches!(c, b' '..=b'~'));
-    let (size, head) = match number(b.get(..4)?) {
-        1 => (number(b.get(8..16)?), 16),
-        size => (size, 8),
-    };
-    (named && size >= head).then_some(size)
-}
-
 #[allow(
     clippy::cast_precision_loss,
     reason = "a scale and a film's length are far under 2^52"

@@ -212,8 +212,7 @@ async fn as_many_pieces_are_asked_for_as_the_gates_number_says() {
     assert_eq!(looked_for(&world).len(), GATE);
 }
 
-/// Posts a multi-part `.mkv.001..` set of `parts` parts (unlike sizes so every part is opened in parallel during
-/// `located`) totaling `pieces` pieces.
+/// Posts a multi-part `.mkv.001..` set of `parts` parts totaling `pieces` pieces.
 fn posted_parts(world: &World, parts: usize, pieces: usize, lane: &str) -> Value {
     let mut film = video(pieces * PIECE);
     film[..4].copy_from_slice(&[0x1a, 0x45, 0xdf, 0xa3]); // Matroska's first bytes
@@ -222,12 +221,7 @@ fn posted_parts(world: &World, parts: usize, pieces: usize, lane: &str) -> Value
     let mut nzb = "<nzb>".to_owned();
     let mut offset = 0;
     for part in 0..parts {
-        // First two parts differ in size so `worked_out::are_alike` is false and every part is opened via BODY.
-        let count = match part {
-            0 => each + extra + 1,
-            1 => each - 1,
-            _ => each,
-        };
+        let count = each + usize::from(part < extra);
         let bytes = &film[offset * PIECE..(offset + count) * PIECE];
         offset += count;
         let posted = world.provider.post(&format!("p{part}-"), bytes, PIECE);

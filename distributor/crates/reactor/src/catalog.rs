@@ -20,9 +20,6 @@ use crate::state::{AppState, Dirs, ensure_private_dir};
 use crate::types::{ApiError, CatalogFile, Prepared};
 
 const MARK: &[u8; 4] = b"KJF1";
-/// A film with parts whose places are not read yet: they stand after the head, with their length before them. The mark is
-/// another so that a program that knows nothing of them drops the file, and never streams it unchecked.
-const MARK_WORKED_OUT: &[u8; 4] = b"KJF2";
 const END: &str = "film";
 /// Mark, checksum of all after it, length of the head.
 const FIXED: usize = 12;
@@ -137,7 +134,7 @@ fn read_head(path: &std::path::Path) -> io::Result<Prepared> {
     let mut fixed = [0; FIXED];
     file.read_exact(&mut fixed)?;
     let len = u32::from_le_bytes([fixed[8], fixed[9], fixed[10], fixed[11]]) as usize;
-    if ![MARK, MARK_WORKED_OUT].iter().any(|m| fixed[..4] == m[..]) || len > MAX_HEAD {
+    if &fixed[..4] != MARK || len > MAX_HEAD {
         return Err(broken());
     }
     let mut head = vec![0; len];
@@ -153,25 +150,11 @@ fn read_whole(path: &std::path::Path) -> io::Result<CatalogFile> {
     if all[4..8] != sum {
         return Err(broken());
     }
-    let mut rest = all.get(FIXED + head..).ok_or_else(broken)?;
-    let mut worked_out = None;
-    if all[..4] == MARK_WORKED_OUT[..] {
-        let (len, after) = rest.split_first_chunk().ok_or_else(broken)?;
-        let len = u32::from_le_bytes(*len) as usize;
-        let (parts, after) = after.split_at_checked(len).ok_or_else(broken)?;
-        worked_out = Some(serde_json::from_slice(parts)?);
-        rest = after;
-    }
+    let meta = blob::decode_meta(all.get(FIXED + head..).ok_or_else(broken)?);
     Ok(CatalogFile {
         prepared,
-        meta: blob::decode_meta(rest).map_err(|_| broken())?,
-        worked_out,
+        meta: meta.map_err(|_| broken())?,
     })
-}
-
-fn length(of: &[u8]) -> io::Result<[u8; 4]> {
-    let len = u32::try_from(of.len()).map_err(|_| broken())?;
-    Ok(len.to_le_bytes())
 }
 
 impl Catalog {
@@ -264,29 +247,13 @@ impl Catalog {
         written.map(drop)
     }
 
-    /// Forgets a prepared file that is wrong: its Source is prepared again.
-    pub fn forget(&self, id: &str) {
-        let mut known = self.known();
-        let there = known.keys.contains_key(id);
-        known.forget(id);
-        if there {
-            let _ = fs::remove_file(self.path(id));
-        }
-        drop(known);
-    }
-
     fn write(&self, id: &str, file: &CatalogFile) -> io::Result<u64> {
         let head = serde_json::to_vec(&file.prepared)?;
         let meta = blob::encode_meta(&file.meta).map_err(|_| broken())?;
-        let mut body = [&length(&head)?[..], &head].concat();
-        let mut mark = MARK;
-        if let Some(parts) = &file.worked_out {
-            let parts = serde_json::to_vec(parts)?;
-            mark = MARK_WORKED_OUT;
-            body.extend(length(&parts)?);
-            body.extend(parts);
-        }
-        body.extend(meta);
+        let len = u32::try_from(head.len())
+            .map_err(|_| broken())?
+            .to_le_bytes();
+        let body = [&len[..], &head, &meta].concat();
         let total = (MARK.len() + 4 + body.len()) as u64;
         ensure_private_dir(&self.dir)?;
         let tmp = self
@@ -299,7 +266,7 @@ impl Catalog {
                 .create_new(true)
                 .mode(0o600)
                 .open(&tmp)?;
-            out.write_all(mark)?;
+            out.write_all(MARK)?;
             out.write_all(&crc32fast::hash(&body).to_le_bytes())?;
             out.write_all(&body)?;
             out.sync_all()?;

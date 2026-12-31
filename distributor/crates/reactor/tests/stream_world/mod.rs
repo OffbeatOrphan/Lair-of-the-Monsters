@@ -635,7 +635,6 @@ pub fn catalog_file(id: &str, name: &str, meta: FileMeta) -> CatalogFile {
             timings: Timings::default(),
         },
         meta,
-        worked_out: None,
     }
 }
 

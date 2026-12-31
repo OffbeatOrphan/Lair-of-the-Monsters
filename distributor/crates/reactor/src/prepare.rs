@@ -39,7 +39,6 @@ use crate::types::{
     PrepareRequest, Prepared, Release, Timings, read_json, without_secrets,
 };
 use crate::who_waits::{Pressed, WhoWaits};
-use crate::worked_out::{self, Sizes, Unopened, WorkedOut};
 
 /// The longest a prepare may take while someone waits for it, and otherwise.
 const MOST_WAITED: Duration = Duration::from_secs(30);
@@ -74,8 +73,6 @@ pub struct Prepares {
     gates: gate::Running,
     /// From the start of a Prepare until [`PAUSE`] after the last one. Only changed while `jobs` is held.
     busy: watch::Sender<bool>,
-    /// The keys of the posts whose parts did not lie where that was worked out: every part of them is read.
-    unlike: Mutex<HashSet<String>>,
 }
 
 /// The making of one file, which every job that asks for the same key waits for. It ends with the last of them.
@@ -182,15 +179,6 @@ impl Prepares {
 
     fn jobs(&self) -> MutexGuard<'_, Jobs> {
         self.jobs.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn unlike(&self) -> MutexGuard<'_, HashSet<String>> {
-        self.unlike.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    /// Every part of the post `key` is read from now on.
-    pub(crate) fn read_whole(&self, key: &str) {
-        self.unlike().insert(key.to_owned());
     }
 }
 
@@ -795,18 +783,6 @@ struct Volume<'a> {
     file: &'a NzbFile,
     layout: OnceCell<Layout>,
     held: Mutex<VecDeque<(usize, Body)>>,
-    /// Where it lies, worked out from the others of its set and not read.
-    worked_out: Mutex<Option<Arc<Place>>>,
-    /// It was opened after that, and says otherwise.
-    mislaid: AtomicBool,
-}
-
-/// What was worked out of one part.
-struct Place {
-    /// Of all of them, without a part.
-    of: Arc<WorkedOut>,
-    part: Unopened,
-    layout: Layout,
 }
 
 impl<'a> Volume<'a> {
@@ -817,79 +793,18 @@ impl<'a> Volume<'a> {
             file,
             layout: OnceCell::new(),
             held: Mutex::default(),
-            worked_out: Mutex::default(),
-            mislaid: AtomicBool::new(false),
         }
     }
 
-    /// One whose place was worked out has to agree with that: nothing is read from it else.
     async fn open(&self) -> Result<&Layout, ApiError> {
         self.layout
             .get_or_try_init(|| async {
                 let first = self.file.segments.first();
                 let id = &first.ok_or_else(|| self.hole(0))?.id;
                 let body = self.fetch(0, id).await?;
-                let laid = layout(self.file, &body);
-                if let Some(place) = self.place()
-                    && !(laid.segments.sizes_trusted
-                        && self.agrees(&place.of, &place.part, &body).await?)
-                {
-                    self.mislaid.store(true, Relaxed);
-                    return Err(ApiError::new(
-                        StatusCode::SERVICE_UNAVAILABLE,
-                        "provider_unavailable",
-                        "a part of it is not where the others put it",
-                    ));
-                }
-                Ok(laid)
+                Ok(layout(self.file, &body))
             })
             .await
-    }
-
-    async fn agrees(
-        &self,
-        of: &WorkedOut,
-        part: &Unopened,
-        first: &Body,
-    ) -> Result<bool, ApiError> {
-        let from = self.file.segments.len() - part.ends.len();
-        let mut ends = Vec::with_capacity(part.ends.len());
-        for (i, id) in part.ends.iter().enumerate() {
-            ends.push(self.fetch(from + i, id).await?);
-        }
-        Ok(of.agrees(part, first, &ends))
-    }
-
-    fn place(&self) -> Option<Arc<Place>> {
-        self.worked_out
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
-    }
-
-    fn set_place(&self, place: Option<Place>) {
-        *self
-            .worked_out
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) = place.map(Arc::new);
-        self.mislaid.store(false, Relaxed);
-    }
-
-    /// Where its articles lie: read, or worked out. None: neither yet.
-    fn laid<T>(&self, of: impl FnOnce(&Layout) -> T) -> Option<T> {
-        match self.layout.get() {
-            Some(read) => Some(of(read)),
-            None => self.place().map(|place| of(&place.layout)),
-        }
-    }
-
-    /// Its sizes, once opened. None too when its articles are not all as long as the first.
-    fn sizes(&self) -> Option<Sizes> {
-        let of = self.layout.get().filter(|of| of.segments.sizes_trusted)?;
-        Some(Sizes {
-            size: of.size,
-            article: of.segments.items.first()?.size.into(),
-        })
     }
 
     /// Forgets the articles it keeps.
@@ -969,27 +884,26 @@ impl<'a> Volume<'a> {
 
     /// The part of a stitched file that lies in this one.
     fn part(&self, data: &Range<u64>, split_after: bool) -> Option<FilePart> {
-        self.laid(|of| {
-            let first = of
-                .starts
-                .partition_point(|s| *s <= data.start)
-                .checked_sub(1)?;
-            let end = of.starts.partition_point(|s| *s < data.end);
-            Some(FilePart {
-                segments: Segments {
-                    items: of.segments.items.get(first..end)?.to_vec(),
-                    sizes_trusted: of.segments.sizes_trusted,
-                    ..Segments::default()
-                },
-                offset: of.starts[first],
-                data: ByteRange {
-                    start: data.start,
-                    end: data.end,
-                },
-                split_after,
-                proof: None,
-            })
-        })?
+        let of = self.layout.get()?;
+        let first = of
+            .starts
+            .partition_point(|s| *s <= data.start)
+            .checked_sub(1)?;
+        let end = of.starts.partition_point(|s| *s < data.end);
+        Some(FilePart {
+            segments: Segments {
+                items: of.segments.items.get(first..end)?.to_vec(),
+                sizes_trusted: of.segments.sizes_trusted,
+                ..Segments::default()
+            },
+            offset: of.starts[first],
+            data: ByteRange {
+                start: data.start,
+                end: data.end,
+            },
+            split_after,
+            proof: None,
+        })
     }
 }
 
@@ -1091,25 +1005,6 @@ impl Found {
             crypt: self.crypt.clone(),
         }))
     }
-
-    /// The parts of the film whose places were worked out and not read. A player gets nothing of them before each has
-    /// said the same.
-    fn worked_out(&self, volumes: &[Volume<'_>]) -> Option<WorkedOut> {
-        let mut out: Option<WorkedOut> = None;
-        for (part, (volume, ..)) in self.parts.iter().enumerate() {
-            let volume = &volumes[*volume];
-            if volume.layout.get().is_some() {
-                continue;
-            }
-            let place = volume.place()?;
-            let all = out.get_or_insert_with(|| WorkedOut::clone(&place.of));
-            all.parts.push(Unopened {
-                part,
-                ..place.part.clone()
-            });
-        }
-        out
-    }
 }
 
 /// What a job looks for, and with what.
@@ -1118,13 +1013,8 @@ struct Search<'a> {
     keys: &'a Keys,
     release: &'a str,
     episode: Option<&'a Episode>,
-    gate: &'a Gate<'a>,
-    /// The pieces the gate asks for. None as long as it is not known which copy it checks.
-    by_gate: &'a HashSet<&'a str>,
     at_once: usize,
     random: bool,
-    /// Whether a set in its normal order is opened in a few places only.
-    few: bool,
     /// Set once a video in one of the archives names another episode.
     other: &'a AtomicBool,
 }
@@ -1159,7 +1049,7 @@ fn numbered(file: &NzbFile) -> bool {
 fn across(volumes: &[Volume<'_>], data: &Range<u64>) -> Vec<(usize, Range<u64>, bool)> {
     let (mut out, mut at) = (Vec::new(), 0_u64);
     for (i, volume) in volumes.iter().enumerate() {
-        let size = volume.laid(|l| l.size).unwrap_or(0);
+        let size = volume.layout.get().map_or(0, |l| l.size);
         let end = at.saturating_add(size);
         let (a, b) = (data.start.max(at), data.end.min(end));
         if a < b {
@@ -1170,50 +1060,13 @@ fn across(volumes: &[Volume<'_>], data: &Range<u64>) -> Vec<(usize, Range<u64>, 
     out
 }
 
-/// Where the file that was cut into the volumes ends, as its own start says: a 7z's, a Matroska's or an MP4's. None: it does
-/// not say.
-async fn own_end(
-    volumes: &[Volume<'_>],
-    all: u64,
-    format: Option<Format>,
-) -> Result<Option<u64>, ApiError> {
-    /// More than a film has before its end.
-    const MOST_BOXES: usize = 16;
-    let laid = Found {
-        parts: across(volumes, &(0..all)),
-        ..whole("", all, ArchiveKind::Pieces)
-    };
-    let head = laid.read(volumes, 0, 4096).await?;
-    if format == Some(Format::SevenZip) {
-        let number = |at: usize| Some(u64::from_le_bytes(head.get(at..at + 8)?.try_into().ok()?));
-        let end = number(12).zip(number(20));
-        return Ok(end.and_then(|(from, len)| from.checked_add(len)?.checked_add(32)));
-    }
-    if head.get(4..8) != Some(b"ftyp") {
-        return Ok(duration::matroska_end(&head));
-    }
-    let mut at = 0;
-    for _ in 0..MOST_BOXES {
-        let head = laid.read(volumes, at, 16).await?;
-        match duration::box_end(&head).and_then(|len| at.checked_add(len)) {
-            Some(end) if end < all => at = end,
-            end => return Ok(end),
-        }
-    }
-    Ok(None)
-}
-
 /// How long the volumes are together.
 fn total(volumes: &[Volume<'_>]) -> Result<u64, ApiError> {
     volumes
         .iter()
-        .filter_map(|v| v.laid(|l| l.size))
+        .filter_map(|v| v.layout.get().map(|l| l.size))
         .try_fold(0_u64, u64::checked_add)
         .ok_or_else(|| unsupported("its archive's sizes do not add up"))
-}
-
-fn is_mislaid(volumes: &[Volume<'_>]) -> bool {
-    volumes.iter().any(|v| v.mislaid.load(Relaxed))
 }
 
 /// The set breaks off at or before the volume `scan`: one the NZB does not list. By name when the names tell.
@@ -1235,116 +1088,13 @@ fn volume_gone(volumes: &[Volume<'_>], scan: &Scanned, place: usize) -> ApiError
     })
 }
 
-/// The first article of each of these volumes.
-fn firsts(places: &[usize]) -> Vec<(usize, usize)> {
-    places.iter().map(|&i| (i, 0)).collect()
-}
-
-/// The last article of each of these volumes that has more than one.
-fn lasts(volumes: &[Volume<'_>], places: &[usize]) -> Vec<(usize, usize)> {
-    let last = |i: usize| volumes[i].file.segments.len().saturating_sub(1);
-    let all = places.iter().map(|&i| (i, last(i)));
-    all.filter(|&(_, at)| at > 0).collect()
-}
-
-/// The volumes that are not among `few`.
-fn others(volumes: &[Volume<'_>], few: &[usize]) -> Vec<usize> {
-    (0..volumes.len()).filter(|i| !few.contains(i)).collect()
-}
-
 impl Search<'_> {
-    /// The volumes to open first, when the NZB lists a set in its normal order. None: all of them.
-    fn few_of(&self, volumes: &[Volume<'_>], format: Option<Format>) -> Option<Vec<usize>> {
-        let files: Vec<_> = volumes.iter().map(|v| v.file).collect();
-        (self.few && !self.random && worked_out::are_alike(&files))
-            .then(|| worked_out::few(volumes.len(), format))
-    }
-
-    /// Asks for articles of the volumes that are not opened, each a volume and its article there: the first ones, and
-    /// those that hold a RAR4 volume's end. So one that is gone is found before the film plays. Left out are those the
-    /// gate asks for itself, once it is known which copy it checks, and those known to be there: most often all the first
-    /// ones, but not in a set of more volumes than it asks for pieces.
-    async fn are_there(
-        &self,
-        volumes: &[Volume<'_>],
-        articles: Vec<(usize, usize)>,
-    ) -> Result<(), ApiError> {
-        let mut ids = Vec::with_capacity(articles.len());
-        for (i, at) in articles {
-            let volume = &volumes[i];
-            let article = volume.file.segments.get(at);
-            let id = article.ok_or_else(|| volume.hole(at))?.id.as_str();
-            if !self.by_gate.contains(id) {
-                ids.push(id);
-            }
-        }
-        self.gate.check_also(&ids).await
-    }
-
-    /// Notes what was worked out for the volumes that are not opened.
-    fn place(volumes: &[Volume<'_>], mut all: WorkedOut) {
-        let parts = std::mem::take(&mut all.parts);
-        let of = Arc::new(all);
-        for part in parts {
-            let volume = &volumes[part.part];
-            volume.set_place(Some(Place {
-                layout: laid_out(volume.file, of.size, of.article, true),
-                of: Arc::clone(&of),
-                part,
-            }));
-        }
-    }
-
-    /// Opens the volumes of a file that was cut as it is: a few of them, and none else when the file's own `end` is then
-    /// where they put it.
-    async fn open_pieces(
-        &self,
-        volumes: &[Volume<'_>],
-        format: Option<Format>,
-    ) -> Result<(), ApiError> {
-        let Some(few) = self.few_of(volumes, format) else {
-            return self.open_all(volumes).await;
-        };
-        let rest = others(volumes, &few);
-        tokio::try_join!(
-            self.open_these(volumes, &few),
-            self.are_there(volumes, firsts(&rest))
-        )?;
-        let files: Vec<_> = volumes.iter().map(|v| v.file).collect();
-        let known: Option<Vec<_>> = few
-            .iter()
-            .map(|&i| Some((i, volumes[i].sizes()?)))
-            .collect();
-        let worked_out = known
-            .and_then(|known| worked_out::sizes(&known))
-            .and_then(|of| worked_out::in_pieces(&files, &few, of));
-        if let Some(all) = worked_out {
-            Self::place(volumes, all);
-            let all = total(volumes)?;
-            // Not read, or mislaid on the way there: no reason to refuse it yet.
-            if own_end(volumes, all, format).await.ok().flatten() == Some(all) {
-                return Ok(());
-            }
-            for volume in volumes {
-                volume.set_place(None);
-            }
-        }
-        self.open_all(volumes).await
-    }
-
     async fn open_all(&self, volumes: &[Volume<'_>]) -> Result<(), ApiError> {
-        self.open_these(volumes, &others(volumes, &[])).await
-    }
-
-    async fn open_these(&self, volumes: &[Volume<'_>], places: &[usize]) -> Result<(), ApiError> {
         // A loop, not `map`: a closure's borrow is not general enough for a handler's future.
-        let mut opened = Vec::with_capacity(places.len());
-        for &i in places {
-            let volume = &volumes[i];
-            // The first holds the start, the last a 7z's header; files with random names are looked at next. Of a few,
-            // all: the start may run through them.
-            let few = places.len() < volumes.len();
-            let keep = self.random || few || i == 0 || i + 1 == volumes.len();
+        let mut opened = Vec::with_capacity(volumes.len());
+        for (i, volume) in volumes.iter().enumerate() {
+            // The first holds the start, the last a 7z's header; files with random names are looked at next.
+            let keep = self.random || i == 0 || i + 1 == volumes.len();
             opened.push(async move {
                 volume.open().await?;
                 if !keep {
@@ -1509,27 +1259,8 @@ impl Search<'_> {
         })
     }
 
-    /// Where the video is. When a volume is not where that was worked out, every one of them is read.
+    /// Where the video is.
     async fn locate(&self, volumes: &[Volume<'_>]) -> Result<Found, ApiError> {
-        let found = self.look(volumes).await;
-        if is_mislaid(volumes) {
-            return self.look_at_all(volumes).await;
-        }
-        found
-    }
-
-    async fn look_at_all(&self, volumes: &[Volume<'_>]) -> Result<Found, ApiError> {
-        for volume in volumes {
-            volume.set_place(None);
-        }
-        let of_all = Self {
-            few: false,
-            ..*self
-        };
-        of_all.look(volumes).await
-    }
-
-    async fn look(&self, volumes: &[Volume<'_>]) -> Result<Found, ApiError> {
         let (mut first, mut format) = (0, None);
         // A par2 can have the first number of a scrambled set.
         let random = self.random
@@ -1554,7 +1285,7 @@ impl Search<'_> {
             format = detect(&volumes[0].read(0, 8).await?);
         }
         match format {
-            Some(of @ (Format::Rar4 | Format::Rar5)) => return this.rar(volumes, of).await,
+            Some(Format::Rar4 | Format::Rar5) => return this.rar(volumes).await,
             Some(Format::SevenZip) if random => {
                 return self.seven(&volumes[first..=first]).await.map(|mut found| {
                     found.parts.iter_mut().for_each(|p| p.0 += first);
@@ -1576,7 +1307,7 @@ impl Search<'_> {
             let set = part
                 .ok_or_else(|| unsupported("its archive is of a kind that is not read"))?
                 .set;
-            self.open_pieces(volumes, None).await?;
+            self.open_all(volumes).await?;
             let all = total(volumes)?;
             let mut found = whole(
                 name.get(..set.len()).unwrap_or(name),
@@ -1667,21 +1398,15 @@ impl Search<'_> {
         }))
     }
 
-    /// Walks the headers of these volumes, all at once. `keep`: their articles are read again.
-    async fn scan_these(
-        &self,
-        volumes: &[Volume<'_>],
-        places: &[usize],
-        keep: bool,
-    ) -> Result<Vec<Scanned>, ApiError> {
-        let mut scans = Vec::with_capacity(places.len());
-        for &i in places {
+    async fn rar(&self, volumes: &[Volume<'_>]) -> Result<Found, ApiError> {
+        let mut scans = Vec::with_capacity(volumes.len());
+        for (i, volume) in volumes.iter().enumerate() {
             scans.push(async move {
-                let scan = self.scan(i, &volumes[i]).await?;
+                let scan = self.scan(i, volume).await?;
                 // A volume that only goes on with a file is not read again: in a big set these are hundreds of MB.
                 let goes_on = |s: &Scanned| s.entries.iter().all(|e| e.split_before);
-                if !keep && scan.as_ref().is_some_and(goes_on) {
-                    volumes[i].let_go();
+                if scan.as_ref().is_some_and(goes_on) {
+                    volume.let_go();
                 }
                 Ok(scan)
             });
@@ -1691,102 +1416,6 @@ impl Search<'_> {
             .try_collect()
             .await?;
         let mut scans: Vec<Scanned> = scans.into_iter().flatten().collect();
-        scans.sort_by_key(|s| s.at);
-        Ok(scans)
-    }
-
-    /// What the volumes that are not in `few` would say, worked out from those that are. None: they have to be read.
-    async fn work_out(
-        &self,
-        volumes: &[Volume<'_>],
-        few: &[Scanned],
-        format: Format,
-    ) -> Result<Option<Vec<Scanned>>, ApiError> {
-        let files: Vec<_> = volumes.iter().map(|v| v.file).collect();
-        let opened = few.iter().filter(|s| !s.opened).map(|s| {
-            Some(worked_out::Volume {
-                at: s.at,
-                number: s.number,
-                entries: &s.entries,
-                sizes: volumes[s.at].sizes()?,
-            })
-        });
-        let opened: Option<Vec<_>> = opened.collect();
-        let opened = opened.filter(|all| all.len() == few.len());
-        let Some(all) = opened.and_then(|all| worked_out::in_rar(&files, &all, format)) else {
-            return Ok(None);
-        };
-        // What a player's stream will ask of the others, those in the middle that were opened have to say already.
-        for scan in &few[1..few.len() - 1] {
-            let volume = &volumes[scan.at];
-            let data = scan.entries[0].data.clone();
-            let Some(part) = all.like(volume.file, scan.at, scan.number, data) else {
-                return Ok(None);
-            };
-            let first = volume.fetch(0, &part.first).await?;
-            if !volume.agrees(&all, &part, &first).await? {
-                return Ok(None);
-            }
-        }
-        let like = &few[1].entries[0];
-        let scans = all.parts.iter().map(|part| Scanned {
-            at: part.part,
-            number: part.number,
-            format: Some(format),
-            entries: vec![rar::Entry {
-                data: part.data.clone(),
-                ..like.clone()
-            }],
-            opened: false,
-        });
-        let scans = scans.collect();
-        // The last article was asked for with the first. Seldom the end begins in the one before it.
-        let two = all.parts.iter().filter(|part| part.ends.len() > 1);
-        let before: Vec<_> = two
-            .map(|part| (part.part, volumes[part.part].file.segments.len() - 2))
-            .collect();
-        self.are_there(volumes, before).await?;
-        Self::place(volumes, all);
-        Ok(Some(scans))
-    }
-
-    async fn rar(&self, volumes: &[Volume<'_>], format: Format) -> Result<Found, ApiError> {
-        let mut few = None;
-        // Names that are numbers alone can be a scrambled set's.
-        if !numbered(volumes[0].file) {
-            few = self.few_of(volumes, Some(format));
-        }
-        if few.is_some() {
-            let first = &volumes[0].file.segments[0].id;
-            let first = volumes[0].fetch(0, first).await?;
-            few = few.filter(|_| worked_out::begins_plain(&first));
-        }
-        let mut scans = Vec::new();
-        let mut rest = others(volumes, &[]);
-        if let Some(few) = few {
-            rest = others(volumes, &few);
-            let ends = async {
-                match format {
-                    Format::Rar4 => self.are_there(volumes, lasts(volumes, &rest)).await,
-                    _ => Ok(()),
-                }
-            };
-            let ended;
-            (scans, (), ended) = tokio::try_join!(
-                self.scan_these(volumes, &few, true),
-                self.are_there(volumes, firsts(&rest)),
-                async { Ok(ends.await) },
-            )?;
-            if let Some(worked_out) = self.work_out(volumes, &scans, format).await? {
-                // Only now it is known that there is an end in them.
-                ended?;
-                scans.extend(worked_out);
-                rest.clear();
-            }
-        }
-        if !rest.is_empty() {
-            scans.extend(self.scan_these(volumes, &rest, false).await?);
-        }
         scans.sort_by_key(|s| s.at);
         let bad_sizes = || unsupported("its archive's sizes do not add up");
         let mut sizes: Vec<(&str, u64)> = Vec::new();
@@ -1903,20 +1532,8 @@ impl Search<'_> {
         })
     }
 
-    /// The same with every part read.
-    async fn seven_whole(&self, volumes: &[Volume<'_>]) -> Result<Found, ApiError> {
-        for volume in volumes {
-            volume.set_place(None);
-        }
-        let of_all = Self {
-            few: false,
-            ..*self
-        };
-        Box::pin(of_all.seven(volumes)).await
-    }
-
     async fn seven(&self, volumes: &[Volume<'_>]) -> Result<Found, ApiError> {
-        self.open_pieces(volumes, Some(Format::SevenZip)).await?;
+        self.open_all(volumes).await?;
         let all = total(volumes)?;
         let mut reader = sevenzip::Reader::with_limit(MAX_SEVENZIP_HEADER);
         let laid = Found {
@@ -1951,16 +1568,6 @@ impl Search<'_> {
                 sevenzip::Step::Done(entries) => break entries,
             }
         };
-        // Only the parts that the video lies in are held against what was worked out. One before it that is of another
-        // length would put the video elsewhere, unseen: so it has to be the only file, and to begin in the first part.
-        let first = volumes[0].laid(|l| l.size).unwrap_or(0);
-        let alone =
-            entries.len() == 1 && (entries[0].data.as_ref()).is_none_or(|data| data.start < first);
-        // A locked one is read whole as a locked RAR is.
-        let locked = opened || entries.iter().any(|e| e.encrypted);
-        if (!alone || locked) && volumes.iter().any(|v| v.place().is_some()) {
-            return self.seven_whole(volumes).await;
-        }
         let sizes: Vec<_> = entries.iter().map(|e| (e.name.as_str(), e.size)).collect();
         let packed: Vec<bool> = entries.iter().map(|e| e.data.is_none()).collect();
         let entry = &entries[self.pick_of(&sizes, &packed)?];
@@ -2125,12 +1732,8 @@ async fn prepare(
         keys: &keys,
         release: &asked.release.title,
         episode: episode.as_ref(),
-        gate: &gate,
-        by_gate: &HashSet::new(),
         at_once: gate::at_once(config),
         random: false,
-        // Always open every archive volume via BODY rather than partial opening.
-        few: false,
         other: &AtomicBool::new(false),
     };
     let (target, volumes, mut ready) = search.settle(app, who, targets).await?;
@@ -2152,11 +1755,9 @@ async fn prepare(
         Some(count) if !target.of_pack => count.get(),
         _ => 1,
     };
-    let by_gate = gate::aim(&parts, config.settings.gate_threshold, episodes);
-    let by_gate: HashSet<&str> = by_gate.into_iter().map(|at| pieces[at]).collect();
+    let gate_count = gate::aim(&parts, config.settings.gate_threshold, episodes).len();
     let search = Search {
         random: target.random,
-        by_gate: &by_gate,
         ..search
     };
     let hash = Sha256::digest(format!("{}\n{}", asked.key, pieces[0]));
@@ -2203,20 +1804,14 @@ async fn prepare(
             Some(found) => found,
             None => search.locate(&volumes).await?,
         };
-        let head = found.start(&volumes).await;
-        let (found, head) = if is_mislaid(&volumes) {
-            let found = search.look_at_all(&volumes).await?;
-            let head = found.start(&volumes).await?;
-            (found, head)
-        } else {
-            (found, head?)
-        };
+        let head = found.start(&volumes).await?;
         Ok((found, head, settle_ms + ms(since)))
     };
     let both = Box::pin(gate.in_its_time(async { tokio::try_join!(gated, located) }));
     let both = both.await.map_err(|e| scoped(e, target.of_pack));
-    let (gate_ms, (mut found, mut head, mut archive_ms)) = both?;
+    let (gate_ms, (found, head, archive_ms)) = both?;
     timings.gate_ms = gate_ms;
+    timings.archive_ms = archive_ms;
 
     // Not beside the gate: its questions could use up the time there is for a length that is further on.
     let since = Instant::now();
@@ -2229,28 +1824,9 @@ async fn prepare(
             said => Some(said),
         }
     };
-    let mut length = tokio::time::timeout(MOST_FOR_LENGTH, length).await;
+    let length = tokio::time::timeout(MOST_FOR_LENGTH, length).await;
     timings.duration_ms = ms(since);
-    if is_mislaid(&volumes) {
-        // Seen only now, by the part that holds the length: that is then left unknown.
-        length = Ok(None);
-        let since = Instant::now();
-        let again = async {
-            let found = search.look_at_all(&volumes).await?;
-            let head = found.start(&volumes).await?;
-            Ok((found, head))
-        };
-        (found, head) = again.await.map_err(|e| scoped(e, target.of_pack))?;
-        archive_ms += ms(since);
-    }
-    timings.archive_ms = archive_ms;
-    if volumes.len() > 1 {
-        let opened = volumes.iter().filter(|v| v.layout.get().is_some()).count();
-        let said = json!({"opened": opened, "worked_out": volumes.len() - opened});
-        step("archive", &asked, archive_ms, true, said);
-    }
 
-    let worked_out = found.worked_out(&volumes);
     let meta = found
         .meta(&volumes)
         .ok_or_else(|| unsupported("its archive's sizes do not add up"))?;
@@ -2277,7 +1853,6 @@ async fn prepare(
         CatalogFile {
             prepared: prepared.clone(),
             meta,
-            worked_out,
         },
     );
     let there = gate
@@ -2285,7 +1860,7 @@ async fn prepare(
         .into_inner()
         .unwrap_or_else(PoisonError::into_inner);
     app.checks
-        .found_by_gate(&file, &there, by_gate.len(), &asked.release);
+        .found_by_gate(&file, &there, gate_count, &asked.release);
     if let Err(why) = blocking(move || catalog.keep(file)).await? {
         tracing::warn!(
             "a prepared file is not on disk, a restart forgets it: {}",

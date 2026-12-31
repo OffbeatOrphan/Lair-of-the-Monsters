@@ -20,4 +20,3 @@ pub mod stream;
 pub mod types;
 pub mod usenet;
 pub mod who_waits;
-pub mod worked_out;

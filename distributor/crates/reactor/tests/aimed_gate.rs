@@ -160,10 +160,7 @@ async fn a_piece_of_every_part_is_asked_for_however_small_the_part() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn of_more_parts_than_pieces_to_ask_for_every_other_one_is_asked() {
-    // Two parts in the opening differ in length so `worked_out::are_alike` does not add `are_there` questions beside the gate.
-    let mut parts = vec![4; 400];
-    (parts[0], parts[1]) = (5, 3);
-    let post = Post::new(&parts, GATE, 20).await;
+    let post = Post::new(&[4; 400], GATE, 20).await;
     let asked = post.asked_for().await;
     assert_eq!(asked.len(), GATE);
     assert!((0..OPENING).all(|at| asked.contains(&at)), "the opening");

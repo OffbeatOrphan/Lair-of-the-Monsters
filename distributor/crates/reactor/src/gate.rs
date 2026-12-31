@@ -176,7 +176,7 @@ pub struct Gate<'a> {
     pub here: Here,
 }
 
-/// What one gate has under way: its own questions and those asked beside it, which are one gate to all others.
+/// What one gate has under way.
 #[derive(Default)]
 pub struct Here(watch::Sender<State>);
 
@@ -192,19 +192,13 @@ enum ReadState {
 
 #[derive(Clone, Copy, Default)]
 struct State {
-    /// The runs of [`Gate::ask_each`] under way.
-    runs: usize,
-    /// One of them is the gate itself.
-    checking: bool,
     /// It is counted among the gates a viewer waits for.
     waited_for: bool,
     /// Whether this Prepare's archive/start downloads are active, and which counters hold them.
     reading: ReadState,
     /// The questions without an answer.
     asked: usize,
-    /// The questions still to ask beside the gate. They go first: more is waited for behind them.
-    beside: usize,
-    /// The time for all of them is up.
+    /// The time for the gate is up.
     late: bool,
 }
 
@@ -229,31 +223,16 @@ impl Drop for Reading<'_> {
     }
 }
 
-/// One run of questions. The first of a gate counts it among all that are under way, the last takes it out again.
+/// One run of questions: counts the gate among all that are under way while it lives.
 struct Run<'a> {
     gate: &'a Gate<'a>,
-    beside: bool,
-    /// Its own part of [`State::asked`] and [`State::beside`].
     asked: usize,
-    left: usize,
 }
 
 impl<'a> Run<'a> {
-    fn new(gate: &'a Gate<'a>, beside: bool, count: usize) -> Self {
-        gate.here.0.send_modify(|here| {
-            if here.runs == 0 {
-                gate.running.all.fetch_add(1, Relaxed);
-            }
-            here.runs += 1;
-            here.checking |= !beside;
-            here.beside += if beside { count } else { 0 };
-        });
-        let run = Self {
-            gate,
-            beside,
-            asked: 0,
-            left: count,
-        };
+    fn new(gate: &'a Gate<'a>) -> Self {
+        gate.running.all.fetch_add(1, Relaxed);
+        let run = Self { gate, asked: 0 };
         run.room(); // the others make room from now on
         run
     }
@@ -292,20 +271,12 @@ impl<'a> Run<'a> {
     /// Whether it may ask one more. Looked at for each question: gates that begin together would else ask for more than
     /// their share.
     fn may_ask(&self) -> bool {
-        let room = self.room();
-        let here = *self.gate.here.0.borrow();
-        let first = if self.beside { 0 } else { here.beside };
-        here.asked + first < room
+        self.asked < self.room()
     }
 
     fn asks(&mut self) {
         self.asked += 1;
-        self.left -= 1;
-        let beside = usize::from(self.beside);
-        self.gate.here.0.send_modify(|here| {
-            here.asked += 1;
-            here.beside -= beside;
-        });
+        self.gate.here.0.send_modify(|here| here.asked += 1);
     }
 
     fn answered(&mut self) {
@@ -313,10 +284,9 @@ impl<'a> Run<'a> {
         self.gate.here.0.send_modify(|here| here.asked -= 1);
     }
 
-    /// The time is up. When the gate itself is still under way, it is the one to say so.
+    /// The time is up.
     fn is_late(&self) -> bool {
-        let here = *self.gate.here.0.borrow();
-        here.late && !(self.beside && here.checking)
+        self.gate.here.0.borrow().late
     }
 }
 
@@ -324,18 +294,10 @@ impl Drop for Run<'_> {
     fn drop(&mut self) {
         let running = self.gate.running;
         self.gate.here.0.send_modify(|here| {
-            here.runs -= 1;
             here.asked -= self.asked;
-            if self.beside {
-                here.beside -= self.left;
-            } else {
-                here.checking = false;
-            }
-            if here.runs == 0 {
-                running.all.fetch_sub(1, Relaxed);
-                if std::mem::take(&mut here.waited_for) {
-                    running.waited_for.fetch_sub(1, Relaxed);
-                }
+            running.all.fetch_sub(1, Relaxed);
+            if std::mem::take(&mut here.waited_for) {
+                running.waited_for.fetch_sub(1, Relaxed);
             }
         });
     }
@@ -471,25 +433,11 @@ impl Gate<'_> {
     ) -> Result<(), ApiError> {
         let aimed = aim(parts, self.config.settings.gate_threshold, episodes);
         let ids: Vec<&str> = aimed.into_iter().map(|at| pieces[at]).collect();
-        self.ask_each(&ids, false, found).await
-    }
-
-    /// Asks whether these pieces are there too, which [`Self::check`] does not ask for. Beside it they are part of the same
-    /// gate: they have its time, and all its questions together stay within its share.
-    pub async fn check_also(&self, ids: &[&str]) -> Result<(), ApiError> {
-        if ids.is_empty() {
-            return Ok(());
-        }
-        self.ask_each(ids, true, |_| {}).await
+        self.ask_each(&ids, found).await
     }
 
     /// `found` counts those too that are known to be there already.
-    async fn ask_each(
-        &self,
-        ids: &[&str],
-        beside: bool,
-        mut found: impl FnMut(usize),
-    ) -> Result<(), ApiError> {
+    async fn ask_each(&self, ids: &[&str], mut found: impl FnMut(usize)) -> Result<(), ApiError> {
         let all = ids.len();
         let there = || self.there.lock().unwrap_or_else(PoisonError::into_inner);
         let ids: Vec<&str> = {
@@ -502,7 +450,7 @@ impl Gate<'_> {
         if yes > 0 {
             found(yes);
         }
-        let mut run = Run::new(self, beside, ids.len());
+        let mut run = Run::new(self);
         let mut next = ids.into_iter();
         let mut asked = FuturesUnordered::new();
         let mut hears = self.here.0.subscribe();
@@ -577,7 +525,6 @@ mod tests {
         usenet: Usenet,
         running: Running,
         config: Config,
-        seen: Arc<provider::Seen>,
     }
 
     impl World {
@@ -600,7 +547,6 @@ mod tests {
                 usenet,
                 running: Running::default(),
                 config,
-                seen: provider.seen,
             }
         }
 
@@ -615,13 +561,6 @@ mod tests {
                 here: Here::default(),
             }
         }
-
-        fn counted(&self) -> (usize, usize) {
-            let Running {
-                all, waited_for, ..
-            } = &self.running;
-            (all.load(Relaxed), waited_for.load(Relaxed))
-        }
     }
 
     fn ids(name: &str, count: usize) -> Vec<String> {
@@ -630,102 +569,6 @@ mod tests {
 
     fn who(lane: Lane) -> WhoWaits {
         WhoWaits::new(lane, Instant::now(), &Pressed::default())
-    }
-
-    /// The gate and what is asked for beside it, and `look` every 5 ms while they are under way.
-    async fn both(
-        world: &World,
-        gate: &Gate<'_>,
-        look: impl Fn(State),
-    ) -> Result<((), ()), ApiError> {
-        let (its, beside) = (ids("its", 200), ids("beside", 100));
-        let its: Vec<&str> = its.iter().map(String::as_str).collect();
-        let beside: Vec<&str> = beside.iter().map(String::as_str).collect();
-        let parts: Vec<_> = std::iter::once(0..its.len()).collect();
-        let asking = async {
-            tokio::try_join!(
-                gate.check(&its, &parts, 1, |_| {}),
-                gate.check_also(&beside)
-            )
-        };
-        let looking = async {
-            loop {
-                tokio::time::sleep(Duration::from_millis(5)).await;
-                look(*gate.here.0.borrow());
-            }
-        };
-        let said = tokio::select! {
-            said = gate.in_its_time(asking) => said,
-            () = looking => unreachable!("it goes on"),
-        };
-        assert_eq!(world.counted(), (0, 0), "nothing is under way");
-        said
-    }
-
-    #[tokio::test]
-    async fn what_is_asked_beside_a_gate_is_one_gate_with_it() {
-        for (lane, counted) in [(Lane::Blocking, (1, 1)), (Lane::Background, (1, 0))] {
-            let world = World::new(10.0);
-            let who = who(lane);
-            let gate = world.gate(&who);
-            let most = AtomicUsize::new(0);
-            let look = |here: State| {
-                most.fetch_max(here.asked, Relaxed);
-                if here.runs > 0 {
-                    assert_eq!(world.counted(), counted, "{lane:?}");
-                }
-            };
-            both(&world, &gate, look).await.expect("all are there");
-            assert_eq!(most.load(Relaxed), SHARE, "{lane:?}");
-            let asked = world.seen.asked.lock().expect("what was asked").len();
-            assert_eq!(asked, 300, "{lane:?}");
-        }
-    }
-
-    #[tokio::test]
-    async fn a_press_raises_what_is_asked_beside_a_gate_too() {
-        let world = World::new(10.0);
-        // Another gate nobody waits for: the raised one no longer shares with it.
-        world.running.all.fetch_add(1, Relaxed);
-        let who = who(Lane::Background);
-        let gate = world.gate(&who);
-        let beside = ids("beside", 200);
-        let beside: Vec<&str> = beside.iter().map(String::as_str).collect();
-        let press = async {
-            tokio::time::sleep(Duration::from_millis(100)).await;
-            let before = gate.here.0.borrow().asked;
-            who.raise();
-            tokio::time::sleep(Duration::from_millis(20)).await;
-            (before, gate.here.0.borrow().asked, world.counted())
-        };
-        let (said, seen) = tokio::join!(gate.check_also(&beside), press);
-        said.expect("all are there");
-        assert_eq!(seen, (SHARE / 2, SHARE, (2, 1)));
-        assert_eq!(world.counted(), (1, 0));
-    }
-
-    /// 300 answers, 50 ms each and 4 at a time, take almost 4 s.
-    #[tokio::test]
-    async fn one_time_holds_for_a_gate_and_what_is_asked_beside_it() {
-        let world = World::new(1.0);
-        let who = who(Lane::Blocking);
-        let gate = world.gate(&who);
-        let began = Instant::now();
-        let why = both(&world, &gate, |_| {}).await.expect_err("too slow");
-        assert_eq!(why.reason, "slow");
-        assert!(began.elapsed() < Duration::from_millis(1500));
-
-        // The gate itself is over, and only what is beside it is late.
-        let gate = world.gate(&who);
-        let beside = ids("late", 200);
-        let beside: Vec<&str> = beside.iter().map(String::as_str).collect();
-        let who_began = Instant::now();
-        let asking =
-            async { tokio::try_join!(gate.check(&[], &[], 1, |_| {}), gate.check_also(&beside)) };
-        let why = gate.in_its_time(asking).await.expect_err("too slow");
-        assert_eq!(why.reason, "slow");
-        assert!(who_began.elapsed() < Duration::from_millis(1500));
-        assert_eq!(world.counted(), (0, 0));
     }
 
     #[tokio::test]
