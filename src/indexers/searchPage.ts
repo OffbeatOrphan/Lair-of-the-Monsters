@@ -18,9 +18,9 @@ export interface SearchPageOptions {
   stop?: AbortSignal;
 }
 
-async function readReply(xml: string): Promise<NewznabParsedResponse> {
+async function readReply(xml: string, asked: { url: string; params: Record<string, string | number> }): Promise<NewznabParsedResponse> {
   try {
-    return await parseNewznabXmlWithMeta(xml);
+    return await parseNewznabXmlWithMeta(xml, asked);
   } catch (err) {
     throw err instanceof NewznabErrorReply ? err : new Error('the indexer\'s answer was not a Newznab reply', { cause: err });
   }
@@ -37,7 +37,7 @@ export async function askSearchPage(indexer: UsenetIndexer, params: Record<strin
     const reply = await readReply(await timeIndexerPage(indexer.name, opts.page, () => askThroughDoor(indexer.url, {
       indexer: indexer.name, kind: 'search', for: shared.for, stop: shared.stop, timeoutMs: opts.timeoutMs,
       params, local, headers: { 'User-Agent': userAgent() },
-    })));
+    })), { url: indexer.url, params });
     return { answer: reply, good: reply.isList };
   });
   return { reply: answer, from };

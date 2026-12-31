@@ -21,7 +21,7 @@ import { fetchIndexerCaps } from '../../src/parsers/newznabClient.ts';
 import { runTestSearch } from '../../src/parsers/indexerTestSearch.ts';
 import { UsenetSearcher } from '../../src/parsers/usenetSearcher.ts';
 import { checkIndexer } from '../../src/status/connections.ts';
-import { bindDetailedLog } from '../../src/utils/appLog.ts';
+import { bindDetailedLog, cleanLog } from '../../src/utils/appLog.ts';
 import { captureLogs } from './capture-logs.ts';
 import { savedAsLocal } from './local-indexers.ts';
 
@@ -382,4 +382,40 @@ test('error descriptions from search, grab and test search are single-line, boun
   assert.ok((tested?.message ?? '').length <= 280);
   assert.doesNotMatch(tested?.message ?? '', /unsavedQuerySecret/);
   assert.doesNotMatch(testLines.join('\n'), /unsavedQuerySecret/);
+});
+
+test('Newznab error replies scrub request queries, short titles, bare IDs and unsaved keys', async () => {
+  bindDetailedLog(() => false);
+
+  answer = { status: 200, body: '<error code="900" description="No match for The%20Matrix%201999 or The+Matrix+1999"/>' };
+  const s1 = searcher();
+  const encodedLogs = cleanLog(await captureLogs(() => s1.search('The Matrix 1999')));
+  assert.match(encodedLogs, /❌ Search error/);
+  assert.doesNotMatch(encodedLogs, /Matrix/i);
+  assert.doesNotMatch(s1.failure() ?? '', /Matrix/i);
+
+  forgetIndexerState('Door');
+  answer = { status: 200, body: '<error code="900" description="No match for Her"/>' };
+  const s2 = searcher();
+  const shortLogs = cleanLog(await captureLogs(() => s2.search('Her')));
+  assert.match(shortLogs, /❌ Search error/);
+  assert.doesNotMatch(shortLogs, /\bHer\b/i);
+  assert.doesNotMatch(s2.failure() ?? '', /\bHer\b/i);
+
+  forgetIndexerState('Door');
+  answer = { status: 200, body: '<error code="900" description="No match for 0133093"/>' };
+  const s3 = searcher();
+  const idLogs = cleanLog(await captureLogs(() => s3.searchMovie('tt0133093', 'The Matrix')));
+  assert.match(idLogs, /❌ Movie search error/);
+  assert.doesNotMatch(idLogs, /0133093/);
+  assert.doesNotMatch(s3.failure() ?? '', /0133093/);
+
+  forgetIndexerState('Door');
+  answer = { status: 200, body: '<error code="100" description="Bad key UnsavedCapsApiKey and UnsavedCapsUrlSecret"/>' };
+  let capsErr: Error | undefined;
+  await captureLogs(async () => {
+    await fetchIndexerCaps(`${base}/api?sig=UnsavedCapsUrlSecret`, 'UnsavedCapsApiKey', true).catch(e => { capsErr = e; });
+  });
+  assert.ok(capsErr, 'caps should reject');
+  assert.doesNotMatch(capsErr!.message, /UnsavedCapsApiKey|UnsavedCapsUrlSecret/);
 });
