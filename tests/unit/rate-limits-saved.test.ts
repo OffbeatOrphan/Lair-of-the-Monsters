@@ -89,7 +89,7 @@ test('a number that can\'t be used is refused in words, and nothing is saved', {
     }
     for (const body of [{}, { rateLimits: null }, { rateLimits: [5] }, { rateLimits: 'none' }]) {
       const r = await server.call('POST', LIMITS, body);
-      assert.deepEqual([r.status, r.said.message], [400, 'Send the rate limits to save.'], JSON.stringify(body));
+      assert.deepEqual([r.status, r.said.message], [400, 'Send the rate limits to save.'], JSON.stringify(sent));
     }
     assert.equal((await server.call('POST', '/api/indexers/Nobody/limits', { rateLimits: {} })).status, 404);
     assert.deepEqual(server.saved().indexers[0].rateLimits, { perMinute: 7 });
