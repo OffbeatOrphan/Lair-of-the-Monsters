@@ -54,6 +54,19 @@ export interface UsenetIndexer {
    *  NZB links lead to such addresses. Settled when it is added or its address edited; an entry without it is settled
    *  once from its address (src/indexers/indexerPlace.ts). */
   local?: boolean;
+  /** Its limits from the Indexers page's Rate limits; absent: none but the Ambush's 3 downloads. */
+  rateLimits?: RateLimits;
+}
+
+/** One indexer's Rate limits. Each is a whole number of 1 or more; absent: no limit. */
+export interface RateLimits {
+  burst?: number;           // requests it may get at once after a quiet while; needs perMinute
+  perMinute?: number;       // alone, burst counts as 1
+  maxConcurrent?: number;   // requests under way at a time
+  cooldownMinutes?: number; // the Cooldown after a refusal that names no time
+  searchesPerDay?: number;  // in any 24 hours, as the app counts them
+  grabsPerDay?: number;     // the same for NZB downloads
+  ambushGrabs?: number;     // downloads before a press, for a showing; absent: 3, 0: no limit
 }
 
 // Discovered indexer capabilities from Newznab ?t=caps endpoint
