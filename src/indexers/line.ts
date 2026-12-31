@@ -41,9 +41,8 @@ const MINUTE_MS = 60_000;
 const LOOK_AGAIN_MS = 1_000;
 
 const limitsOf = (indexer: string): RateLimits => rateLimitsOf(getIndexers().find(i => i.name === indexer)?.rateLimits);
-/** Whether a request of this kind takes a turn at all. */
-const takesTurn = (limits: RateLimits, kind: RequestKind): boolean =>
-  (limits.perMinute !== undefined || limits.maxConcurrent !== undefined) && !(limits.searchesOnly && kind === 'grab');
+/** Whether these limits make requests take turns at all. */
+const takesTurns = ({ perMinute, maxConcurrent }: RateLimits): boolean => perMinute !== undefined || maxConcurrent !== undefined;
 
 /** The newest list that asked anything. A request's list can become a newer one while it waits (searchCache.ts). */
 let newest = 0;
@@ -59,7 +58,7 @@ class IndexerLine {
   /** How much of the burst is used up: it goes down at the pace of the requests per minute. */
   private used = 0;
   private usedAt = 0;
-  private readonly underWay = new Set<{ kind: RequestKind }>();
+  private readonly underWay = new Set<symbol>();
   private waiting: Waiting[] = [];
   private timer?: ReturnType<typeof setTimeout>;
 
@@ -95,7 +94,7 @@ class IndexerLine {
         go: () => {
           leave();
           if (waited) say(`waited ${seconds()} for its turn`);
-          const turn = { kind };
+          const turn = Symbol(kind);
           this.underWay.add(turn);
           dayCounts.count(this.indexer, kind);
           resolve(() => { this.underWay.delete(turn); this.serve(); });
@@ -128,7 +127,7 @@ class IndexerLine {
     this.dropFull();
     const limits = limitsOf(this.indexer);
     // One that goes can be the last of the day, and then the others have left.
-    for (const w of this.waiting.filter(x => !takesTurn(limits, x.asked.kind))) if (this.waiting.includes(w)) w.go();
+    if (!takesTurns(limits)) for (const w of this.waiting) if (this.waiting.includes(w)) w.go();
     while (this.waiting.length > 0) {
       const wait = this.untilFree(limits);
       if (wait > 0) {
@@ -150,12 +149,11 @@ class IndexerLine {
   }
 
   /** How long until a turn is free (ms): 0 now, Infinity when an answer must be read first. */
-  private untilFree({ burst = 1, perMinute, maxConcurrent, searchesOnly }: RateLimits): number {
+  private untilFree({ burst = 1, perMinute, maxConcurrent }: RateLimits): number {
     const now = Date.now();
     this.used = perMinute === undefined ? 0 : Math.max(0, this.used - Math.max(0, now - this.usedAt) * perMinute / MINUTE_MS);
     this.usedAt = now;
-    const underWay = [...this.underWay].filter(t => !(searchesOnly && t.kind === 'grab')).length;
-    if (maxConcurrent !== undefined && underWay >= maxConcurrent) return Infinity;
+    if (maxConcurrent !== undefined && this.underWay.size >= maxConcurrent) return Infinity;
     const over = perMinute === undefined ? 0 : this.used + 1 - burst;
     return over <= 1e-9 ? 0 : Math.ceil(over * MINUTE_MS / perMinute!);
   }
@@ -186,5 +184,5 @@ export const line = {
   /** How many requests wait for a turn at this indexer now. */
   waitingFor: (indexer: string): number => lines.get(indexer)?.waits ?? 0,
   /** Whether a search of this indexer may have to wait for its turn, by its Rate limits now. */
-  mayWait: (indexer: string): boolean => takesTurn(limitsOf(indexer), 'search'),
+  mayWait: (indexer: string): boolean => takesTurns(limitsOf(indexer)),
 };

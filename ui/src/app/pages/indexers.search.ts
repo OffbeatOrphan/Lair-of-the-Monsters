@@ -43,7 +43,7 @@ export function useEntries(): SearchEntry[] {
     group: 'Settings',
     label: 'Rate limits',
     detail: `${i.name}, Edit`,
-    words: 'burst requests per minute most at once limit searches only cooldown searches downloads per day before a press',
+    words: 'burst requests per minute most at once cooldown searches downloads per day before a press',
     to: '/indexers',
     target: `rate-limits-${i.name}`,
   }));

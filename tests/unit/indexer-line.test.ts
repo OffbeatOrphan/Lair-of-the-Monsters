@@ -156,16 +156,31 @@ test('a changed number works at once, for those that wait too', async () => {
   assert.equal(q.sent.length, 6, 'without limits nobody waits');
 });
 
-test('"searches only": downloads go out at once and take no turn, and searches keep to the limits', async () => {
-  limit({ burst: 2, perMinute: 60, maxConcurrent: 2, searchesOnly: true });
-  const q = queue();
-  for (let i = 0; i < 4; i++) q.ask(`search ${i}`);
-  for (let i = 0; i < 5; i++) q.ask(`NZB ${i}`, 'grab', AMBUSH);
-  await settle();
-  assert.deepEqual(q.names().filter(x => x.startsWith('NZB')).length, 5);
-  assert.deepEqual(q.names().filter(x => x.startsWith('search')).length, 2);
-  await pass(5_000);
-  assert.deepEqual(q.names().filter(x => x.startsWith('search')).length, 2, 'two are still under way');
+test('downloads and searches take their turns together, also with the old switch still in the settings', async () => {
+  const left = { searchesOnly: true }; // "Limit searches only", as settings saved before it went still hold it
+  for (const [i, more] of [{}, left].entries()) {
+    name = `Together ${i}`;
+    limit({ burst: 2, perMinute: 60, ...more });
+    const paced = queue();
+    paced.ask('search'); paced.ask('NZB 1', 'grab', AMBUSH); paced.ask('NZB 2', 'grab', AMBUSH);
+    await settle();
+    assert.deepEqual(paced.names(), ['search', 'NZB 1'], 'the burst holds both');
+    await pass(1_000);
+    assert.deepEqual(paced.names(), ['search', 'NZB 1', 'NZB 2']);
+
+    name = `Together at once ${i}`;
+    limit({ maxConcurrent: 2, ...more });
+    const few = queue();
+    few.ask('NZB 1', 'grab', AMBUSH); few.ask('search 1'); few.ask('NZB 2', 'grab', AMBUSH); few.ask('search 2');
+    await pass(5_000);
+    assert.deepEqual(few.names(), ['NZB 1', 'search 1'], 'both count as under way');
+    few.sent[1].done();
+    await settle();
+    assert.deepEqual(few.names(), ['NZB 1', 'search 1', 'NZB 2']);
+    few.sent[0].done();
+    await settle();
+    assert.deepEqual(few.names(), ['NZB 1', 'search 1', 'NZB 2', 'search 2']);
+  }
 });
 
 test('a slow line at one indexer holds up no other', async () => {
