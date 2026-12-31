@@ -205,6 +205,37 @@ class IndexerCommandTest(unittest.TestCase):
         self.assertNotIn('pace_s', self.keys()['newone'])
         self.assertNotIn('at a time', text)
 
+    def test_pace_warns_when_the_apps_own_pacing_limits_are_set(self):
+        def set_limits(rl):
+            data = json.loads(read(self.kf_path))
+            for entry in data['indexers']:
+                if entry['name'] == 'DrunkenSlug':
+                    entry['rateLimits'] = rl
+            with open(self.kf_path, 'w') as f:
+                json.dump(data, f)
+
+        set_limits({'burst': 5, 'perMinute': 20, 'maxConcurrent': 2})
+        code, text = self.run_cmd('pace', 'drunkenslug', '4')
+        self.assertEqual(code, 0, text)
+        self.assertEqual(self.keys()['drunkenslug']['pace_s'], 4)
+        self.assertIn('Warning:', text)
+        self.assertIn('burst 5', text)
+        self.assertIn('requests per minute 20', text)
+        self.assertIn('most at once 2', text)
+        self.assertIn('indexer pace drunkenslug 0', text)
+        self.assertEqual(self.kf()['DrunkenSlug']['rateLimits'], {'burst': 5, 'perMinute': 20, 'maxConcurrent': 2})
+
+        # taking the pace away warns about nothing
+        code, text = self.run_cmd('pace', 'drunkenslug', '0')
+        self.assertEqual(code, 0, text)
+        self.assertNotIn('Warning:', text)
+
+        # non-pacing Rate limits (Cooldown, daily limits, Ambush) do not double-pace
+        set_limits({'cooldownMinutes': 30, 'searchesPerDay': 1000, 'grabsPerDay': 100, 'ambushGrabs': 3})
+        code, text = self.run_cmd('pace', 'drunkenslug', '4')
+        self.assertEqual(code, 0, text)
+        self.assertNotIn('Warning:', text)
+
     def test_a_switch_that_changes_nothing_writes_and_backs_up_nothing(self):
         self.run_cmd('off', 'drunkenslug')
         count, before = len(self.backups()), self.files()

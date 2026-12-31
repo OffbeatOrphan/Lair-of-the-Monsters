@@ -143,6 +143,31 @@ class FixTest(unittest.TestCase):
         with open(os.path.join(td, 'indexers.json')) as f:
             self.assertEqual(json.load(f)['indexers']['drunkenslug']['search_per_day'], before)
 
+    def test_fix_never_touches_double_pace_and_names_both_fixes(self):
+        td, cfg, world = self.broken()
+        kp = os.path.join(td, 'indexers.json')
+        with open(kp) as f:
+            keys = json.load(f)
+        keys['indexers']['drunkenslug']['pace_s'] = 4
+        with open(kp, 'w') as f:
+            json.dump(keys, f)
+        os.chmod(kp, 0o600)
+        kf_path = os.path.join(td, 'config', 'config.json')
+        with open(kf_path) as f:
+            kf = json.load(f)
+        for ix in kf['indexers']:
+            if ix['name'] == 'DrunkenSlug':
+                ix['rateLimits'] = {'perMinute': 20}
+        with open(kf_path, 'w') as f:
+            json.dump(kf, f)
+        code, text = run_command(cfg, world)
+        self.assertEqual(code, 1, text)
+        self.assertIn('python3 -I tools/brain/testbed.py indexer pace drunkenslug 0', text)
+        self.assertIn("Indexers page", text)
+        with open(kp) as f:
+            self.assertEqual(json.load(f)['indexers']['drunkenslug']['pace_s'], 4)
+        self.assertEqual(next(i for i in config(td)['indexers'] if i['name'] == 'DrunkenSlug')['rateLimits'], {'perMinute': 20})
+
     def test_without_fix_nothing_is_written(self):
         td, cfg, world = self.broken()
         cfg['fix'] = False

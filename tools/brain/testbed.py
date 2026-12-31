@@ -72,6 +72,10 @@ REGEN_GROUPS_FILE = "regeneration-groups.json"
 SEARCH_MEMORY_FILE = "search-memory.json"
 # The Sources the stream lists' links name (#1126): a reset removes them as it does the lists.
 STREAM_LINKS_FILE = "stream-links.jsonl"
+# Per-indexer Cooldown, Key refused, last reset and day counts, and kept NZB files on disk: a reset removes both so a
+# Cooldown, a day's count or a kept NZB of one check never reaches the next.
+INDEXER_STATE_FILE = "indexer-state.json"
+NZB_CACHE_DIR = "nzb-cache"
 # What the Yamata Reactor prepared and what it cached (src/backends/kaiju.ts, #1317): a cold round must play neither.
 REACTOR_DIRS = ("reactor-catalog", "reactor-cache")
 
@@ -124,16 +128,18 @@ def _empty_dir(path):
             _rm(os.path.join(path, name))
 
 
-def _clear_reactor(test_dir, runner):
-    """Removes what the Yamata Reactor prepared and cached. Older images ran as root, so this user may not be allowed to
-    empty the folders they left: then a throwaway container of the same service does, as root."""
+def _clear_dirs(test_dir, runner, names, label):
+    """Removes container-written folders in kaijuflow's config. Older images ran as root, so this user may not be allowed
+    to empty the folders they left: then a throwaway container of the same service does, as root."""
     conf = os.path.join(test_dir, SIDES["kaijuflow"]["conf"])
-    try:
-        for name in REACTOR_DIRS:
+    stuck = []
+    for name in names:
+        try:
             _rm(os.path.join(conf, name))
-    except PermissionError:
-        if runner(compose_cmd(test_dir, "run", "kaijuflow") + ["-rf"] + ["/app/config/" + name for name in REACTOR_DIRS]) != 0:
-            raise RuntimeError("what the Yamata Reactor prepared and cached could not be removed; kaijuflow was not started")
+        except PermissionError:
+            stuck.append(name)
+    if stuck and runner(compose_cmd(test_dir, "run", "kaijuflow") + ["-rf"] + ["/app/config/" + name for name in stuck]) != 0:
+        raise RuntimeError("%s could not be removed; kaijuflow was not started" % label)
 
 
 def _restore(test_dir, side):
@@ -155,6 +161,7 @@ def _restore(test_dir, side):
         _rm(os.path.join(conf, REGEN_GROUPS_FILE))
         _rm(os.path.join(conf, SEARCH_MEMORY_FILE))
         _rm(os.path.join(conf, STREAM_LINKS_FILE))
+        _rm(os.path.join(conf, INDEXER_STATE_FILE))
 
 
 def forget_lists(test_dir, runner=_run, wait=wait_ready, log=None):
@@ -185,7 +192,8 @@ def reset(test_dir, sides=None, runner=_run, wait=wait_ready, log=None):
             raise RuntimeError("docker compose stop %s failed; nothing wiped for it" % s)
         _restore(test_dir, s)
         if s == "kaijuflow":
-            _clear_reactor(test_dir, runner)
+            _clear_dirs(test_dir, runner, (*REACTOR_DIRS, NZB_CACHE_DIR),
+                        "what the Yamata Reactor prepared and cached and the kept NZBs")
         log("reset %s: restored from template" % s)
         if runner(compose_cmd(test_dir, "up", s)) != 0:
             raise RuntimeError("docker compose up %s failed" % s)
@@ -336,6 +344,11 @@ def _check_cache(test_dir, side, _http):
         out.append("%s: %s holds %d entries" % (side, SESSIONS_FILE, len(held)))
     if os.path.exists(os.path.join(test_dir, SIDES[side]["conf"], SEARCH_MEMORY_FILE)):
         out.append("%s: %s is left from an earlier round" % (side, SEARCH_MEMORY_FILE))
+    if os.path.exists(os.path.join(test_dir, SIDES[side]["conf"], INDEXER_STATE_FILE)):
+        out.append("%s: %s is left from an earlier round" % (side, INDEXER_STATE_FILE))
+    kept_nzbs = len(_files_under(os.path.join(test_dir, SIDES[side]["conf"], NZB_CACHE_DIR)))
+    if kept_nzbs:
+        out.append("%s: %s holds %d kept NZB files" % (side, NZB_CACHE_DIR, kept_nzbs))
     prepared = len(_files_under(os.path.join(test_dir, SIDES[side]["conf"], REACTOR_DIRS[0])))  # its cache is never empty once it runs
     if prepared:
         out.append("%s: %s holds %d prepared files" % (side, REACTOR_DIRS[0], prepared))
@@ -455,9 +468,38 @@ def _bare(url):
         return "(unreadable address)"
 
 
+PACING_LIMITS = (
+    ("burst", "burst"),
+    ("perMinute", "requests per minute"),
+    ("maxConcurrent", "most at once"),
+)
+
+
+def _rate_limits(entry):
+    """The numeric Rate limits on an indexer entry, with no strings or secrets copied."""
+    rl = entry.get("rateLimits") if isinstance(entry, dict) else None
+    if not isinstance(rl, dict):
+        return {}
+    return {k: v for k, v in rl.items() if type(v) in (int, float) and v >= 0}
+
+
+def pacing_limits_of(indexer):
+    """The pacing Rate limits set on a Codename: Kaiju indexer entry (burst, perMinute, maxConcurrent):
+    [(field_name, plain_label, value)]. Cooldown, daily limits and ambushGrabs do not pace requests."""
+    rl = indexer.get("rateLimits") if isinstance(indexer, dict) else None
+    if not isinstance(rl, dict):
+        return []
+    return [(k, label, rl[k]) for k, label in PACING_LIMITS if type(rl.get(k)) in (int, float) and rl[k] > 0]
+
+
+def pacing_limits_text(limits):
+    """Plain text listing pacing limits from pacing_limits_of, e.g. 'burst 5, requests per minute 20'."""
+    return ", ".join("%s %s" % (label, value) for _k, label, value in limits)
+
+
 def read_indexers(test_dir):
     """{side: [{"name", "url", "enabled"}] or None when the config cannot be read}; no keys, no queries. KaijuFlow's rows
-    also say whether the indexer is a backup (`backup`, #448).
+    also say whether the indexer is a backup (`backup`, #448) and any numeric Rate limits (`rateLimits`).
 
     Also lists any other route to an indexer that is switched on (AltMount's Prowlarr), under its own name.
     """
@@ -467,9 +509,16 @@ def read_indexers(test_dir):
         if not isinstance(data, dict):
             out[side] = None
             continue
-        rows = [{"name": str(i.get("name", "?")), "url": _bare(i.get("url", "")), "enabled": bool(i.get("enabled")),
-                 "backup": i.get("backup") is True}  # a backup indexer (#448): asked only when the others found no sure Source
-                for i in data.get("indexers", []) if isinstance(i, dict)]
+        rows = []
+        for i in data.get("indexers", []):
+            if not isinstance(i, dict):
+                continue
+            row = {"name": str(i.get("name", "?")), "url": _bare(i.get("url", "")), "enabled": bool(i.get("enabled")),
+                   "backup": i.get("backup") is True}  # a backup indexer (#448): asked only when the others found no sure Source
+            rl = _rate_limits(i)
+            if rl:
+                row["rateLimits"] = rl
+            rows.append(row)
         out[side] = rows
     for side in YAML_CONFIGS:
         text = _read_text(os.path.join(test_dir, side, "config/config.yaml"))
@@ -1030,6 +1079,7 @@ def indexer_command(test_dir, args, stamp=None):
         raise IndexerError("name the indexer by its slug (lower-case letters, digits and dashes)\n" + INDEXER_USAGE)
     slug, n = args[1], _kf_index(kf_list, args[1])
     entry = keys["indexers"].get(slug)
+    warning = None
     if verb == "add":
         opts = _parse_add(args[2:])
         entry_name, text = stash_entry(opts["stash"])
@@ -1070,6 +1120,12 @@ def indexer_command(test_dir, args, stamp=None):
             entry.pop("pace_s", None)
             if seconds:
                 entry["pace_s"] = int(seconds) if seconds.is_integer() else seconds
+                pacing = pacing_limits_of(kf_list[n])
+                if pacing:
+                    warning = ("Warning: %s already has Rate limits set in Codename: Kaiju (%s): the preflight refuses "
+                               "a check while both are set, so either take the stand-in pace away "
+                               "(python3 -I tools/brain/testbed.py indexer pace %s 0) or clear those Rate limits on "
+                               "Codename: Kaiju's Indexers page.") % (slug, pacing_limits_text(pacing), slug)
             said = _summary(slug, entry, "pace set" if seconds else "pace taken away")
         else:
             entry["enabled"] = kf_list[n]["enabled"] = verb == "on"
@@ -1095,6 +1151,8 @@ def indexer_command(test_dir, args, stamp=None):
             out.append("AltMount's test copy: its indexers are switched off (Codename: Kaiju searches; AltMount only streams).")
     if len(out) == 1:
         out.append("Nothing changed: the files already say so.")
+    if warning:
+        out.append(warning)
     return out
 
 
