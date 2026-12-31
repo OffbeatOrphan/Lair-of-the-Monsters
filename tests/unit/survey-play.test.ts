@@ -109,9 +109,9 @@ beforeEach(() => {
     findPrepared: async () => null,
     stillPrepared: async () => true,
     check: async () => ({ inArchive: false, name: 'movie.mkv', numbers: {} }),
-    prepare: async (s) => ({ nzoId: 'n1', videoPath: `vid-${s.title}`, videoSize: 1024 }),
+    prepare: async (s: { title: string }) => ({ nzoId: 'n1', videoPath: `vid-${s.title}`, videoSize: 1024 }),
     probe: async () => {},
-    mediaRequest: (videoPath) => ({ url: new URL(`http://127.0.0.1/v1/stream/${videoPath}`), headers: {} }),
+    mediaRequest: (videoPath: string) => ({ url: new URL(`http://127.0.0.1/v1/stream/${videoPath}`), headers: {} }),
   } as never);
 });
 
@@ -216,7 +216,11 @@ test('Survey on: an already-playing pre-Survey video with concurrent Range reque
 });
 
 test('stopUnpressed aborts unpressed Ambush sessions while sparing a claimed waiting press', async () => {
-  const settings = { whenToResolve: 'on-results' as const, candidateCount: 1, waitTimes: { movies: 30_000, tv: 30_000, seasonPack: 30_000 } };
+  const settings = {
+    whenToResolve: 'on-results' as const, candidateCount: 1,
+    waitTimes: { movies: 30_000, tv: 30_000, seasonPack: 30_000 },
+    oddNamesLookedUp: 'before-list' as const, clickedFails: 'pulse-hunt' as const, slowClickSeconds: 5,
+  };
   const ambushKey = `${LAPTOP}:movie:tt9990010`;
   const pressKey = `${LAPTOP}:movie:tt9990011`;
   const ambushRun = playEntryFromCandidates(
@@ -249,7 +253,7 @@ test('Survey on: streamsFor with Ambush on (whenToResolve: on-results) starts no
   configData.play = { ...configData.play, whenToResolve: 'on-results' };
   const res = await requestContext.run({ baseUrl, pathPrefix: '', manifestKey: LAPTOP }, () => streamsFor('movie', 'tt8801001'));
   assert.ok(res.streams.length > 0);
-  await new Promise(r => setTimeout(r, 30));
+  await new Promise(r => setImmediate(r));
   assert.equal(getSessionPromise(`${LAPTOP}:movie:tt8801001`), null, 'no Ambush session started');
   assert.equal(nzbHits, 0, 'no NZB grabbed by Ambush');
 });
