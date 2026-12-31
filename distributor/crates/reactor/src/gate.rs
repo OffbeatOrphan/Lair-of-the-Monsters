@@ -359,13 +359,17 @@ impl Gate<'_> {
 
     /// Asks for one piece: while this Prepare's archive/start downloads are active, a pressed gate's question enters the
     /// stream read-ahead lane behind downloads, and promotes to blocking in place as soon as those downloads finish so
-    /// playing films never starve a second viewer's gate.
+    /// playing films never starve a second viewer's gate. Once no archive downloads are active, questions take the direct
+    /// blocking path with no extra coordination overhead.
     async fn stat_one(&self, id: &str, sent: &Demand) -> Result<(), Error> {
+        if self.here.0.borrow().reading == ReadState::Idle {
+            return self.usenet.prepare_stat(self.who, id, sent, false).await;
+        }
         let mut hears = self.here.0.subscribe();
         let reading =
             |h: &mut watch::Receiver<State>| h.borrow_and_update().reading != ReadState::Idle;
         let mut blocker = (!reading(&mut hears)).then(|| sent.block());
-        let asked = self.usenet.prepare_stat(self.who, id, sent);
+        let asked = self.usenet.prepare_stat(self.who, id, sent, true);
         tokio::pin!(asked);
         loop {
             tokio::select! {

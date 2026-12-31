@@ -181,9 +181,16 @@ impl Usenet {
         }
     }
 
-    /// Whether the article is there, for a Prepare, in the lane that holds when it is sent. `sent` hears of that; for a
-    /// pressed copy, existence questions go on the stream lane behind blocking downloads and ahead of background work.
-    pub async fn prepare_stat(&self, who: &WhoWaits, id: &str, sent: &Demand) -> Result<(), Error> {
+    /// Whether the article is there, for a Prepare, in the lane that holds when it is sent. `sent` hears of that; when
+    /// `behind_downloads` is set for a pressed copy, existence questions go on the stream lane behind blocking downloads
+    /// and ahead of background work.
+    pub async fn prepare_stat(
+        &self,
+        who: &WhoWaits,
+        id: &str,
+        sent: &Demand,
+        behind_downloads: bool,
+    ) -> Result<(), Error> {
         if who.lane() == Lane::Background {
             let asked = async {
                 let _place = self.background_place(|c| c.questions).await;
@@ -193,7 +200,7 @@ impl Usenet {
                 return said;
             }
         }
-        if who.lane() == Lane::Blocking {
+        if behind_downloads && who.lane() == Lane::Blocking {
             self.client.stream_stat(id, sent).await
         } else {
             sent.mark_connected();
