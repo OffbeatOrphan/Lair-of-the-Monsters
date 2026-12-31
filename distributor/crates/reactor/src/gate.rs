@@ -326,11 +326,34 @@ impl Gate<'_> {
         Reading { gate: self }
     }
 
+    /// Asks for one piece: while this Prepare's archive/start downloads are active, a pressed gate's question enters the
+    /// stream read-ahead lane behind downloads, and promotes to blocking in place as soon as those downloads finish so
+    /// playing films never starve a second viewer's gate.
+    async fn stat_one(&self, id: &str, sent: &Demand) -> Result<(), Error> {
+        let mut hears = self.here.0.subscribe();
+        let reading =
+            |h: &mut watch::Receiver<State>| h.borrow_and_update().reading != ReadState::Idle;
+        let mut blocker = (!reading(&mut hears)).then(|| sent.block());
+        let asked = self.usenet.prepare_stat(self.who, id, sent);
+        tokio::pin!(asked);
+        loop {
+            tokio::select! {
+                biased;
+                said = &mut asked => return said,
+                Ok(()) = hears.changed(), if blocker.is_none() => {
+                    if !reading(&mut hears) {
+                        blocker = Some(sent.block());
+                    }
+                }
+            }
+        }
+    }
+
     /// Asked again on another connection when the answer is late, counted from when it was sent: a request nobody waits for
     /// may stand in line long before that. The first yes or 430 wins.
     async fn ask(&self, id: &str) -> Result<(), Error> {
         let sent = Demand::read_ahead();
-        let first = self.usenet.prepare_stat(self.who, id, &sent);
+        let first = self.stat_one(id, &sent);
         if self.who.lane() == Lane::ReadAhead {
             return first.await;
         }
@@ -345,7 +368,7 @@ impl Gate<'_> {
             () = late => {}
         }
         let sent_again = Demand::read_ahead();
-        let again = self.usenet.prepare_stat(self.who, id, &sent_again);
+        let again = self.stat_one(id, &sent_again);
         tokio::pin!(again);
         let sure = |said: &Result<(), Error>| matches!(said, Ok(()) | Err(Error::NotFound));
         tokio::select! {

@@ -2193,8 +2193,11 @@ async fn prepare(
         );
         said.map(|()| ms(since))
     };
+    // Only multi-part archives download many volume headers in `located` (`ready` is `None` and more than one volume);
+    // single-file films only read the start and keep full Gate concurrency from poll 0.
+    let reading = (ready.is_none() && volumes.len() > 1).then(|| gate.reading());
     let located = async {
-        let _reading = gate.reading();
+        let _reading = reading;
         let found = match ready.take() {
             Some(found) => found,
             None => search.locate(&volumes).await?,
