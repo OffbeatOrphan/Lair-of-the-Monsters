@@ -63,6 +63,33 @@ fn evenly(items: &[usize], count: usize) -> Vec<usize> {
         .collect()
 }
 
+/// A count that waiters can watch for changes without missing a wakeup.
+struct ReadingCount(watch::Sender<usize>);
+
+impl Default for ReadingCount {
+    fn default() -> Self {
+        Self(watch::Sender::new(0))
+    }
+}
+
+impl ReadingCount {
+    fn load(&self) -> usize {
+        *self.0.borrow()
+    }
+
+    fn inc(&self) {
+        self.0.send_modify(|n| *n += 1);
+    }
+
+    fn dec(&self) {
+        self.0.send_modify(|n| *n -= 1);
+    }
+
+    fn subscribe(&self) -> watch::Receiver<usize> {
+        self.0.subscribe()
+    }
+}
+
 /// The gates under way: together they ask no more than the connections carry.
 #[derive(Default)]
 pub struct Running {
@@ -71,8 +98,9 @@ pub struct Running {
     waited_for: AtomicUsize,
     /// Prepares currently downloading archive headers or the video's start.
     reading_all: AtomicUsize,
-    /// Those among them a viewer waits for: a background Head start never throttles a pressed gate.
-    reading_blocking: AtomicUsize,
+    /// Those among them a viewer waits for: a background Head start never throttles a pressed gate, and yields its own
+    /// gate questions while a pressed archive is reading so background requests do not steal the download headroom.
+    reading_blocking: ReadingCount,
 }
 
 /// The same items in an order that reaches everywhere from the start: every 2nd comes before those between, every 4th
@@ -195,7 +223,7 @@ impl Drop for Reading<'_> {
                 running.reading_all.fetch_sub(1, Relaxed);
             }
             if was == ReadState::Blocking {
-                running.reading_blocking.fetch_sub(1, Relaxed);
+                running.reading_blocking.dec();
             }
         });
     }
@@ -234,6 +262,9 @@ impl<'a> Run<'a> {
     /// slot open per connection while a Prepare downloads archive headers or the video's start.
     fn room(&self) -> usize {
         let Gate { running, here, .. } = self.gate;
+        if self.gate.who.lane() == Lane::Background && running.reading_blocking.load() > 0 {
+            return 0;
+        }
         let (sharing, reading) = if self.gate.who.lane() == Lane::Blocking {
             here.0.send_if_modified(|here| {
                 let first = !std::mem::replace(&mut here.waited_for, true);
@@ -241,18 +272,18 @@ impl<'a> Run<'a> {
                     running.waited_for.fetch_add(1, Relaxed);
                     if here.reading == ReadState::Background {
                         here.reading = ReadState::Blocking;
-                        running.reading_blocking.fetch_add(1, Relaxed);
+                        running.reading_blocking.inc();
                     }
                 }
                 first
             });
-            (&running.waited_for, &running.reading_blocking)
+            (&running.waited_for, running.reading_blocking.load() > 0)
         } else {
-            (&running.all, &running.reading_all)
+            (&running.all, running.reading_all.load(Relaxed) > 0)
         };
         let mut cap = questions_at_once(self.gate.config);
         let downloads = self.gate.config.settings.piece_inflight;
-        if reading.load(Relaxed) > 0 && downloads > 1 {
+        if reading && downloads > 1 {
             cap = cap * (downloads - 1) / downloads;
         }
         (cap / sharing.load(Relaxed).max(1)).max(1)
@@ -318,7 +349,7 @@ impl Gate<'_> {
             self.running.reading_all.fetch_add(1, Relaxed);
             if blocking || here.waited_for {
                 here.reading = ReadState::Blocking;
-                self.running.reading_blocking.fetch_add(1, Relaxed);
+                self.running.reading_blocking.inc();
             } else {
                 here.reading = ReadState::Background;
             }
@@ -471,9 +502,11 @@ impl Gate<'_> {
         let mut next = ids.into_iter();
         let mut asked = FuturesUnordered::new();
         let mut hears = self.here.0.subscribe();
+        let mut blocking_reads = self.running.reading_blocking.subscribe();
         let mut waited_for = self.who.lane() == Lane::Blocking;
         loop {
             hears.mark_unchanged();
+            blocking_reads.mark_unchanged();
             if run.is_late() {
                 return Err(ApiError::new(
                     StatusCode::GATEWAY_TIMEOUT,
@@ -497,6 +530,8 @@ impl Gate<'_> {
                     waited_for = true;
                     continue;
                 }
+                // A pressed archive finished reading headers: a paused background gate may resume.
+                Ok(()) = blocking_reads.changed(), if !waited_for => continue,
                 // The other run of this gate made room, or the time is up.
                 Ok(()) = hears.changed() => continue,
             };
@@ -731,7 +766,7 @@ mod tests {
         assert_eq!(seen_during.load(Relaxed), cap_while_reading);
         assert_eq!(seen_after.load(Relaxed), SHARE);
         assert_eq!(world.running.reading_all.load(Relaxed), 0);
-        assert_eq!(world.running.reading_blocking.load(Relaxed), 0);
+        assert_eq!(world.running.reading_blocking.load(), 0);
     }
 
     #[tokio::test]
@@ -767,9 +802,9 @@ mod tests {
         let _ = bg_gate
             .check(&pieces[..1], std::slice::from_ref(&first), 1, |_| {})
             .await;
-        assert_eq!(world.running.reading_blocking.load(Relaxed), 1);
+        assert_eq!(world.running.reading_blocking.load(), 1);
         drop(bg_reading);
         assert_eq!(world.running.reading_all.load(Relaxed), 0);
-        assert_eq!(world.running.reading_blocking.load(Relaxed), 0);
+        assert_eq!(world.running.reading_blocking.load(), 0);
     }
 }
