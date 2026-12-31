@@ -27,7 +27,9 @@ request is looked up or forwarded (for an indexer whose JSON answers the AltMoun
 <store>/<list>/<slug>/indexer.json (no key in it) and replay reads it from there, so replay needs no key file.
 Pace: an indexer entry may carry "pace_s": <seconds> (testbed.py indexer pace). In record mode that indexer is then asked
 one request at a time, searches and NZBs alike, in the order they came, with that many seconds of rest from the end of one
-answer to the start of the next request (State.turn; anything but a number from 0 to PACE_MAX_S is no pace). A stored answer and the other indexers wait for nothing.
+answer to the start of the next request (State.turn; anything but a number from 0 to PACE_MAX_S is no pace). A stored answer
+and the other indexers wait for nothing. The preflight refuses a check when an indexer has both a stand-in pace and Codename:
+Kaiju's own pacing Rate limits (burst, requests per minute or "most at once"), so no indexer is slowed twice.
 Request log (#426): in record mode every request writes one JSON line to <store>/requests.jsonl (request_line: the
 indexer, search or nzb, the query without the key, its offset, when it was asked and answered, the status, the newznab
 error, whether the indexer timed out or said its limit was reached, whether it reached the indexer and so counted against
