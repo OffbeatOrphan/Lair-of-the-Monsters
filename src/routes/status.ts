@@ -32,7 +32,7 @@ function clearedWords({ video, search, nzb, sources }: Partial<CachesHeld>, all:
     ...some(search?.titles ?? 0, 'title'),
     ...some(search?.searches ?? 0, 'search', 'searches'),
     ...some(nzb?.files ?? 0, 'NZB file'),
-    ...(kinds.length ? [`${kinds.join(' and ')} ${(sources?.dead || sources?.healthy) === 1 ? 'Source' : 'Sources'}`] : []),
+    ...(kinds.length ? [`${kinds.join(' and ')} ${sources!.healthy + sources!.dead === 1 ? 'Source' : 'Sources'}`] : []),
   ];
   // "a and b", but "a, b, and c": the last part can hold an "and" of its own.
   const list = parts.length < 3 ? parts.join(' and ') : `${parts.slice(0, -1).join(', ')}, and ${parts.at(-1)}`;

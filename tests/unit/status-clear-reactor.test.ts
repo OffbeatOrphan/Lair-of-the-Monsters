@@ -198,7 +198,7 @@ const EMPTY = { search: { titles: 0, searches: 0 }, nzb: { files: 0, bytes: 0 },
 for (const [cache, message] of [
   ['search', 'Cleared 1 title and 2 searches.'],
   ['nzb', 'Cleared 1 NZB file.'],
-  ['sources', 'Cleared 1 healthy and 1 dead Source.'],
+  ['sources', 'Cleared 1 healthy and 1 dead Sources.'],
 ] as const) {
   test(`clearing "${cache}" clears that alone, says so, and answers with the new numbers`, async () => {
     await fillAll();
@@ -212,6 +212,17 @@ for (const [cache, message] of [
     assert.equal((await clear<Cleared>('cache', { cache })).said.message, 'It was already empty.');
   });
 }
+
+test('one Source alone is a Source, and two or more are Sources, however many of them are dead', async () => {
+  const more = { ...READY, nzbUrl: 'http://indexer.example/other.nzb', title: 'Other.Film.2026' };
+  for (const [healthy, dead, said] of [[[READY, more], [DEAD], '2 healthy and 1 dead Sources'], [[READY], [], '1 healthy Source'], [[], [DEAD], '1 dead Source']] as const) {
+    await captureLogs(async () => {
+      for (const source of healthy) remember({ source, ready: { nzoId: 'job-1', videoPath: 'fid-1', videoSize: 1024 } });
+      for (const source of dead) remember({ source, dead: new Error('missing articles'), everyEpisode: true });
+    });
+    assert.equal((await clear<Cleared>('cache', { cache: 'sources' })).said.message, `Cleared ${said}.`);
+  }
+});
 
 test('clearing the video cache leaves the prepared files (scope "cache") and the rest', async () => {
   await fillAll();
@@ -227,7 +238,7 @@ test('Clear all empties the Reactor whole (scope "all") and every other cache, a
   const { status, said } = await clear<Cleared>('cache');
   assert.equal(status, 200);
   assert.deepEqual(sock.clearCalls, [{ scope: 'all' }]);
-  assert.equal(said.message, 'Cleared 12 MB of video, 1 title, 2 searches, 1 NZB file, and 1 healthy and 1 dead Source. Settings stay.');
+  assert.equal(said.message, 'Cleared 12 MB of video, 1 title, 2 searches, 1 NZB file, and 1 healthy and 1 dead Sources. Settings stay.');
   assert.deepEqual({ ...said.caches, video: null }, { ...EMPTY, video: null });
   assert.equal(recall(READY).ready, undefined);
   assert.equal(recall(DEAD).dead, undefined);

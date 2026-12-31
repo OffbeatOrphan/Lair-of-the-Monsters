@@ -207,6 +207,21 @@ try {
     await ctx.close();
   });
 
+  await check('a clearing that gets no answer says so in whole sentences, with one full stop', async () => {
+    const { ctx, page } = await open();
+    await page.route('**/api/status/clear-*', (r) => r.abort());
+    await page.goto(base + '/status');
+    const failed = (within) => within.getByText(/^Not cleared\. /).textContent({ timeout: 10_000 });
+    const caches = page.getByRole('region', { name: 'Caches' });
+    await caches.getByRole('button', { name: 'Clear all caches', exact: true }).click();
+    assert.match(await failed(caches), /[^.]\.$/);
+    await page.getByRole('button', { name: 'Clear history', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: /^Clear/ }).click();
+    assert.match(await failed(dialog), /[^.]\.$/);
+    await ctx.close();
+  });
+
   await check('Field Notes is off as it comes, says what it writes, saves at once and stays on through a reload', async () => {
     const { ctx, page } = await open();
     await page.goto(base + '/status');
