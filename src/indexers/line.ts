@@ -26,6 +26,8 @@ export interface TurnAsked {
   timeoutMs: number;
   /** The caller no longer waits for the request. */
   stop?: AbortSignal;
+  /** Checked right before a turn is granted (and before any rate-limit token or day count is spent). Returning an error drops the request unsent. */
+  beforeTurn?: () => Error | undefined;
 }
 
 /** No turn came in time: nothing was sent. The code is a time-out's, as the search code knows an indexer that gave no
@@ -44,15 +46,12 @@ const limitsOf = (indexer: string): RateLimits => rateLimitsOf(getIndexers().fin
 /** Whether these limits make requests take turns at all. */
 const takesTurns = ({ perMinute, maxConcurrent }: RateLimits): boolean => perMinute !== undefined || maxConcurrent !== undefined;
 
-/** The newest list that asked anything. A request's list can become a newer one while it waits (searchCache.ts). */
-let newest = 0;
-
-function placeOf({ kind, for: who }: TurnAsked): number {
+function placeOf({ kind, for: who }: TurnAsked, topList: number): number {
   if (kind === 'grab') return who.what === 'press' || (who.what === 'ambush' && who.pressed?.aborted) ? 0 : 1;
-  return who.what === 'list' && who.list < newest ? 3 : 2;
+  return who.what === 'list' && who.list < topList ? 3 : 2;
 }
 
-interface Waiting { asked: TurnAsked; go: () => void; drop: (why: string) => void }
+interface Waiting { asked: TurnAsked; go: () => void; drop: (why: string | Error) => void }
 
 class IndexerLine {
   /** How much of the burst is used up: it goes down at the pace of the requests per minute. */
@@ -102,8 +101,9 @@ class IndexerLine {
         },
         drop: why => {
           leave();
-          if (waited) say(`left the line after ${seconds()}: ${why}`);
-          reject(new IndexerNotAskedError(`${this.indexer} was not asked: ${why[0].toLowerCase()}${why.slice(1)}`));
+          const text = typeof why === 'string' ? why : why.message;
+          if (waited) say(`left the line after ${seconds()}: ${text}`);
+          reject(typeof why === 'string' ? new IndexerNotAskedError(`${this.indexer} was not asked: ${why[0].toLowerCase()}${why.slice(1)}`) : why);
         },
       };
       this.waiting.push(mine);
@@ -126,17 +126,19 @@ class IndexerLine {
     clearTimeout(this.timer);
     this.dropFull();
     const limits = limitsOf(this.indexer);
-    // One that goes can be the last of the day, and then the others have left.
-    if (!takesTurns(limits)) for (const w of this.waiting) if (this.waiting.includes(w)) w.go();
     while (this.waiting.length > 0) {
       const wait = this.untilFree(limits);
       if (wait > 0) {
         this.timer = setTimeout(() => this.serve(), Math.min(wait, LOOK_AGAIN_MS));
         return;
       }
+      let topList = 0;
+      for (const { asked: { for: who } } of this.waiting) if (who.what === 'list' && who.list > topList) topList = who.list;
+      const next = this.waiting.reduce((first, w) => (placeOf(w.asked, topList) < placeOf(first.asked, topList) ? w : first));
+      const refused = next.asked.beforeTurn?.();
+      if (refused) { next.drop(refused); continue; }
       if (limits.perMinute !== undefined) this.used++;
-      for (const { asked: { for: who } } of this.waiting) if (who.what === 'list') newest = Math.max(newest, who.list);
-      this.waiting.reduce((first, w) => (placeOf(w.asked) < placeOf(first.asked) ? w : first)).go();
+      next.go();
     }
   }
 

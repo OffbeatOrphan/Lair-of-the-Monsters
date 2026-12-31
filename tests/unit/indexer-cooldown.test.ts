@@ -161,6 +161,36 @@ test('the one real request that gets no answer lets the next one try', async () 
   assert.deepEqual(await askedIn(ask.search), ['search']);
 });
 
+test('after a 60-minute daily rest, the single probe slot is claimed on turn grant so a newer list or press waiting in line is not rejected', async () => {
+  refuses = { search: DAILY[0][1] };
+  await quietly(ask.search);
+  pass(HOUR + MINUTE);
+  refuses = {};
+  configData.indexers[0].rateLimits = { maxConcurrent: 1 };
+  held = [];
+  // Occupy the single concurrent slot with a grab (searches are open to probe).
+  const blocker = grabNzb(`${base}/getnzb/block`, 'Block', undefined, '', 'Rests');
+  while (held.length === 0) await new Promise(r => setImmediate(r));
+  const stopOld = new AbortController();
+  const older = fetchThroughDoor(`${base}/api?t=search&q=old`, {
+    indexer: 'Rests', kind: 'search', for: { what: 'list', list: 10 }, local: true, timeoutMs: 15_000, stop: stopOld.signal,
+  });
+  const newer = fetchThroughDoor(`${base}/api?t=search&q=new`, {
+    indexer: 'Rests', kind: 'search', for: { what: 'list', list: 11 }, local: true, timeoutMs: 15_000,
+  });
+  while (line.waitingFor('Rests') < 2) await new Promise(r => setImmediate(r));
+  stopOld.abort(new Error('superseded'));
+  await assert.rejects(older, /superseded/);
+  held.shift()!(); // finish blocker
+  await blocker;
+  while (held.length === 0) await new Promise(r => setImmediate(r));
+  held.shift()!(); // answer newer's probe
+  const body = await (await newer).text();
+  assert.equal(body, RSS);
+  assert.equal(cooldown.standing('Rests').is, 'open');
+  held = null;
+});
+
 test('refusals that name no time: 1, 5, 15, 30, 30 minutes, and 1 again after a good answer', async () => {
   refuses = { search: { status: 429 } };
   for (const minutes of [1, 5, 15, 30, 30]) {

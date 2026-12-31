@@ -70,10 +70,10 @@ async function enter(asked: DoorRequest): Promise<{ sentAt: number; leave: () =>
   const refused = surveyRefuses(kind);
   if (refused) throw refused;
   if (indexer === undefined) return { sentAt: Date.now(), leave: () => {} };
-  const heldBack = (hasTurn: boolean) => {
+  const heldBack = (hasTurn: boolean, claim = false) => {
     const survey = surveyRefuses(kind);
     if (survey) return survey;
-    const may = asked.notAsSaved ? { go: true as const } : cooldown.mayAsk(indexer, kind, asked, hasTurn);
+    const may = asked.notAsSaved ? { go: true as const } : cooldown.mayAsk(indexer, kind, asked, hasTurn, claim);
     return may.go ? undefined : new IndexerNotAskedError(may.why);
   };
   let done = () => {};
@@ -82,15 +82,15 @@ async function enter(asked: DoorRequest): Promise<{ sentAt: number; leave: () =>
   const wait = new AbortController();
   const onStop = () => wait.abort(stop!.reason);
   stop?.addEventListener('abort', onStop, { once: true });
-  const look = () => { const held = heldBack(true); if (held) wait.abort(held); };
+  const look = () => { const held = heldBack(true, false); if (held) wait.abort(held); };
   const unhook = cooldown.onRefusal(indexer, look);
   waiting.add(look);
   try {
-    const held = heldBack(false);
+    const held = heldBack(false, false);
     if (held) throw held;
-    done = await line.waitForTurn({ indexer, kind, for: asked.for, timeoutMs, stop: wait.signal });
+    done = await line.waitForTurn({ indexer, kind, for: asked.for, timeoutMs, stop: wait.signal, beforeTurn: () => heldBack(true, true) });
     wait.signal.throwIfAborted();
-    const heldNow = heldBack(true);
+    const heldNow = heldBack(true, true);
     if (heldNow) throw heldNow;
     return { sentAt: Date.now(), leave };
   } catch (err) {

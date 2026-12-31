@@ -280,9 +280,10 @@ export const cooldown = {
   /**
    * `request`: the request itself, any object, the same at every ask of it, so that the one let through after a daily
    * limit is known again; `ended` lets go of it. `hasTurn`: its turn in the line came, so the user's own daily limit has
-   * counted it already.
+   * counted it already. `claim`: whether to claim the single-probe slot for a daily limit (false while only checking
+   * before entering the line, true when its turn is granted).
    */
-  mayAsk(indexer: string, kind: RequestKind, request: object = {}, hasTurn = false): MayAsk {
+  mayAsk(indexer: string, kind: RequestKind, request: object = {}, hasTurn = false, claim = true): MayAsk {
     // A test search is what the user asks for: Try now, Retry, a new key.
     const now = Date.now();
     const entry = kind === 'test' ? undefined : rebased(indexer, now);
@@ -299,7 +300,7 @@ export const cooldown = {
       if (rest.cause !== 'daily') continue;
       const one = tried.get(triedKey(indexer, k));
       if (kind === 'caps' || (one && one !== request)) return no(indexer, 'its daily limit was reached, and one request at a time shows whether it is open again');
-      tried.set(triedKey(indexer, k), request);
+      if (claim) tried.set(triedKey(indexer, k), request);
     }
     return { go: true };
   },
