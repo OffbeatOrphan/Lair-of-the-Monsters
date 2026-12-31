@@ -15,6 +15,7 @@ import { setCapsKeeper, CAPS_RETRY_MS } from '../../src/addon/indexerCaps.ts';
 import { CAPS_VERSION } from '../../src/config/capsMigration.ts';
 import type { IndexerCaps, UsenetIndexer } from '../../src/types.ts';
 import { captureLogs } from './capture-logs.ts';
+import { clearKeptSearches } from '../../src/indexers/searchCache.ts';
 
 const capsFixture = (name: string) => fs.readFileSync(new URL(`../fixtures/indexer-caps/${name}`, import.meta.url), 'utf8');
 const DS_CAPS = capsFixture('drunkenslug-caps.xml');
@@ -72,6 +73,7 @@ beforeEach(() => {
   configData.devDiagnostics = false;
   kept.length = 0;
   clock = 0;
+  clearKeptSearches();
   setCapsKeeper({ keep: keepInMemory, now: () => clock });
 });
 
@@ -100,8 +102,7 @@ test("a search never waits on a caps fetch: an indexer with unknown caps is aske
 
   asked.length = 0;
   await quiet(() => indexerSearch(withTmdb, listRuleOf(withTmdb)));
-  assert.deepEqual(asked.filter(a => a.t === 'movie').map(a => a.ids).sort((a, b) => Object.keys(a)[0].localeCompare(Object.keys(b)[0])),
-    [{ imdbid: '0133093' }, { tmdbid: '603' }], 'the next search asks by every ID the kept caps list');
+  assert.deepEqual(asked.filter(a => a.t === 'movie').map(a => a.ids), [{ tmdbid: '603' }], 'the next search asks by the other ID the kept caps list, and has the answer by IMDb still');
   assert.equal(asked.filter(a => a.t === 'caps').length, 0, 'kept caps are not fetched again');
 });
 

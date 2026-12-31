@@ -9,6 +9,7 @@ import http from 'node:http';
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { configData } from '../../src/config/index.ts';
 import { clearSearchCache, streamsFor } from '../../src/addon/index.ts';
+import { clearKeptSearches } from '../../src/indexers/searchCache.ts';
 import { kaijuSearch, type SearchContext } from '../../src/addon/searchOrchestrator.ts';
 import { requestContext } from '../../src/requestContext.ts';
 import { listRuleOf } from './list-rule-of.ts';
@@ -462,7 +463,8 @@ test('backup indexer failure combos are not cached and recover on the next ask',
     beta.setMode(recoverBackup);
     const second = await askStreams(type, id);
     await second.settle();
-    assert.ok(second.searches[0] > 0, `expected retry after ${primaryMode}/${backupMode}`);
+    // An indexer that answered with nothing is not asked again: its answer is kept, though the list is not.
+    assert.equal(second.searches[0] > 0, primaryMode !== 'nothing', `expected retry after ${primaryMode}/${backupMode}`);
     if (expectedIndexer === 'Beta') {
       assert.ok(second.searches[1] > 0, `expected backup retry after ${primaryMode}/${backupMode}`);
     }
@@ -540,6 +542,7 @@ test('kaijuSearch reports allAnswered accurately across main, late, and deferred
   assert.equal(answer.indexer.length, 0);
   assert.equal(answer.allAnswered, true);
 
+  clearKeptSearches(); // each part asks the same title anew
   alpha.setMode('http-500');
   beta.setMode('nothing');
   answer = await quiet(() => kaijuSearch(ctx1, listRuleOf(ctx1)));
@@ -560,6 +563,7 @@ test('kaijuSearch reports allAnswered accurately across main, late, and deferred
   assert.equal(late.allAnswered, true, 'late answer is complete once slow indexer succeeds');
   assert.ok(late.indexer.length > 0);
 
+  clearKeptSearches();
   alpha.setMode('held-500');
   beta.setMode('finds');
   answer = await quiet(() => kaijuSearch(ctx2, listRuleOf(ctx2)));
@@ -578,12 +582,14 @@ test('kaijuSearch reports allAnswered accurately across main, late, and deferred
   let deferred = await quiet(() => answer.askBackups!());
   assert.equal(deferred.allAnswered, true, 'deferred backup answer reports true when primary and backup answered');
 
+  clearKeptSearches();
   beta.setMode('http-500');
   deferred = await quiet(() => answer.askBackups!());
   assert.equal(deferred.allAnswered, false, 'deferred backup answer reports false when backup errored');
 
   // Multi-primary deferred askBackups: one primary finds sure, another primary errors (firstAnswered === false),
   // backup answers cleanly -> deferred askBackups still reports allAnswered === false.
+  clearKeptSearches();
   configData.indexers = [alpha.entry(false), beta.entry(false), gamma.entry(true)];
   alpha.setMode('finds');
   beta.setMode('http-500');
