@@ -8,7 +8,6 @@
  * indexer that is renamed takes its entries along, one that is removed loses them (src/config/indexerCrud.ts); Undo puts
  * them back (indexerTable.ts).
  */
-import fs from 'node:fs';
 import path from 'node:path';
 import { CONFIG_FILE, configData } from '../config/schema.js';
 import { replaceFile } from '../utils/replaceFile.js';
