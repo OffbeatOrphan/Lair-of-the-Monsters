@@ -75,6 +75,19 @@ export function redirectConfigDir(
   });
   mock.method(fs, 'unlinkSync', (p: fs.PathLike) => real.unlinkSync(mapPath(p)));
 
+  // The reads and writes that go on beside the app (the kept NZBs). Not undone by restore(): one that is still under
+  // way then goes to the temp folder that is gone, never to the repo's config folder.
+  const readdirSync = fs.readdirSync;
+  mock.method(fs, 'readdirSync', (p: fs.PathLike, ...rest: unknown[]) =>
+    (readdirSync as (...a: unknown[]) => unknown)(mapPath(p), ...rest));
+  const later = fs.promises as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
+  for (const name of ['mkdir', 'stat', 'lstat', 'chmod', 'chown', 'readFile', 'writeFile', 'rm', 'unlink', 'utimes']) {
+    const asked = later[name].bind(fs.promises);
+    later[name] = (p, ...rest) => asked(mapPath(p as fs.PathLike), ...rest);
+  }
+  const rename = later.rename.bind(fs.promises);
+  later.rename = (from, to) => rename(mapPath(from as fs.PathLike), mapPath(to as fs.PathLike));
+
   return {
     tmpDir,
     real,

@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { KAIJU_CAPABILITIES } from './capabilities.js';
 import { passwordOf } from './nzbPassword.js';
 import { grabSourceNzb } from './sourceNzb.js';
+import { dropCachedNzb } from '../health/nzbContentCache.js';
 import {
   GoesLastError,
   PrepareCancelledError,
@@ -938,7 +939,12 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
       void cancel(jobId);
       throw new PrepareCancelledError();
     }
-    if (!worked(reply)) throwRefusal(reply, password);
+    if (!worked(reply)) {
+      const refusal = parseApiError(reply);
+      // A bad NZB is not kept; one that lacks only this episode still serves the others.
+      if (refusal.isBadSource && !refusal.episodeOnly) dropCachedNzb(source.nzbUrl);
+      throwRefusal(reply, password);
+    }
     const prepared = parsePrepared(reply.body);
     if (!prepared) throw new Error('the Yamata Reactor returned an invalid prepare reply');
     noteLength(prepared);
