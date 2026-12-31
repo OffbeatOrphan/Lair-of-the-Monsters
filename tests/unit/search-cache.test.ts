@@ -374,6 +374,6 @@ test('everyone who shares a request is told while it waits in the line, who join
 
 test('a test search asks the indexer each time', async () => {
   await page(one.entry, 'test');
-  for (let i = 0; i < 2; i++) assert.equal((await quiet(() => runTestSearch(fetchThroughDoor, one.entry.url, 'key-one', 'ua', true, 'One'))).ok, true);
+  for (let i = 0; i < 2; i++) assert.equal((await quiet(() => runTestSearch(fetchThroughDoor, one.entry.url, 'key-one', 'ua', { local: true, indexer: 'One' }))).ok, true);
   assert.equal(one.asked.length, 3);
 });

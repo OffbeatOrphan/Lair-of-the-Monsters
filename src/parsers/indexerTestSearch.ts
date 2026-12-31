@@ -36,7 +36,14 @@ function testSearchUrl(url: string, apiKey: string): string {
   }
 }
 
-export async function runTestSearch(fetchFn: FetchLike, url: string, apiKey: string, userAgent: string, local = false, indexer?: string, notAsSaved = false): Promise<TestSearch> {
+export interface TestSearchOptions {
+  local?: boolean;
+  indexer?: string;
+  notAsSaved?: boolean;
+}
+
+export async function runTestSearch(fetchFn: FetchLike, url: string, apiKey: string, userAgent: string, opts: TestSearchOptions = {}): Promise<TestSearch> {
+  const { local = false, indexer, notAsSaved = false } = opts;
   const searchUrl = testSearchUrl(url, apiKey);
   let status: number, statusText: string, body: string;
   try {

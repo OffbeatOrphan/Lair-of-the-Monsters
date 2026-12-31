@@ -68,7 +68,7 @@ export function createIndexerTableRoutes(deps: { fetchFromIndexer: FetchLike }):
     // Its own daily limit is the user's number, which no answer of the indexer's changes.
     if (standing.is === 'resting' && standing.own) return res.status(409).json({ ok: false, message: `${ix.name} rests by the daily limit you set. Change it in Edit, under Rate limits.` });
     const started = Date.now();
-    const tested = await runTestSearch(deps.fetchFromIndexer, ix.url, ix.apiKey, userAgent(), await indexerIsLocal(ix).catch(() => false), ix.name);
+    const tested = await runTestSearch(deps.fetchFromIndexer, ix.url, ix.apiKey, userAgent(), { local: await indexerIsLocal(ix).catch(() => false), indexer: ix.name });
     if (!tested.ok) return res.status(422).json({ ok: false, message: tested.message });
     trackQuery(ix.name, true, Date.now() - started, tested.results ?? 0); // as for a new key, below
     res.json({ ok: true, message: triedIndexer(ix) });
@@ -100,7 +100,7 @@ export function createIndexerTableRoutes(deps: { fetchFromIndexer: FetchLike }):
     const started = Date.now();
     // Settled again from the address as it is saved now (routes/indexers.ts, /add).
     const local = await addressIsLocal(url).catch(() => false);
-    const tested = await runTestSearch(deps.fetchFromIndexer, url, apiKey, userAgent(), local, ix.name, notAsSaved);
+    const tested = await runTestSearch(deps.fetchFromIndexer, url, apiKey, userAgent(), { local, indexer: ix.name, notAsSaved });
     if (!tested.ok) return res.status(422).json({ ok: false, message: tested.message });
     const caps = url !== ix.url || !ix.caps ? await fetchIndexerCaps(url, apiKey, local, { indexer: ix.name, notAsSaved }).catch(() => undefined) : undefined;
     const saved = saveTestedIndexer(ix.name, { url, apiKey, caps, local });

@@ -147,7 +147,7 @@ test('code-300 grab error repeating a saved key is scrubbed before writing dead-
     let caught: unknown;
     await captureLogs(async () => {
       try {
-        await grabNzb(`${base}/getnzb?id=1`, 'Some.Film.2024.1080p', undefined, '', 'DeadIdx');
+        await grabNzb(`${base}/getnzb?id=1`, 'Some.Film.2024.1080p', { indexerName: 'DeadIdx' });
       } catch (e) {
         caught = e;
       }

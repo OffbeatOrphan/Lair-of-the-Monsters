@@ -63,9 +63,9 @@ const pass = (ms: number) => mock.timers.tick(ms);
 /** One request of each kind, each search another, as the same one is asked once; true when it was answered well. */
 const ask = {
   search: async () => { const s = new UsenetSearcher(configData.indexers[0]); await s.search(`Quokkazilla ${++n}`); return s.answeredAny(); },
-  grab: (link = `${base}/getnzb/${++n}`) => grabNzb(link, 'Quokkazilla', undefined, '', 'Rests').then(() => true, (e: any) => { assert.ok(!e.isBadSource, e.message); return false; }),
+  grab: (link = `${base}/getnzb/${++n}`) => grabNzb(link, 'Quokkazilla', { indexerName: 'Rests' }).then(() => true, (e: any) => { assert.ok(!e.isBadSource, e.message); return false; }),
   caps: () => fetchIndexerCaps(`${base}/api`, KEY, true, { indexer: 'Rests' }).then(() => true, () => false),
-  tryNow: () => runTestSearch(fetchThroughDoor, `${base}/api`, KEY, 'ua', true, 'Rests').then(r => r.ok),
+  tryNow: () => runTestSearch(fetchThroughDoor, `${base}/api`, KEY, 'ua', { local: true, indexer: 'Rests' }).then(r => r.ok),
 };
 const quietly = async (fn: () => Promise<unknown>) => { await captureLogs(async () => { await fn(); }); };
 /** What the stand-in was asked while `fn` ran. */
@@ -169,7 +169,7 @@ test('after a 60-minute daily rest, the single probe slot is claimed on turn gra
   configData.indexers[0].rateLimits = { maxConcurrent: 1 };
   held = [];
   // Occupy the single concurrent slot with a grab (searches are open to probe).
-  const blocker = grabNzb(`${base}/getnzb/block`, 'Block', undefined, '', 'Rests');
+  const blocker = grabNzb(`${base}/getnzb/block`, 'Block', { indexerName: 'Rests' });
   while (held.length === 0) await new Promise(r => setImmediate(r));
   const stopOld = new AbortController();
   const older = fetchThroughDoor(`${base}/api?t=search&q=old`, {
@@ -274,9 +274,9 @@ test('old keys follow a rename, survive Remove + Undo, drop on removal without U
   updateIndexer('Rests', { apiKey: 'renamed-new-key' });
   updateIndexer('Rests', { name: 'Renamed' });
   pass(SECOND);
-  await quietly(() => grabNzb(`${base}/getnzb/ren-1?apikey=${KEY}`, 'Q', undefined, '', 'Renamed').catch(() => {}));
+  await quietly(() => grabNzb(`${base}/getnzb/ren-1?apikey=${KEY}`, 'Q', { indexerName: 'Renamed' }).catch(() => {}));
   assert.equal(cooldown.standing('Renamed').is, 'open', 'old key refusal still ignored after rename');
-  await quietly(() => grabNzb(`${base}/getnzb/ren-2?apikey=renamed-new-key`, 'Q', undefined, '', 'Renamed').catch(() => {}));
+  await quietly(() => grabNzb(`${base}/getnzb/ren-2?apikey=renamed-new-key`, 'Q', { indexerName: 'Renamed' }).catch(() => {}));
   assert.equal(cooldown.standing('Renamed').is, 'key refused');
 
   // Remove + Undo keeps old keys.
@@ -338,7 +338,7 @@ test('a refused key keeps no link tokens, braced passwords, URL logins, path key
 
 test('a test search with another key neither asks nor tells the Cooldown', async () => {
   refuses = { search: { status: 401 } };
-  await quietly(() => runTestSearch(fetchThroughDoor, `${base}/api`, 'wrong', 'ua', true, 'Rests', true));
+  await quietly(() => runTestSearch(fetchThroughDoor, `${base}/api`, 'wrong', 'ua', { local: true, indexer: 'Rests', notAsSaved: true }));
   assert.equal(cooldown.standing('Rests').is, 'open');
 });
 
@@ -432,7 +432,7 @@ test('a request that waits for its turn is dropped when the indexer refuses anot
   refuses = { search: { status: 429 } };
   let why = '';
   const got = await askedIn(async () => {
-    const waits = grabNzb(`${base}/getnzb/waits`, 'Waits', undefined, '', 'Rests').catch(e => { why = e.message; });
+    const waits = grabNzb(`${base}/getnzb/waits`, 'Waits', { indexerName: 'Rests' }).catch(e => { why = e.message; });
     await new Promise(r => setImmediate(r));
     await ask.search();
     await waits;
@@ -581,7 +581,7 @@ test('no answer, a server\'s error or a link that is gone begins no rest', async
   for (const answer of [{ status: 500 }, { status: 404 }, error('300', 'No such item'), error('910', 'API disabled')] as Answer[]) {
     refuses = { search: answer, grab: answer };
     await quietly(ask.search);
-    await captureLogs(async () => { await grabNzb(`${base}/getnzb/x`, 'Gone', undefined, '', 'Rests').catch(() => {}); });
+    await captureLogs(async () => { await grabNzb(`${base}/getnzb/x`, 'Gone', { indexerName: 'Rests' }).catch(() => {}); });
     assert.equal(cooldown.standing('Rests').is, 'open', JSON.stringify(answer));
   }
   configData.indexers[0].url = 'http://127.0.0.1:1/api';

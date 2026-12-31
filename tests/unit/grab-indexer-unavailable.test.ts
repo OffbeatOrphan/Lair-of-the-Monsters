@@ -74,7 +74,7 @@ let n = 0;
 async function grab(url: string): Promise<{ nzb?: string; err?: Error; logs: string }> {
   let nzb: string | undefined, err: Error | undefined;
   const logs = await captureLogs(async () => {
-    try { nzb = await grabNzb(url, `Grab Test ${n}`, undefined, '', 'FakeIndexer'); } catch (e) { err = e as Error; }
+    try { nzb = await grabNzb(url, `Grab Test ${n}`, { indexerName: 'FakeIndexer' }); } catch (e) { err = e as Error; }
   });
   return { nzb, err, logs };
 }
@@ -98,7 +98,7 @@ test('walkGrab handles a non-string indexer name without throwing', async () => 
   try {
     const url = `${base}/ok?n=${++n}`;
     await captureLogs(async () => {
-      await walkGrab(url, `Odd Name Test ${n}`, '', 123 as unknown as string);
+      await walkGrab(url, `Odd Name Test ${n}`, { indexerName: 123 as unknown as string });
     });
     assert.equal(await getCachedNzbContent(url), VALID_NZB);
   } finally {
@@ -138,7 +138,7 @@ test('a large reply with repeated unclosed error tags is rejected promptly', asy
   const started = performance.now();
   let err: unknown;
   await captureLogs(async () => {
-    try { await walkGrab(`${base}/unclosed-errors?n=${++n}`, `Unclosed ${n}`, '', 'FakeIndexer'); } catch (e) { err = e; }
+    try { await walkGrab(`${base}/unclosed-errors?n=${++n}`, `Unclosed ${n}`, { indexerName: 'FakeIndexer' }); } catch (e) { err = e; }
   });
   const elapsedMs = performance.now() - started;
   assert.ok(err instanceof Error);
@@ -162,7 +162,7 @@ test('an error tag whose quoted description contains ">" keeps both description 
   let caught: unknown;
   await captureLogs(async () => {
     try {
-      await walkGrab(`${base}/quoted-gt-300?n=${++n}`, `Quoted Gt ${n}`, '', 'FakeIndexer');
+      await walkGrab(`${base}/quoted-gt-300?n=${++n}`, `Quoted Gt ${n}`, { indexerName: 'FakeIndexer' });
     } catch (e) {
       caught = e;
     }

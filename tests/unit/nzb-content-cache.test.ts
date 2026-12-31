@@ -62,13 +62,13 @@ beforeEach(async () => {
 test('an NZB downloaded once is not downloaded again within 7 days by a hunt, a check or a prepare, after a restart too', async () => {
   const link = `${base}/one.nzb?apikey=marked-key`;
   await captureLogs(async () => {
-    await walkGrab(link, 'One', '', 'FakeIndexer');
+    await walkGrab(link, 'One', { indexerName: 'FakeIndexer' });
     assert.equal(nzbNeedsNoDownload(link), true, 'here at once');
-    assert.equal(await grabNzb(link, 'One', undefined, '', 'FakeIndexer'), NZB, 'before it is written');
+    assert.equal(await grabNzb(link, 'One', { indexerName: 'FakeIndexer' }), NZB, 'before it is written');
     await cache.nzbCacheSettled();
     mock.timers.tick(7 * DAY - HOUR);
-    await walkGrab(link, 'One', '', 'FakeIndexer');
-    assert.equal(await grabNzb(link, 'One', undefined, '', 'FakeIndexer'), NZB);
+    await walkGrab(link, 'One', { indexerName: 'FakeIndexer' });
+    assert.equal(await grabNzb(link, 'One', { indexerName: 'FakeIndexer' }), NZB);
     assert.equal(grabs.length, 1);
     const again = await restarted();
     assert.equal(again.hasCachedNzb(link), true);
@@ -76,7 +76,7 @@ test('an NZB downloaded once is not downloaded again within 7 days by a hunt, a 
     mock.timers.tick(HOUR + 1);
     assert.equal(again.hasCachedNzb(link), false, 'using it does not make it younger');
     assert.equal(nzbNeedsNoDownload(link), false);
-    await grabNzb(link, 'One', undefined, '', 'FakeIndexer');
+    await grabNzb(link, 'One', { indexerName: 'FakeIndexer' });
     assert.equal(grabs.length, 2);
     assert.equal(nzbNeedsNoDownload(link), true, 'what a prepare downloads is kept too');
   });
@@ -128,9 +128,9 @@ test('past the total size the least recently used go first, after a restart too;
 
 test('names are a hash, only the user can read the files, and no key or link is in a name, a file or the log', async () => {
   const said = await captureLogs(async () => {
-    await grabNzb(`${base}/secret-path.nzb?apikey=marked-key`, 'Film', undefined, '', 'FakeIndexer');
+    await grabNzb(`${base}/secret-path.nzb?apikey=marked-key`, 'Film', { indexerName: 'FakeIndexer' });
     await cache.nzbCacheSettled();
-    await grabNzb(`${base}/secret-path.nzb?apikey=marked-key`, 'Film', undefined, '', 'FakeIndexer');
+    await grabNzb(`${base}/secret-path.nzb?apikey=marked-key`, 'Film', { indexerName: 'FakeIndexer' });
   });
   const [name, ...more] = files();
   assert.deepEqual(more, []);
@@ -214,7 +214,7 @@ test('a full disk is said once, leaves nothing half-written, and the showing sti
 });
 
 test('a bad NZB is not kept: a body that is none, and one found bad later', async () => {
-  await captureLogs(() => assert.rejects(walkGrab(`${base}/html`, 'Html', '', 'FakeIndexer')));
+  await captureLogs(() => assert.rejects(walkGrab(`${base}/html`, 'Html', { indexerName: 'FakeIndexer' })));
   assert.equal(cache.hasCachedNzb(`${base}/html`), false);
   cache.cacheNzbContent(url(1), NZB);
   cache.dropCachedNzb(url(1));
@@ -267,7 +267,7 @@ test('when the disk cannot be written, an NZB larger than the memory limit is dr
 
 test('a cached NZB swapped on disk for a symlink, a non-regular file or an oversized file is not read and is dropped', async () => {
   const link = `${base}/swapped.nzb`;
-  await captureLogs(() => grabNzb(link, 'Swapped', undefined, '', 'FakeIndexer'));
+  await captureLogs(() => grabNzb(link, 'Swapped', { indexerName: 'FakeIndexer' }));
   await cache.nzbCacheSettled();
   const [cachedName] = files();
   const cachedPath = path.join(FOLDER, cachedName);
@@ -287,7 +287,7 @@ test('a cached NZB swapped on disk for a symlink, a non-regular file or an overs
   limits.nzbBytes = 500;
   limits.nzbCacheBytes = 500;
   const linkBig = `${base}/swapped-big.nzb`;
-  await captureLogs(() => grabNzb(linkBig, 'SwappedBig', undefined, '', 'FakeIndexer'));
+  await captureLogs(() => grabNzb(linkBig, 'SwappedBig', { indexerName: 'FakeIndexer' }));
   await cache.nzbCacheSettled();
   const [bigName] = files();
   const bigBody = Buffer.from(`<?xml version="1.0"?><nzb>${'b'.repeat(900)}</nzb>`);
