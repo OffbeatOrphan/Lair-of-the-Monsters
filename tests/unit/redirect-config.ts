@@ -45,6 +45,7 @@ export function redirectConfigDir(
     lstatSync: fs.lstatSync,
     mkdirSync: fs.mkdirSync,
     readFileSync: fs.readFileSync,
+    openSync: fs.openSync,
     writeFileSync: fs.writeFileSync,
     appendFileSync: fs.appendFileSync,
     chmodSync: fs.chmodSync,
@@ -62,6 +63,8 @@ export function redirectConfigDir(
     (real.mkdirSync as (...a: unknown[]) => unknown)(mapPath(p), ...rest));
   mock.method(fs, 'readFileSync', (p: fs.PathLike, ...rest: unknown[]) =>
     (real.readFileSync as (...a: unknown[]) => unknown)(mapPath(p), ...rest));
+  mock.method(fs, 'openSync', (p: fs.PathLike, ...rest: unknown[]) =>
+    (real.openSync as (...a: unknown[]) => number)(mapPath(p), ...rest));
   mock.method(fs, 'writeFileSync', (p: fs.PathLike, data: unknown, ...rest: unknown[]) =>
     (real.writeFileSync as (...a: unknown[]) => void)(mapPath(p), data, ...rest));
   mock.method(fs, 'appendFileSync', (p: fs.PathLike, data: unknown, ...rest: unknown[]) =>
@@ -81,7 +84,7 @@ export function redirectConfigDir(
   mock.method(fs, 'readdirSync', (p: fs.PathLike, ...rest: unknown[]) =>
     (readdirSync as (...a: unknown[]) => unknown)(mapPath(p), ...rest));
   const later = fs.promises as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
-  for (const name of ['mkdir', 'stat', 'lstat', 'chmod', 'chown', 'readFile', 'writeFile', 'rm', 'unlink', 'utimes']) {
+  for (const name of ['mkdir', 'stat', 'lstat', 'chmod', 'chown', 'open', 'readFile', 'writeFile', 'rm', 'unlink', 'utimes', 'lutimes']) {
     const asked = later[name].bind(fs.promises);
     later[name] = (p, ...rest) => asked(mapPath(p as fs.PathLike), ...rest);
   }

@@ -28,6 +28,7 @@ const SWEEP_MS = 10 * 60 * 1000;
 const FILE_NAME = /^[0-9a-f]{64}\.nzb$/;
 const HEADER = /^kaiju-nzb 1 ([0-9a-f]{64})\n$/;
 const HEADER_BYTES = 'kaiju-nzb 1 '.length + 64 + 1;
+const READ_FLAGS = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0);
 
 interface Entry {
   /** The file's size, its first line included. */
@@ -120,7 +121,29 @@ async function readyFolder(): Promise<void> {
 
 /** Used now, downloaded then. Never throws: a disk that refuses it only loses the order after a restart. */
 const setTimes = (name: string, entry: Entry): Promise<void> =>
-  fs.promises.utimes(fileOf(name), new Date(), new Date(entry.storedAt)).catch(() => {});
+  fs.promises.lutimes(fileOf(name), new Date(), new Date(entry.storedAt)).catch(() => {});
+
+async function readCachedFile(filePath: string, maxBytes: number): Promise<Buffer | undefined> {
+  const handle = await fs.promises.open(filePath, READ_FLAGS);
+  try {
+    const stat = await handle.stat();
+    if (!stat.isFile() || stat.size > maxBytes) return undefined;
+    const chunks: Buffer[] = [];
+    let total = 0;
+    const chunkSize = Math.min(Math.max(stat.size, 4096), 64 * 1024);
+    while (true) {
+      const buf = Buffer.allocUnsafe(Math.min(chunkSize, maxBytes - total + 1));
+      const { bytesRead } = await handle.read(buf, 0, buf.length, null);
+      if (bytesRead === 0) break;
+      total += bytesRead;
+      if (total > maxBytes) return undefined;
+      chunks.push(buf.subarray(0, bytesRead));
+    }
+    return chunks.length === 1 ? chunks[0] : Buffer.concat(chunks, total);
+  } finally {
+    await handle.close();
+  }
+}
 
 async function write(name: string, entry: Entry): Promise<void> {
   if (kept.get(name) !== entry || entry.held === undefined) return; // dropped or stored again meanwhile
@@ -131,7 +154,12 @@ async function write(name: string, entry: Entry): Promise<void> {
     entry.held = undefined;
     await setTimes(name, entry);
   } catch (err) {
-    entry.expiresAt = Date.now() + HELD_MS;
+    if (entry.bytes > limits.nzbHeldBytes) {
+      if (kept.get(name) === entry) forget(name);
+    } else {
+      entry.expiresAt = Date.now() + HELD_MS;
+      makeRoom();
+    }
     sayOnce('Could not write to', err);
   }
 }
@@ -163,10 +191,12 @@ export async function getCachedNzbContent(url: string): Promise<string | undefin
   if (entry.held !== undefined) return entry.held;
   let body: Buffer | undefined;
   try {
-    const file = await fs.promises.readFile(fileOf(name));
-    const sum = HEADER.exec(file.subarray(0, HEADER_BYTES).toString('latin1'))?.[1];
-    const rest = file.subarray(HEADER_BYTES);
-    if (sum && sum === await checksumOf(rest)) body = rest;
+    const file = await readCachedFile(fileOf(name), Math.min(limits.nzbBytes + HEADER_BYTES, limits.nzbCacheBytes));
+    if (file) {
+      const sum = HEADER.exec(file.subarray(0, HEADER_BYTES).toString('latin1'))?.[1];
+      const rest = file.subarray(HEADER_BYTES);
+      if (sum && sum === await checksumOf(rest)) body = rest;
+    }
   } catch { /* not readable: as not there */ }
   if (!body) {
     if (kept.get(name) === entry) drop(name);

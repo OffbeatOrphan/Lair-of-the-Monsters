@@ -240,9 +240,9 @@ test('old keys follow a rename, survive Remove + Undo, drop on removal without U
   updateIndexer('Rests', { apiKey: 'renamed-new-key' });
   updateIndexer('Rests', { name: 'Renamed' });
   pass(SECOND);
-  await quietly(() => grabNzb(`${base}/getnzb/r1?apikey=${KEY}`, 'Q', undefined, '', 'Renamed').catch(() => {}));
+  await quietly(() => grabNzb(`${base}/getnzb/ren-1?apikey=${KEY}`, 'Q', undefined, '', 'Renamed').catch(() => {}));
   assert.equal(cooldown.standing('Renamed').is, 'open', 'old key refusal still ignored after rename');
-  await quietly(() => grabNzb(`${base}/getnzb/r2?apikey=renamed-new-key`, 'Q', undefined, '', 'Renamed').catch(() => {}));
+  await quietly(() => grabNzb(`${base}/getnzb/ren-2?apikey=renamed-new-key`, 'Q', undefined, '', 'Renamed').catch(() => {}));
   assert.equal(cooldown.standing('Renamed').is, 'key refused');
 
   // Remove + Undo keeps old keys.
