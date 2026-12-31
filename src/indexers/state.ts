@@ -22,7 +22,6 @@ type MemoryPartName = 'oldKeys';
 type AnyPartName = PartName | MemoryPartName;
 const PART_NAMES: readonly PartName[] = ['cooldowns', 'days'];
 const MAX_STATE_BYTES = 4 * 1024 * 1024;
-const READ_FLAGS = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0);
 
 export interface StatePart<T> {
   get(indexer: string): T | undefined;
@@ -37,7 +36,7 @@ const isSaved = (indexer: string) => configData.indexers.some(i => i.name === in
 
 /** Reads a regular file without following symlinks and up to `maxBytes`. */
 function readBounded(filePath: string, maxBytes: number): Buffer {
-  const fd = fs.openSync(filePath, READ_FLAGS);
+  const fd = fs.openSync(filePath, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0));
   try {
     const stat = fs.fstatSync(fd);
     if (!stat.isFile()) throw Object.assign(new Error('not a regular file'), { code: 'EINVAL' });
