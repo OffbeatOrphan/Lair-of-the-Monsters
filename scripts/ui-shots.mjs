@@ -278,6 +278,17 @@ try {
         await page.reload();
         await page.getByRole('button', { name: 'Clear history' }).click();
         await page.getByRole('dialog', { name: 'Clear the play history?' }).waitFor();
+      },
+      survey: async (page) => {
+        await signIn(page);
+        await page.unrouteAll();
+        await page.route('**/api/config', async (r) => {
+          const json = await (await r.fetch()).json();
+          await r.fulfill({ json: { ...json, survey: true } });
+        });
+        await page.reload();
+        await page.getByText('Survey is on: nothing plays or downloads.').waitFor();
+        await page.waitForLoadState('networkidle');
       } },
     '/setup/connect': { 'new-version': newVersion },
     // The login: the recovery key after a change, "Forgot your login?" signed out, and the login an older copy still needs.
@@ -478,6 +489,18 @@ try {
         await page.getByLabel('Requests per minute').fill('2.5');
         await page.getByRole('button', { name: 'Save rate limits' }).click();
         await page.getByText('Not saved').waitFor();
+      },
+      survey: async (page) => {
+        await page.unrouteAll();
+        await page.route('**/api/config', async (r) => {
+          const json = await (await r.fetch()).json();
+          await r.fulfill({ json: { ...json, survey: true } });
+        });
+        await page.reload();
+        const sw = page.getByRole('switch', { name: 'Survey' });
+        await sw.waitFor();
+        await page.waitForFunction((el) => el.getAttribute('aria-checked') === 'true', await sw.elementHandle());
+        await page.waitForLoadState('networkidle');
       },
     },
     // Biomes: two added (once), one with a long name and a note.
