@@ -38,6 +38,7 @@ import { isDatabaseLoaded, lookupByImdbId } from '../anime/animeDatabase.js';
 import { animeNumbers } from '../anime/animeNumbering.js';
 import { resolveTmdbExternalIds, resolveEpisodeRuntimeFromTmdb, tmdbFilmId } from '../idResolver.js';
 import { named } from '../utils/appLog.js';
+import { clearKeptSearches, searchCacheHolds } from '../indexers/searchCache.js';
 
 // Create cache for search results
 // Use stdTTL: 0 (no expiry) and manage TTL per-entry via cache.set() so runtime changes take effect
@@ -65,19 +66,19 @@ type Releases = any[];
  *  again (`listRuleForTitle`), with the dead marks and the viewer's settings of its time. */
 interface SavedSearch { found: Releases; facts: TitleFacts }
 
-/** How many searches are saved, one for each title asked for. */
-export const savedSearchCount = (): number => cache.keys().length;
+/** What the search cache holds: the saved searches, one for each title asked for, and the indexers' kept answers. */
+export const searchCacheCount = (): { titles: number; searches: number } =>
+  ({ titles: cache.keys().length, searches: searchCacheHolds().answers });
 
-/** Forget every saved search (and what hangs on them); returns how many searches were saved. */
-export function clearSearchCache(): number {
-  const searches = savedSearchCount();
+/** Forget every saved search (and what hangs on them) and the indexers' kept answers. */
+export function clearSearchCache(): void {
   cache.flushAll();
+  clearKeptSearches();
   pendingLate.clear();
   backupAsks.clear();
   clearRegenerationGroups();
   clearResolvedSessions();
   clearBackupAsks();
-  return searches;
 }
 
 // Define addon manifest - tells Stremio what we support

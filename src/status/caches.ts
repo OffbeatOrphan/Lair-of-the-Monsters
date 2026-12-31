@@ -25,10 +25,10 @@ export interface CachesHeld {
 }
 export type CacheName = keyof CachesHeld;
 
-/** The search cache: how much is in it, and clearing it, which says how much there was. */
+/** The search cache: how much is in it, and clearing it (the add-on's). */
 export interface SearchCache {
   count(): CachesHeld['search'];
-  clear(): CachesHeld['search'];
+  clear(): void;
 }
 
 export interface Caches {
@@ -57,6 +57,11 @@ function clearSources(): CachesHeld['sources'] {
 }
 
 export function cachesOf(search: SearchCache): Caches {
+  const clearSearch = (): CachesHeld['search'] => {
+    const had = search.count();
+    search.clear();
+    return had;
+  };
   return {
     async held() {
       const backend = getActiveBackend();
@@ -74,13 +79,13 @@ export function cachesOf(search: SearchCache): Caches {
     async clear(name) {
       switch (name) {
         case 'video': return clearVideo('cache');
-        case 'search': return { search: search.clear() };
+        case 'search': return { search: clearSearch() };
         case 'nzb': return { nzb: await clearNzbCache() };
         case 'sources': return { sources: clearSources() };
         default: {
           const video = await clearVideo('all');
           const nzb = await clearNzbCache();
-          return { ...video, search: search.clear(), nzb, sources: clearSources() };
+          return { ...video, search: clearSearch(), nzb, sources: clearSources() };
         }
       }
     },

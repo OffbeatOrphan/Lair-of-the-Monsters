@@ -19,7 +19,7 @@ const app = express();
 app.use(express.json());
 app.use('/api/status', createStatusRoutes({
   version: '0.6.0-test',
-  caches: cachesOf({ count: () => ({ titles: 0, searches: 0 }), clear: () => ({ titles: 0, searches: 0 }) }),
+  caches: cachesOf({ count: () => ({ titles: 0, searches: 0 }), clear: () => {} }),
   profileNameOf: () => undefined,
 }));
 

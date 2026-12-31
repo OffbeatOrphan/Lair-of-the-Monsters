@@ -452,6 +452,22 @@ try {
       edit: async (page) => {
         await page.getByRole('button', { name: /Update API key/ }).click();
         await page.getByRole('dialog').waitFor();
+        await page.waitForFunction(() => getComputedStyle(document.querySelector('[role=dialog]')).opacity === '1'); // its fade-in
+      },
+      // Edit's Rate limits, open: some set, then a number refused.
+      'rate-limits': async (page) => {
+        const name = 'Digital Carnage Usenet Indexer Community Edition';
+        await call(`/api/indexers/${encodeURIComponent(name)}/limits`, { rateLimits: { burst: 5, perMinute: 25, searchesPerDay: 1000 } });
+        await page.reload();
+        await page.getByRole('button', { name: /Update API key/ }).click();
+        await page.getByRole('button', { name: /^Rate limits/ }).click();
+        await page.getByLabel('Downloads before a press').scrollIntoViewIfNeeded();
+        await page.waitForFunction(() => getComputedStyle(document.querySelector('[role=dialog]')).opacity === '1'); // its fade-in
+      },
+      'rate-limits-refused': async (page) => {
+        await page.getByLabel('Requests per minute').fill('2.5');
+        await page.getByRole('button', { name: 'Save rate limits' }).click();
+        await page.getByText('Not saved').waitFor();
       },
     },
     // Biomes: two added (once), one with a long name and a note.

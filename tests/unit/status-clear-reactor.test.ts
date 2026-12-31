@@ -103,7 +103,7 @@ let kept = { titles: 0, searches: 0 };
 let reactorCache = '';
 const caches: Caches = cachesOf({
   count: () => ({ ...kept }),
-  clear: () => { const had = kept; kept = { titles: 0, searches: 0 }; return had; },
+  clear: () => { kept = { titles: 0, searches: 0 }; },
 });
 
 before(async () => {

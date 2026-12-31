@@ -10,7 +10,7 @@ import './utils/envFile.js';
 import './utils/appLogFirst.js';
 import './utils/noEnvProxy.js';
 import express from 'express';
-import { clearSearchCache, savedSearchCount, addonManifest, streamsFor } from './addon/index.js';
+import { clearSearchCache, searchCacheCount, addonManifest, streamsFor } from './addon/index.js';
 import { mountPlayerLinks } from './addon/stremioRoutes.js';
 import { config, getIndexers, addIndexer, updateSettings, getProviders, addProvider, updateProvider } from './config/index.js';
 import { handleStream, clearProfileStreamState } from './play/index.js';
@@ -266,10 +266,7 @@ app.use('/api/lookups', createTitleLookupRoutes({
 // The Status page, with what is in each cache and the clearing of them.
 app.use('/api/status', createStatusRoutes({
   version: CODENAME_KAIJU_VERSION,
-  caches: cachesOf({
-    count: () => ({ titles: savedSearchCount(), searches: 0 }),
-    clear: () => ({ titles: clearSearchCache(), searches: 0 }),
-  }),
+  caches: cachesOf({ count: searchCacheCount, clear: clearSearchCache }),
   profileNameOf,
 }));
 

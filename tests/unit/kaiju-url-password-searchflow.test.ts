@@ -335,7 +335,7 @@ test('{{password}} and URL query secrets never leak before grabNzb, on library h
     const app = express();
     app.use('/api/status', createStatusRoutes({
       version: '0.9.0',
-      caches: cachesOf({ count: () => ({ titles: 0, searches: 0 }), clear: () => ({ titles: 0, searches: 0 }) }),
+      caches: cachesOf({ count: () => ({ titles: 0, searches: 0 }), clear: () => {} }),
       profileNameOf: () => undefined,
     }));
     const srv = app.listen(0, '127.0.0.1');

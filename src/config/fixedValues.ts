@@ -7,6 +7,9 @@
 /** How long a stream list's search answer is kept (2.5 hours), and with it the list's Regeneration group. */
 export const SEARCH_CACHE_TTL_SECONDS = 9000;
 
+/** How long an indexer's good answer to one search is kept (30 minutes), for every list that asks the same. */
+export const SEARCH_ANSWER_TTL_SECONDS = 1800;
+
 /** How long a stream list's link plays after its Source was last listed or played (90 days), and the most Sources kept for
  *  links, the longest unused dropped first. */
 export const STREAM_LINK_TTL_SECONDS = 90 * 86_400;

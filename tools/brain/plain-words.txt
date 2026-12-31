@@ -17,3 +17,7 @@ Egress
 Forewatch
 Source
 Source memory
+Rate limits
+Cooldown
+Resting
+Key refused
