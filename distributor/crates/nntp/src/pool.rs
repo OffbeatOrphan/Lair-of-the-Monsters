@@ -4490,7 +4490,7 @@ pub(crate) struct Slot {
     farewell: Farewell,
     pub(crate) wall: WallClock,
     /// [`Pool::room`].
-    room: Room,
+    pub(crate) room: Room,
 }
 
 impl Slot {
@@ -4839,7 +4839,7 @@ pub(crate) struct WorkerRun {
     pub(crate) config: PoolConfig,
     usage: Option<Arc<Usage>>,
     pub(crate) host: String,
-    owner: Owner,
+    pub(crate) owner: Owner,
     placed: watch::Receiver<Attribution>,
     detached: bool,
     pub(crate) in_flight: VecDeque<Request>,
@@ -5026,7 +5026,7 @@ async fn run_loop(mut state: WorkerRun) {
                             alive = prove(&mut state, sent).await;
                         }
                         if let Err(error) = alive {
-                            dropped(&state.host, &error, state.rx.len());
+                            dropped(&state.host, &error, state.in_flight.len() + state.rx.len());
                             bury(state);
                             return;
                         }
@@ -5156,15 +5156,14 @@ async fn run_loop(mut state: WorkerRun) {
         let mut reply_wait = None;
         let (result, cut) = {
             let (command, tag) = (&request.command, &request.tag);
-            let mut pipeline = WorkerPipeline {
-                rx: &mut state.rx,
-                in_flight: &mut state.in_flight,
-                parked: &mut state.parked,
-                owner: state.owner,
-                room: state.slot.room,
-                head: *command,
-                rx_closed: false,
-            };
+            let mut pipeline = WorkerPipeline::new(
+                &mut state.rx,
+                &mut state.in_flight,
+                &mut state.parked,
+                state.owner,
+                state.slot.room,
+                Some(*command),
+            );
             let read = async {
                 match command {
                     Command::Body => state
@@ -5296,14 +5295,35 @@ fn dropped(host: &str, error: &Error, requeued: usize) {
     tracing::debug!(host, reason = %error, requeued, "provider connection dropped");
 }
 
-struct WorkerPipeline<'a> {
+pub(crate) struct WorkerPipeline<'a> {
     rx: &'a mut mpsc::Receiver<Request>,
     in_flight: &'a mut VecDeque<Request>,
     parked: &'a mut Option<Request>,
     owner: Owner,
     room: Room,
-    head: Command,
+    head: Option<Command>,
     rx_closed: bool,
+}
+
+impl<'a> WorkerPipeline<'a> {
+    pub(crate) const fn new(
+        rx: &'a mut mpsc::Receiver<Request>,
+        in_flight: &'a mut VecDeque<Request>,
+        parked: &'a mut Option<Request>,
+        owner: Owner,
+        room: Room,
+        head: Option<Command>,
+    ) -> Self {
+        Self {
+            rx,
+            in_flight,
+            parked,
+            owner,
+            room,
+            head,
+            rx_closed: false,
+        }
+    }
 }
 
 impl Pipeline for WorkerPipeline<'_> {
@@ -5315,6 +5335,20 @@ impl Pipeline for WorkerPipeline<'_> {
 
     async fn recv(&mut self) -> Option<Request> {
         self.rx.recv().await
+    }
+
+    fn try_enqueue_ready(&mut self, conn: &mut Connection) -> bool {
+        if !self.wants_more() {
+            return false;
+        }
+        match self.rx.try_recv() {
+            Ok(req) => self.enqueue_ready(conn, Some(req)),
+            Err(mpsc::error::TryRecvError::Empty) => false,
+            Err(mpsc::error::TryRecvError::Disconnected) => {
+                self.rx_closed = true;
+                false
+            }
+        }
     }
 
     fn enqueue_ready(&mut self, conn: &mut Connection, first: Option<Request>) -> bool {

@@ -748,12 +748,16 @@ pub(crate) trait Pipeline {
     /// Waits for the next queued request (or `None` if the channel closed). Must be cancel-safe.
     fn recv(&mut self) -> impl Future<Output = Option<Self::Item>> + Send;
 
+    /// Non-blockingly queues any already-waiting requests into `conn`.
+    /// Returns `true` if any command was queued and needs flushing.
+    fn try_enqueue_ready(&mut self, conn: &mut Connection) -> bool;
+
     /// Queues `first` and any other immediately-ready requests into `conn`.
-    /// Returns `true` if any command was queued and needs [`Connection::flush`].
+    /// Returns `true` if any command was queued and needs flushing.
     fn enqueue_ready(&mut self, conn: &mut Connection, first: Option<Self::Item>) -> bool;
 }
 
-struct NoopPipeline;
+pub(crate) struct NoopPipeline;
 
 impl Pipeline for NoopPipeline {
     type Item = ();
@@ -764,6 +768,10 @@ impl Pipeline for NoopPipeline {
 
     async fn recv(&mut self) -> Option<()> {
         std::future::pending().await
+    }
+
+    fn try_enqueue_ready(&mut self, _conn: &mut Connection) -> bool {
+        false
     }
 
     fn enqueue_ready(&mut self, _conn: &mut Connection, _first: Option<()>) -> bool {
@@ -1048,13 +1056,32 @@ impl Connection {
         self.write_buf.extend_from_slice(b"DATE\r\n");
     }
 
-    /// Reads the answer to [`ask_proof`](Self::ask_proof): any but a goodbye proves it alive, also "unknown command".
-    pub(crate) async fn read_proof(&mut self) -> Result<(), Error> {
+    /// Prepares to read the answer to [`ask_proof`](Self::ask_proof), returning its read budget.
+    pub(crate) fn prepare_proof(&mut self) -> Duration {
         // After the question went out: sending ends it.
         self.stream.tcp.confirm_at_once();
-        match self.read_status().await? {
+        self.line.clear();
+        self.timeout
+    }
+
+    /// Reads the answer to [`ask_proof`](Self::ask_proof) up to `until`, while flushing newly
+    /// arrived requests from `pipeline` whenever the socket read blocks. Returns `Ok(None)` when
+    /// `until` is reached before the status line completes without cancelling any command flush.
+    pub(crate) async fn poll_proof_until(
+        &mut self,
+        until: tokio::time::Instant,
+        remaining: &mut Duration,
+        pipeline: &mut impl Pipeline,
+    ) -> Result<Option<()>, Error> {
+        if !self
+            .read_line_step(remaining, Some(until), pipeline)
+            .await?
+        {
+            return Ok(None);
+        }
+        match parse_status(&self.line)? {
             400 => Err(self.unexpected(400)),
-            _ => Ok(()),
+            _ => Ok(Some(())),
         }
     }
 
@@ -1400,6 +1427,14 @@ impl Connection {
                                 window_bytes = 0;
                             }
                         }
+                        if pipeline.wants_more() && pipeline.try_enqueue_ready(self) {
+                            let flush_limit = if link.left.load(Ordering::Relaxed) {
+                                self.timeout.min(DRAIN_STALL)
+                            } else {
+                                self.timeout
+                            };
+                            self.flush_within(flush_limit).await?;
+                        }
                         self.pay().await;
                     }
                     let budget = match wait_kind {
@@ -1497,38 +1532,93 @@ impl Connection {
         budget: Duration,
         pipeline: &mut impl Pipeline,
     ) -> Result<Duration, Error> {
-        let deadline = tokio::time::Instant::now() + budget;
+        self.wait_for_read_step(link, budget, budget, pipeline)
+            .await?
+            .ok_or(Error::Timeout)
+    }
+
+    /// [`wait_for_read`](Self::wait_for_read), returning `Ok(None)` when `read_budget` elapses
+    /// cleanly (without failing any command flush or tripping `DRAIN_STALL`). Drains ready
+    /// requests non-blockingly before polling TCP so OS-buffered chunks cannot starve `pipeline`.
+    async fn wait_for_read_step(
+        &mut self,
+        link: &Link,
+        read_budget: Duration,
+        write_budget: Duration,
+        pipeline: &mut impl Pipeline,
+    ) -> Result<Option<Duration>, Error> {
+        let now = tokio::time::Instant::now();
+        let read_deadline = now + read_budget;
+        let write_deadline = now + write_budget;
         let mut drain_deadline = None;
         let mut read_wait = Duration::ZERO;
         loop {
-            let Some(rem) = deadline.checked_duration_since(tokio::time::Instant::now()) else {
-                return Err(Error::Timeout);
+            if pipeline.wants_more() && pipeline.try_enqueue_ready(self) {
+                self.flush_bounded(link, write_deadline, &mut drain_deadline)
+                    .await?;
+            }
+            let Some(rem) = read_deadline.checked_duration_since(tokio::time::Instant::now())
+            else {
+                return Ok(None);
             };
             let started = Instant::now();
             if !pipeline.wants_more() {
-                let _ = bounded_with(link, rem, &mut drain_deadline, self.stream.read_tcp_more())
-                    .await?;
-                read_wait += started.elapsed();
-                return Ok(read_wait);
+                match bounded_with(link, rem, &mut drain_deadline, self.stream.read_tcp_more())
+                    .await
+                {
+                    Ok(_) => {
+                        read_wait += started.elapsed();
+                        return Ok(Some(read_wait));
+                    }
+                    Err(Error::Timeout) if !link.drain_cut.load(Ordering::Relaxed) => {
+                        return Ok(None);
+                    }
+                    Err(err) => return Err(err),
+                }
             }
             let arrived = tokio::select! {
                 biased;
                 res = bounded_with(link, rem, &mut drain_deadline, self.stream.read_tcp_more()) => {
-                    let _ = res?;
-                    read_wait += started.elapsed();
-                    return Ok(read_wait);
+                    match res {
+                        Ok(_) => {
+                            read_wait += started.elapsed();
+                            return Ok(Some(read_wait));
+                        }
+                        Err(Error::Timeout) if !link.drain_cut.load(Ordering::Relaxed) => {
+                            return Ok(None);
+                        }
+                        Err(err) => return Err(err),
+                    }
                 }
                 req = pipeline.recv() => req,
             };
             read_wait += started.elapsed();
             if pipeline.enqueue_ready(self, arrived) {
-                let Some(flush_rem) = deadline.checked_duration_since(tokio::time::Instant::now())
-                else {
-                    return Err(Error::Timeout);
-                };
-                self.flush_within(flush_rem).await?;
+                self.flush_bounded(link, write_deadline, &mut drain_deadline)
+                    .await?;
             }
         }
+    }
+
+    async fn flush_bounded(
+        &mut self,
+        link: &Link,
+        write_deadline: tokio::time::Instant,
+        drain_deadline: &mut Option<tokio::time::Instant>,
+    ) -> Result<(), Error> {
+        let now = tokio::time::Instant::now();
+        let cap = if link.left.load(Ordering::Relaxed) {
+            let drain = *drain_deadline.get_or_insert(now + DRAIN_STALL);
+            write_deadline.min(drain)
+        } else if let Some(drain) = *drain_deadline {
+            write_deadline.min(drain)
+        } else {
+            write_deadline
+        };
+        let Some(flush_rem) = cap.checked_duration_since(now) else {
+            return Err(Error::Timeout);
+        };
+        self.flush_within(flush_rem).await
     }
 
     /// Reads one full line, including its `\n`, into `self.line`, timing out after `limit`.
@@ -1550,6 +1640,17 @@ impl Connection {
             return Err(Error::Timeout);
         }
         self.line.clear();
+        let _ = self.read_line_step(remaining, None, pipeline).await?;
+        Ok(())
+    }
+
+    /// Continues reading into `self.line` until `\n` (`Ok(true)`) or `until` elapses (`Ok(false)`).
+    async fn read_line_step(
+        &mut self,
+        remaining: &mut Duration,
+        until: Option<tokio::time::Instant>,
+        pipeline: &mut impl Pipeline,
+    ) -> Result<bool, Error> {
         let link = Arc::clone(self.link());
         loop {
             let mut too_long = false;
@@ -1577,7 +1678,7 @@ impl Connection {
                         return Err(Error::Protocol);
                     }
                     if self.line.last() == Some(&b'\n') {
-                        return Ok(());
+                        return Ok(true);
                     }
                 }
                 Ok(DrainOutcome::Eof) => {
@@ -1603,10 +1704,23 @@ impl Connection {
                     if remaining.is_zero() {
                         return Err(Error::Timeout);
                     }
+                    let read_budget = until.map_or(*remaining, |cap| {
+                        (*remaining).min(cap.saturating_duration_since(tokio::time::Instant::now()))
+                    });
+                    if read_budget.is_zero() {
+                        return Ok(false);
+                    }
                     let started = Instant::now();
-                    let res = self.wait_for_read(&link, *remaining, pipeline).await;
+                    let res = self
+                        .wait_for_read_step(&link, read_budget, *remaining, pipeline)
+                        .await;
                     *remaining = remaining.saturating_sub(started.elapsed());
-                    let _ = res?;
+                    if res?.is_none() {
+                        if until.is_none() || remaining.is_zero() {
+                            return Err(Error::Timeout);
+                        }
+                        return Ok(false);
+                    }
                 }
                 Err(err) => {
                     self.stream.try_flush_alert().await;
