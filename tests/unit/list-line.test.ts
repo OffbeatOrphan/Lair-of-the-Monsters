@@ -84,12 +84,14 @@ const list = async (id: string, manifestKey = LAPTOP): Promise<string> =>
 /** Takes the only turn in the indexer's line; the function gives it back. */
 const fill = (its: { name: string }) => line.waitForTurn({ indexer: its.name, kind: 'search', for: { what: 'page' }, timeoutMs: 60_000 });
 const from = (streams: string, its: { name: string }) => streams.includes(`🗂️ ${its.name}`);
+/** Lets everything that is ready run, the network too, so many times over. */
+const turns = async (n: number) => { for (let i = 0; i < n; i++) await new Promise(r => setImmediate(r)); };
 /** The list, opened again and again, holds the indexer's Source. */
 const untilListed = async (id: string, its: { name: string }) => {
   let streams = '';
   for (const end = Date.now() + 5_000; !from(streams, its); streams = await list(id)) {
     assert.ok(Date.now() < end, `${its.name}'s Source joins the list: ${streams}`);
-    await new Promise(r => setTimeout(r, 10)); // a kept list answers before the network gets its turn
+    await turns(1); // a kept list answers before the network gets its turn
   }
 };
 /** Runs `fn` with a list's step lines and console lines at hand. */
@@ -135,7 +137,7 @@ test('a search that was sent is waited for before the Backup is asked', async ()
   const done = await fill(slow);
   const asking = list(newFilm().id);
   await until(() => sent.asked.length > 0 && waits(slow) > 0, 'one is sent, one waits');
-  await new Promise(r => setTimeout(r, 50));
+  await turns(50);
   assert.deepEqual(spare.asked, []);
   sent.release();
   assert.ok(from(await asking, spare));
@@ -159,16 +161,17 @@ test('a search that gets no turn in time: the list is shown without it and not k
   await untilListed(film.id, slow);
 });
 
-test('what a search waited in line is not taken for the indexer\'s own time', async () => {
+test('what a search waited in line is not taken for the indexer\'s own time', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
   const slow = await indexer('Slow5', limited);
   use(slow);
   const done = await fill(slow);
   const asking = list(newFilm().id);
   await until(() => waits(slow) > 0, 'it waits');
-  await new Promise(r => setTimeout(r, 600));
+  t.mock.timers.tick(10_000);
   done();
   await asking;
-  assert.ok(getIndexerStats('Slow5')!.queryHistory[0].responseTime < 500);
+  assert.ok(getIndexerStats('Slow5')!.queryHistory[0].responseTime < 5_000);
 });
 
 test('a newer list on the same Biome: the older one\'s waiting searches are dropped unsent', async () => {
@@ -211,12 +214,13 @@ test('two Biomes share a search that waits: one opens another list, and the othe
   const laptop = list(film.id);
   await until(() => waits(slow) > 0, 'it waits');
   const before = waits(slow), tv = list(film.id, TV);
-  await new Promise(r => setTimeout(r, 30));
+  await turns(50);
   assert.equal(waits(slow), before, 'shared');
   const other = list(newFilm().id);
   await laptop;
   done();
   assert.ok(from(await tv, slow));
+  assert.equal(slow.asked.filter(n => n === film.n).length, 1, 'asked once for both');
   await other;
 });
 
